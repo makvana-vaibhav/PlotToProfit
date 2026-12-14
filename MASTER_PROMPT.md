@@ -1,5 +1,24 @@
 # Master prompt: building PlotToProfit on another computer
 
+## Quick start: one message from an empty folder
+
+Open Claude Code in an empty folder on the other computer and send this:
+
+```text
+Clone these two repos side by side in this folder:
+https://github.com/makvana-vaibhav/BuildTrack.git and https://github.com/makvana-vaibhav/PlotToProfit.git
+Then, inside PlotToProfit, run: git config core.hooksPath .githooks
+Check that Git, Docker Desktop, the .NET 10 SDK and Node.js 22+ are installed, and tell me if anything is missing.
+Then read PlotToProfit/MASTER_PROMPT.md and do exactly what "The prompt" section in it says, starting with phase 1.
+Work only inside PlotToProfit. BuildTrack is reference only: never change it.
+Treat PlotToProfit/CLAUDE.md as your project instructions. For frontend work, read and use the skills in PlotToProfit/.claude/skills.
+Never add Claude as co-author in commits.
+```
+
+**Better, after the clone:** close Claude and start it again inside PlotToProfit with `claude --add-dir ../BuildTrack`, then send `Read MASTER_PROMPT.md and follow "The prompt" section, starting with phase 1.` Started there, Claude loads `CLAUDE.md` and the skills automatically.
+
+The steps below are the same setup, done by hand.
+
 ## Before you start (on the other computer)
 
 1. Install these:
@@ -9,6 +28,10 @@
    - Node.js 22 or newer;
    - Claude Code.
 2. Clone both repositories **side by side in the same folder**:
+   ```bash
+   git clone https://github.com/makvana-vaibhav/BuildTrack.git
+   git clone https://github.com/makvana-vaibhav/PlotToProfit.git
+   ```
    ```
    Projects/
    ├── BuildTrack/      reference only: read it, never change it
@@ -35,7 +58,7 @@
 ## The prompt (copy everything inside the box)
 
 ```text
-You are building PlotToProfit, my college project, in this folder. BuildTrack (../BuildTrack) is my earlier project and is the REFERENCE: build PlotToProfit the same way, with the same structure, the same simple style and the same kind of comments. Never change anything in ../BuildTrack.
+You are building PlotToProfit, my college project, in the PlotToProfit folder. BuildTrack (../BuildTrack) is my earlier project and is the REFERENCE: build PlotToProfit the same way, with the same structure, the same simple style and the same kind of comments. Never change anything in ../BuildTrack.
 
 READ FIRST, in this order:
 1. CLAUDE.md
