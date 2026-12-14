@@ -1,0 +1,57 @@
+-- Amount is not a parameter: the table works it out as Quantity x Rate.
+-- If the purchase is for one unit, that unit must belong to the same project,
+-- otherwise its cost would be counted in the wrong project.
+CREATE OR ALTER PROCEDURE dbo.spMaterialPurchasesManage
+    @Action NVARCHAR(10),
+    @PurchaseId INT = NULL,
+    @ProjectId INT = NULL,
+    @UnitId INT = NULL,
+    @MaterialId INT = NULL,
+    @PurchaseDate DATE = NULL,
+    @Quantity DECIMAL(10,2) = NULL,
+    @Rate DECIMAL(10,2) = NULL,
+    @SupplierName NVARCHAR(150) = NULL,
+    @Notes NVARCHAR(255) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        IF @Action IN ('INSERT', 'UPDATE') AND @UnitId IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM dbo.Units WHERE UnitId = @UnitId AND ProjectId = @ProjectId)
+        BEGIN
+            SELECT 0 AS Success, 'That unit is not in this project.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
+        IF @Action = 'INSERT'
+        BEGIN
+            INSERT INTO dbo.MaterialPurchases (ProjectId, UnitId, MaterialId, PurchaseDate, Quantity, Rate, SupplierName, Notes)
+            VALUES (@ProjectId, @UnitId, @MaterialId, @PurchaseDate, @Quantity, @Rate, @SupplierName, @Notes);
+            SELECT 1 AS Success, 'Created.' AS Message, CAST(SCOPE_IDENTITY() AS INT) AS Id;
+        END
+        ELSE IF @Action = 'UPDATE'
+        BEGIN
+            UPDATE dbo.MaterialPurchases
+            SET ProjectId = @ProjectId, UnitId = @UnitId, MaterialId = @MaterialId, PurchaseDate = @PurchaseDate,
+                Quantity = @Quantity, Rate = @Rate, SupplierName = @SupplierName, Notes = @Notes
+            WHERE PurchaseId = @PurchaseId;
+
+            IF @@ROWCOUNT = 0
+                SELECT 0 AS Success, 'Purchase not found.' AS Message, NULL AS Id;
+            ELSE
+                SELECT 1 AS Success, 'Updated.' AS Message, @PurchaseId AS Id;
+        END
+        ELSE IF @Action = 'DELETE'
+        BEGIN
+            DELETE FROM dbo.MaterialPurchases WHERE PurchaseId = @PurchaseId;
+            SELECT 1 AS Success, 'Deleted.' AS Message, NULL AS Id;
+        END
+        ELSE
+        BEGIN
+            SELECT 0 AS Success, 'Invalid action.' AS Message, NULL AS Id;
+        END
+    END TRY
+    BEGIN CATCH
+        SELECT 0 AS Success, ERROR_MESSAGE() AS Message, NULL AS Id;
+    END CATCH
+END

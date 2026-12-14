@@ -1,0 +1,17 @@
+-- One project, with the land it is built on. The land is part of the project
+-- (no separate table) because one project is always built on one piece of land.
+-- LandPrice is a common cost: it is shared between the units by size (see dbo.fnUnitCosts).
+CREATE TABLE dbo.Projects (
+    ProjectId INT IDENTITY(1,1) PRIMARY KEY,
+    ProjectName NVARCHAR(150) NOT NULL UNIQUE,
+    ProjectType NVARCHAR(20) NOT NULL CHECK (ProjectType IN ('Row Houses', 'Apartments', 'Mixed')),
+    Location NVARCHAR(300) NULL,
+    LandOwnerName NVARCHAR(150) NULL,
+    LandAreaSqYd DECIMAL(12,2) NULL CHECK (LandAreaSqYd > 0),
+    LandPrice DECIMAL(12,2) NOT NULL DEFAULT (0) CHECK (LandPrice >= 0),
+    LandPurchaseDate DATE NULL,
+    StartDate DATE NULL,
+    Status NVARCHAR(20) NOT NULL DEFAULT ('Planning')
+        CHECK (Status IN ('Planning', 'Under Construction', 'Completed')),
+    CreatedAt DATETIME2 NOT NULL DEFAULT (SYSUTCDATETIME())
+);
