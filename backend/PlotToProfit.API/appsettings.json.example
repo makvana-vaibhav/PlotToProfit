@@ -1,0 +1,26 @@
+{
+  "ConnectionStrings": {
+    "PlotToProfitDb": "Server=localhost;Database=PlotToProfitDB;User Id=plottoprofit_app;Password=YOUR_PASSWORD_HERE;TrustServerCertificate=True;"
+  },
+
+  "Jwt": {
+    "Issuer": "PlotToProfitAPI",
+    "Audience": "PlotToProfitClient",
+    "SecretKey": "REPLACE_WITH_A_LONG_RANDOM_SECRET_AT_LEAST_32_CHARS",
+    "ExpiryMinutes": 60
+  },
+
+  "Swagger": {
+    "Username": "REPLACE_WITH_A_SWAGGER_USERNAME",
+    "Password": "REPLACE_WITH_A_SWAGGER_PASSWORD"
+  },
+
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+
+  "AllowedHosts": "*"
+}

@@ -39,6 +39,17 @@ It starts the container, waits until SQL Server accepts logins, then runs, in or
 Port **1434** is used so it never clashes with BuildTrack's local SQL Server on 1433.
 `backend/PlotToProfit.API/appsettings.Development.json.example` points at this database.
 
+**Run the API** (needs the .NET 10 SDK):
+
+```bash
+cd backend/PlotToProfit.API
+cp appsettings.Development.json.example appsettings.Development.json   # git-ignored
+dotnet run --launch-profile http
+```
+
+The API is on `http://localhost:5041`, and Swagger is on `http://localhost:5041/swagger` (user `admin`, password `admin` locally).
+In Swagger, call `POST /api/auth/login`, copy the `token`, and paste it into **Authorize**.
+
 **Logins after setup**
 
 | Role | Phone | Password |

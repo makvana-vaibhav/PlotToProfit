@@ -1,0 +1,55 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using PlotToProfit.API.Helpers;
+using PlotToProfit.API.Models.Responses;
+using PlotToProfit.API.Services;
+
+namespace PlotToProfit.API.Controllers;
+
+// Base for every controller: all endpoints need a logged-in user unless marked [AllowAnonymous].
+[ApiController]
+[Authorize]
+public abstract class ApiControllerBase : ControllerBase
+{
+    // Id of the logged-in user, taken from the "sub" claim of the JWT (see TokenService).
+    protected int CurrentUserId => int.Parse(User.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
+
+    protected bool IsBuilder => User.IsInRole("Builder");
+    protected bool IsSupervisor => User.IsInRole("Supervisor");
+
+    // The supervisor's project, from the login token. Empty for the builder.
+    protected int? MyProjectId =>
+        int.TryParse(User.FindFirstValue(ClaimNames.ProjectId), out var id) ? id : null;
+
+    // Turns the result of a ...Manage procedure into 200 OK or 400 Bad Request.
+    protected IActionResult FromResult(ManageResult? result)
+    {
+        if (result?.Success == 1) return Ok(result);
+
+        result ??= new ManageResult { Message = "Something went wrong. Please try again." };
+        result.Message = DbErrorMessageMapper.Friendly(result.Message);
+        return BadRequest(result);
+    }
+
+    protected IActionResult OkOrNotFound(object? row) =>
+        row is null ? NotFound(new { success = 0, message = "Record not found." }) : Ok(row);
+
+    protected IActionResult Refuse(string message) => BadRequest(new { success = 0, message });
+
+    protected IActionResult NotAllowed(string message = "You can only work on your own project.") =>
+        StatusCode(StatusCodes.Status403Forbidden, new { success = 0, message });
+
+    // ---- Who may touch what ------------------------------------------------------------
+    // The builder sees everything. A supervisor works only on the one project in their token,
+    // whatever the request says, and never sees prices, sales or profit.
+
+    // True when a supervisor asks for a project that is not theirs.
+    protected bool OutsideMyProject(int? projectId) =>
+        IsSupervisor && projectId is not null && projectId != MyProjectId;
+
+    // The project to use for a list: always the supervisor's own; for the builder, what was asked
+    // (null = every project).
+    protected int? ProjectFor(int? projectId) => IsSupervisor ? MyProjectId : projectId;
+}
