@@ -19,7 +19,7 @@ export default function Purchases() {
   const [justAdded, setJustAdded] = useState(null);
 
   // The lists for the filters load once; the purchases again whenever a filter changes
-  const { data: lists } = useLoad(async () => {
+  const { data: lists, error: listsError } = useLoad(async () => {
     const [projects, materials] = await Promise.all([get("/projects"), get("/materials")]);
     return { projects, materials };
   }, []);
@@ -28,7 +28,7 @@ export default function Purchases() {
     [filters.projectId, filters.materialId, filters.from, filters.to]
   );
 
-  if (!lists || !purchases) return <Status loading={loading || !lists} error={error} />;
+  if (!lists || !purchases) return <Status loading={(loading || !lists) && !listsError} error={error || listsError} />;
   const { projects, materials } = lists;
   const total = purchases.reduce((t, p) => t + p.amount, 0);
   const saved = (id) => { setAdding(false); setEditing(null); setJustAdded(id); reload(); };
@@ -80,9 +80,9 @@ export default function Purchases() {
             <tbody>
               {purchases.length === 0 && <tr><td colSpan="7" className="empty">No purchase matches these filters.</td></tr>}
               {purchases.map((p) => (
-                <tr key={p.purchaseId} {...clickableRow(() => setEditing(p))} className={"clickable" + (p.purchaseId === justAdded ? " just-added" : "")}>
+                <tr key={p.purchaseId} {...clickableRow(() => setEditing(p))} tabIndex={-1} className={"clickable" + (p.purchaseId === justAdded ? " just-added" : "")}>
                   <td className="nowrap">{showDate(p.purchaseDate)}</td>
-                  <td><b>{p.materialName}</b></td>
+                  <td><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(p); }}><span className="visually-hidden">Edit </span>{p.materialName}</button></td>
                   <td>{p.unitNumber || "Whole project"}<div className="muted small">{p.projectName}</div></td>
                   <td className="right nowrap">{num(p.quantity)} {p.measureUnit}</td>
                   <td className="right">{num(p.rate)}</td>

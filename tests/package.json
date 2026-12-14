@@ -1,0 +1,12 @@
+{
+  "name": "plottoprofit-tests",
+  "private": true,
+  "type": "module",
+  "description": "The UI smoke test (ui-smoke.mjs). The API tests (api-test.sh) need only Python.",
+  "scripts": {
+    "smoke": "node ui-smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

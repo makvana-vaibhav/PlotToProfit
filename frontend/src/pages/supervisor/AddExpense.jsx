@@ -10,7 +10,7 @@ import TodayList from "./TodayList.jsx";
 export default function AddExpense() {
   const user = getUser();
   const [justAdded, setJustAdded] = useState(null);
-  const { data: expenses, reload } = useLoad(() => get("/expenses", { from: today(), to: today() }), []);
+  const { data: expenses, error: listError, reload } = useLoad(() => get("/expenses", { from: today(), to: today() }), []);
 
   return (
     <>
@@ -24,7 +24,7 @@ export default function AddExpense() {
         <div className="card">
           <ExpenseForm projectId={user.projectId} onSaved={(id) => { setJustAdded("e" + id); reload(); }} />
         </div>
-        <TodayList title="Paid today" justAdded={justAdded} empty="Nothing paid today yet."
+        <TodayList title="Paid today" justAdded={justAdded} error={listError} empty="Nothing paid today yet."
           rows={expenses?.map((e) => ({
             key: "e" + e.expenseId,
             title: e.description,

@@ -3,8 +3,9 @@ import Status from "../../components/Status.jsx";
 
 // "Entered today" beside a supervisor's entry form: what was saved today, newest first,
 // with the day's total on top. rows: [{ key, title, sub, amount }]; justAdded marks the newest.
-export default function TodayList({ title, rows, empty, justAdded }) {
-  if (!rows) return <div className="card"><h3>{title}</h3><Status loading /></div>;
+// error: the message to show if today's entries could not be loaded.
+export default function TodayList({ title, rows, empty, justAdded, error }) {
+  if (!rows) return <div className="card"><h3>{title}</h3><Status loading={!error} error={error} /></div>;
   const total = rows.reduce((t, r) => t + r.amount, 0);
   return (
     <div className="card">

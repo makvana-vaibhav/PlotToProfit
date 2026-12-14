@@ -11,7 +11,8 @@ export default function Status({ loading, error }) {
   }
   if (loading) {
     return (
-      <div className="skeleton" aria-busy="true" aria-label="Loading">
+      <div className="skeleton" role="status" aria-busy="true">
+        <p className="visually-hidden">Loading…</p>
         <span style={{ width: "34%", height: 30 }} />
         <span className="tall" />
         <span /><span /><span /><span />

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CalendarDays, HardHat, IndianRupee, Pencil, Phone, Trash2, Wallet } from "lucide-react";
 import { del, get } from "../../lib/api.js";
+import { useFilters } from "../../lib/filters.js";
 import { money, num, plural, showDate } from "../../lib/format.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { useToast } from "../../components/Toast.jsx";
@@ -20,7 +21,9 @@ export default function WorkerDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const [tab, setTab] = useState("Attendance");
+  // The open tab is in the address (?tab=), so Back and links keep it
+  const [{ tab }, setFilter] = useFilters({ tab: "Attendance" });
+  const setTab = (value) => setFilter("tab", value);
   const [editing, setEditing] = useState(false);
   const [paying, setPaying] = useState(false);
 

@@ -31,7 +31,7 @@ export default function UnitGrid({ units, linkTo, compact, legend = true }) {
   return (
     <div>
       <div ref={ref} className={"wall" + (compact ? " compact" : "")} style={{ "--cols": perRow * 2 }}
-        role="list" aria-label={`Units: ${count("Available")} available, ${count("Booked")} booked, ${count("Sold")} sold`}>
+        role={linkTo ? "group" : "list"} aria-label={`Units: ${count("Available")} available, ${count("Booked")} booked, ${count("Sold")} sold`}>
         {courses.map((course, i) => (
           <div className="course" key={i}>
             {course.offset && <span className="brick half" aria-hidden="true" />}
@@ -39,7 +39,7 @@ export default function UnitGrid({ units, linkTo, compact, legend = true }) {
               const label = `${u.unitNumber}, ${u.status}`;
               const text = compact ? null : u.unitNumber;
               return linkTo ? (
-                <Link key={u.unitId} role="listitem" to={linkTo(u)} className={"brick " + u.status} aria-label={label} title={label}>{text}</Link>
+                <Link key={u.unitId} to={linkTo(u)} className={"brick " + u.status} aria-label={label} title={label}>{text}</Link>
               ) : (
                 <span key={u.unitId} role="listitem" className={"brick " + u.status} aria-label={label} title={label}>{text}</span>
               );

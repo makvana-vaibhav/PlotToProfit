@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { Package } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { getUser } from "../../lib/session.js";
 import { num, today } from "../../lib/format.js";
 import { useLoad } from "../../lib/useLoad.js";
 import PurchaseForm from "../../components/PurchaseForm.jsx";
+import EmptyState from "../../components/EmptyState.jsx";
 import Status from "../../components/Status.jsx";
 import TodayList from "./TodayList.jsx";
 
@@ -13,9 +15,18 @@ export default function AddPurchase() {
   const user = getUser();
   const [justAdded, setJustAdded] = useState(null);
   const { data: materials, loading, error } = useLoad(() => get("/materials"), []);
-  const { data: purchases, reload } = useLoad(() => get("/purchases", { from: today(), to: today() }), []);
+  const { data: purchases, error: listError, reload } = useLoad(() => get("/purchases", { from: today(), to: today() }), []);
 
   if (!materials) return <Status loading={loading} error={error} />;
+  // A supervisor can't add materials; only the builder can
+  if (materials.length === 0) {
+    return (
+      <>
+        <div className="page-head"><h1>Add purchase</h1></div>
+        <div className="card"><EmptyState icon={Package} title="No materials yet" text="Ask the builder to add the materials you buy, such as cement and bricks." /></div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -29,7 +40,7 @@ export default function AddPurchase() {
         <div className="card">
           <PurchaseForm projectId={user.projectId} materials={materials} onSaved={(id) => { setJustAdded("p" + id); reload(); }} />
         </div>
-        <TodayList title="Bought today" justAdded={justAdded} empty="Nothing bought today yet."
+        <TodayList title="Bought today" justAdded={justAdded} error={listError} empty="Nothing bought today yet."
           rows={purchases?.map((p) => ({
             key: "p" + p.purchaseId,
             title: `${p.materialName}, ${num(p.quantity)} ${p.measureUnit}`,

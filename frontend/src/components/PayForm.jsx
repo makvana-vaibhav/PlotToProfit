@@ -46,8 +46,8 @@ export default function PayForm({ worker, type = "Wage", onSaved, onCancel }) {
         <span>{worker.fullName}{worker.skill && <span className="muted">, {worker.skill}</span>}</span>
         <span>{worker.balance >= 0 ? "Owed " : "Paid ahead "}<b className={worker.balance > 0 ? "red-text" : ""}>{money(Math.abs(worker.balance))}</b></span>
       </div>
-      <Field label="Kind">
-        <div className="choice" role="group" aria-label="Kind">
+      <Field label="Kind" group>
+        <div className="choice">
           <button type="button" aria-pressed={form.paymentType === "Wage"} onClick={() => setForm({ ...form, paymentType: "Wage", amount: form.amount || (owed ? String(owed) : "") })}>Wage</button>
           <button type="button" aria-pressed={form.paymentType === "Advance"} onClick={() => setForm({ ...form, paymentType: "Advance" })}>Advance</button>
         </div>

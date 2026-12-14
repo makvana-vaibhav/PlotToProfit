@@ -18,13 +18,13 @@ export default function Expenses() {
   const [editing, setEditing] = useState(null);
   const [justAdded, setJustAdded] = useState(null);
 
-  const { data: projects } = useLoad(() => get("/projects"), []);
+  const { data: projects, error: projectsError } = useLoad(() => get("/projects"), []);
   const { data: expenses, loading, error, reload } = useLoad(
     () => get("/expenses", { projectId: filters.projectId, category: filters.category, from: filters.from, to: filters.to }),
     [filters.projectId, filters.category, filters.from, filters.to]
   );
 
-  if (!projects || !expenses) return <Status loading={loading || !projects} error={error} />;
+  if (!projects || !expenses) return <Status loading={(loading || !projects) && !projectsError} error={error || projectsError} />;
 
   const words = filters.search.trim().toLowerCase();
   const rows = expenses.filter((e) => !words || `${e.description} ${e.paidTo || ""} ${e.unitNumber || ""}`.toLowerCase().includes(words));
@@ -82,10 +82,10 @@ export default function Expenses() {
             <tbody>
               {rows.length === 0 && <tr><td colSpan="6" className="empty">No expense matches. Clear the search or the filters.</td></tr>}
               {rows.map((e) => (
-                <tr key={e.expenseId} {...clickableRow(() => setEditing(e))} className={"clickable" + (e.expenseId === justAdded ? " just-added" : "")}>
+                <tr key={e.expenseId} {...clickableRow(() => setEditing(e))} tabIndex={-1} className={"clickable" + (e.expenseId === justAdded ? " just-added" : "")}>
                   <td className="nowrap">{showDate(e.expenseDate)}</td>
                   <td>{e.category}</td>
-                  <td><b>{e.description}</b></td>
+                  <td><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(e); }}><span className="visually-hidden">Edit </span>{e.description}</button></td>
                   <td>{e.unitNumber || "Whole project"}<div className="muted small">{e.projectName}</div></td>
                   <td>{e.paidTo || <span className="muted">—</span>}</td>
                   <td className="right">{num(e.amount)}</td>

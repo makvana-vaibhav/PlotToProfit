@@ -35,6 +35,11 @@ export default function Money({ value, countUp, className }) {
     return () => { cancelAnimationFrame(frame); clearTimeout(settle); };
   }, [value, countUp]);
 
-  // The final amount is in the HTML from the start, so screen readers never read a half-counted number.
-  return <span ref={ref} className={className} aria-label={money(value)}>{money(value)}</span>;
+  // Screen readers read the hidden final amount, never a half-counted one.
+  return (
+    <span className={className}>
+      <span ref={ref} aria-hidden="true">{money(value)}</span>
+      <span className="visually-hidden">{money(value)}</span>
+    </span>
+  );
 }

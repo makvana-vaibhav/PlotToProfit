@@ -51,8 +51,8 @@ export default function Users() {
             <thead><tr><th>Supervisor</th><th>Mobile (login)</th><th>Project</th><th>Status</th><th>Added</th><th><span className="visually-hidden">Password</span></th></tr></thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.userId} {...clickableRow(() => setEditing(u))}>
-                  <td><b>{u.fullName}</b></td>
+                <tr key={u.userId} {...clickableRow(() => setEditing(u))} tabIndex={-1}>
+                  <td><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(u); }}><span className="visually-hidden">Edit </span>{u.fullName}</button></td>
                   <td>{u.phoneNumber}</td>
                   <td>{u.projectName || <span className="muted">—</span>}</td>
                   <td><Badge text={u.isActive ? "Active" : "Inactive"} /></td>

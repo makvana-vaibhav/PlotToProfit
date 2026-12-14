@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { CircleCheck, HardHat } from "lucide-react";
+import { CircleAlert, CircleCheck, HardHat } from "lucide-react";
 import { get, post } from "../lib/api.js";
 import { money, plural } from "../lib/format.js";
 import { useToast } from "./Toast.jsx";
@@ -18,11 +18,16 @@ const CHOICES = [
 // Every active worker gets Present, Half Day or Absent; saving again on the same day updates it.
 // A worker already marked at another project that day is shown, but can't be marked here.
 // onSaved (optional) runs after a save, so the page can refresh what it shows next to the sheet.
-export default function AttendanceSheet({ projectId, date, onSaved, addWorkersLink }) {
+// unsavedRef (optional) is set to true while there are marks that aren't saved yet, so the page
+// can ask before switching to another day or project (see confirmLeave below).
+export default function AttendanceSheet({ projectId, date, onSaved, addWorkersLink, unsavedRef }) {
   const toast = useToast();
   const [workers, setWorkers] = useState(null);
   const [error, setError] = useState(null);
+  const [saveError, setSaveError] = useState(null);
   const [saving, setSaving] = useState(false);
+  // Each worker's status as loaded (or last saved), to tell which marks are new
+  const savedStatus = useRef({});
 
   // Load the sheet again whenever the project or the date changes.
   // Workers already marked that day come back with their status filled in.
@@ -30,29 +35,40 @@ export default function AttendanceSheet({ projectId, date, onSaved, addWorkersLi
     let current = true;
     setWorkers(null);
     setError(null);
+    setSaveError(null);
     get("/attendance/sheet", { projectId, date })
-      .then((rows) => current && setWorkers(rows))
+      .then((rows) => {
+        if (!current) return;
+        savedStatus.current = Object.fromEntries(rows.map((w) => [w.workerId, w.status || null]));
+        setWorkers(rows);
+      })
       .catch((err) => current && setError(err.message));
     return () => { current = false; };
   }, [projectId, date]);
 
   const free = (w) => !w.markedAtProjectId;
-  const mark = (workerId, status) => setWorkers(workers.map((w) => (w.workerId === workerId ? { ...w, status } : w)));
+  const mark = (workerId, status) => {
+    setWorkers(workers.map((w) => (w.workerId === workerId ? { ...w, status } : w)));
+    setSaveError(null);
+  };
+  if (unsavedRef) unsavedRef.current = !!workers?.some((w) => free(w) && (w.status || null) !== savedStatus.current[w.workerId]);
   const markAllPresent = () => setWorkers(workers.map((w) => (free(w) && !w.status ? { ...w, status: "Present" } : w)));
 
   async function save() {
     const rows = workers.filter((w) => free(w) && w.status).map((w) => ({ workerId: w.workerId, status: w.status }));
     if (!rows.length) {
-      toast("Mark at least one worker.", true);
+      setSaveError("Mark at least one worker, then save.");
       return;
     }
     setSaving(true);
     try {
       await post("/attendance/sheet", { projectId, attendanceDate: date, rows });
+      savedStatus.current = Object.fromEntries(workers.map((w) => [w.workerId, w.status || null]));
+      if (unsavedRef) unsavedRef.current = false;
       toast(`Attendance saved for ${plural(rows.length, "worker")}.`);
       onSaved?.();
     } catch (err) {
-      toast(err.message, true);
+      setSaveError(err.message);
     } finally {
       setSaving(false);
     }
@@ -103,6 +119,7 @@ export default function AttendanceSheet({ projectId, date, onSaved, addWorkersLi
         <span className="muted">Wages for the day</span>
         <b>{money(wages)}</b>
       </div>
+      {saveError && <div className="error-text" role="alert"><CircleAlert size={17} aria-hidden="true" />{saveError}</div>}
       <div className="form-actions">
         <button className="btn" onClick={save} disabled={saving}>
           {saving ? "Saving…" : `Save attendance (${marked} of ${open.length})`}
@@ -110,4 +127,9 @@ export default function AttendanceSheet({ projectId, date, onSaved, addWorkersLi
       </div>
     </div>
   );
+}
+
+// Asks before leaving a sheet with marks that aren't saved. True when it's fine to go on.
+export function confirmLeave(unsavedRef) {
+  return !unsavedRef.current || window.confirm("Your attendance marks for this day are not saved. Switch anyway?");
 }

@@ -61,7 +61,7 @@ export default function ProjectDetails() {
           <div className="meta">
             <span><Building2 size={16} aria-hidden="true" />{project.projectType}</span>
             {project.location && <span><MapPin size={16} aria-hidden="true" />{project.location}</span>}
-            {project.landAreaSqYd && <span><LandPlot size={16} aria-hidden="true" />{num(project.landAreaSqYd)} sq yd of land</span>}
+            {project.landAreaSqYd > 0 && <span><LandPlot size={16} aria-hidden="true" />{num(project.landAreaSqYd)} sq yd of land</span>}
             {project.startDate && <span><CalendarDays size={16} aria-hidden="true" />Started {showDate(project.startDate)}</span>}
           </div>
         </div>
@@ -121,7 +121,7 @@ export default function ProjectDetails() {
         <>
           {units.length === 0 ? (
             <div className="card">
-              <EmptyState icon={Building2} title="No units yet" text={'Add many at once, e.g. "RH-01 to RH-20, 1,000 sq ft".'}
+              <EmptyState icon={Building2} title="No units yet" text="Add many at once, e.g. “RH-01 to RH-20, 1,000 sq ft”."
                 action={<button className="btn" onClick={() => setAddingUnits(true)}><Plus size={16} aria-hidden="true" />Add units</button>} />
             </div>
           ) : (

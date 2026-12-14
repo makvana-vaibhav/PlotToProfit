@@ -1,9 +1,11 @@
-import { Download, Printer } from "lucide-react";
+import { Link } from "react-router-dom";
+import { BarChart3, Download, Printer } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { downloadCsv } from "../../lib/csv.js";
 import { useFilters } from "../../lib/filters.js";
 import { num, plural, showDate, today } from "../../lib/format.js";
 import { useLoad } from "../../lib/useLoad.js";
+import EmptyState from "../../components/EmptyState.jsx";
 import Status from "../../components/Status.jsx";
 import Tabs from "../../components/Tabs.jsx";
 
@@ -104,19 +106,23 @@ export default function Reports() {
   const [filters, setFilter] = useFilters({ report: "project-cost", projectId: "", from: "", to: "" });
   const report = REPORTS.find((r) => r.key === filters.report) || REPORTS[0];
 
-  const { data: projects } = useLoad(() => get("/projects"), []);
+  const { data: projects, error: projectsError } = useLoad(() => get("/projects"), []);
   // Unit cost needs one project: the one picked, or the first
   const projectId = filters.projectId || (report.needProject ? projects?.[0]?.projectId : "") || "";
   const ready = !report.needProject || projectId;
 
-  const { data: rows, loading, error } = useLoad(
+  // The rows come back with the report they belong to: while another report loads,
+  // the old rows must not be drawn under the new report's columns.
+  const { data, loading, error } = useLoad(
     () => (ready ? get(report.path, {
       projectId: report.filters.includes("project") ? projectId : "",
       from: report.filters.includes("dates") ? filters.from : "",
       to: report.filters.includes("dates") ? filters.to : ""
-    }) : Promise.resolve(null)),
+    }).then((list) => ({ key: report.key, rows: list })) : Promise.resolve(null)),
     [report.key, projectId, filters.from, filters.to, ready]
   );
+  const rows = data?.key === report.key ? data.rows : null;
+  const noProjects = report.needProject && projects?.length === 0;
 
   const projectName = projects?.find((p) => String(p.projectId) === String(projectId))?.projectName;
   const subtitle = [
@@ -163,13 +169,18 @@ export default function Reports() {
               <input type="date" name="from" value={filters.from} max={filters.to || today()} onChange={(e) => setFilter("from", e.target.value)} />
             </label>
             <label>To
-              <input type="date" name="to" value={filters.to} max={today()} onChange={(e) => setFilter("to", e.target.value)} />
+              <input type="date" name="to" value={filters.to} min={filters.from || undefined} max={today()} onChange={(e) => setFilter("to", e.target.value)} />
             </label>
           </>
         )}
       </div>
 
-      {!rows ? <Status loading={loading || !projects} error={error} /> : (
+      {noProjects ? (
+        <div className="card">
+          <EmptyState icon={BarChart3} title="No projects yet" text="This report needs a project with units."
+            action={<Link to="/builder/projects?add=1" className="btn">Add project</Link>} />
+        </div>
+      ) : !rows ? <Status loading={(loading || !projects) && !projectsError} error={error || projectsError} /> : (
         <div className="table-wrap">
           <table>
             <thead><tr>{report.columns.map((c) => <th key={c.label} className={isNumber(c) ? "right" : ""}>{heading(c)}</th>)}</tr></thead>

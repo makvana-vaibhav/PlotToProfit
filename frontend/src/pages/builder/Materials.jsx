@@ -51,12 +51,12 @@ export default function Materials() {
           </div>
           <div className="table-wrap" style={{ maxWidth: 760 }}>
             <table>
-              <thead><tr><th>Material</th><th>Measured in</th><th className="right">Purchases</th><th><span className="visually-hidden">Open</span></th></tr></thead>
+              <thead><tr><th>Material</th><th>Measured in</th><th className="right">Purchases</th><th><span className="visually-hidden">See its purchases</span></th></tr></thead>
               <tbody>
                 {rows.length === 0 && <tr><td colSpan="4" className="empty">No material matches. Clear the search.</td></tr>}
                 {rows.map((m) => (
-                  <tr key={m.materialId} {...clickableRow(() => setEditing(m))}>
-                    <td><b>{m.materialName}</b></td>
+                  <tr key={m.materialId} {...clickableRow(() => setEditing(m))} tabIndex={-1}>
+                    <td><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(m); }}><span className="visually-hidden">Edit </span>{m.materialName}</button></td>
                     <td>{m.measureUnit}</td>
                     <td className="right">{m.purchaseCount}</td>
                     <td className="right">

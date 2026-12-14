@@ -41,7 +41,9 @@ export default function Sales() {
           <span className="sub">{plural(sales.length, "unit")} booked or sold</span>
         </div>
         <span className="spacer" />
-        <button className="btn" onClick={() => setAdding(true)} disabled={projects.length === 0}><Plus size={16} aria-hidden="true" />New sale</button>
+        {projects.length === 0
+          ? <Link to="/builder/projects?add=1" className="btn btn-light">Add a project first</Link>
+          : <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />New sale</button>}
       </div>
 
       <div className="toolbar">

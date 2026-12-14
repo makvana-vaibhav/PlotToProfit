@@ -61,8 +61,8 @@ export default function AddUnitsForm({ projectId, existing, onSaved }) {
 
   return (
     <form className="m-form" onSubmit={handleSubmit}>
-      <Field label="Type">
-        <div className="choice" role="group" aria-label="Type">
+      <Field label="Type" group>
+        <div className="choice">
           {TYPES.map((t) => (
             <button key={t} type="button" aria-pressed={form.unitType === t}
               className={form.unitType === t ? "active" : ""} onClick={() => setForm({ ...form, unitType: t })}>{t}</button>
@@ -70,8 +70,8 @@ export default function AddUnitsForm({ projectId, existing, onSaved }) {
         </div>
       </Field>
 
-      <div className="form-grid" style={{ gridTemplateColumns: "1.2fr 1fr 1fr" }}>
-        <Field label="Prefix" hint='e.g. "RH-" or "A-"'>
+      <div className="form-grid unit-range">
+        <Field label="Prefix" hint="e.g. “RH-” or “A-”">
           <input name="prefix" value={form.prefix} onChange={set("prefix")} maxLength={15} autoComplete="off" spellCheck={false} />
         </Field>
         <Field label="From" required>

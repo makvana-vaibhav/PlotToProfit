@@ -50,8 +50,8 @@ export default function Home() {
       {done ? (
         <div className="hero-card done">
           <div className="hero-body">
-            <div className="hero-title"><CircleCheck size={24} aria-hidden="true" />Today's attendance is done</div>
-            <div className="hero-text">All {sheet.length} workers are marked. You can still change it today.</div>
+            <div className="hero-title"><CircleCheck size={24} aria-hidden="true" />Today’s attendance is done</div>
+            <div className="hero-text">{sheet.length === 1 ? "The worker is" : `All ${sheet.length} workers are`} marked. You can still change it today.</div>
           </div>
         </div>
       ) : (

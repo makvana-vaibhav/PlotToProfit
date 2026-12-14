@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { MapPin } from "lucide-react";
+import { useFilters } from "../../lib/filters.js";
 import { get } from "../../lib/api.js";
 import { plural, sqft } from "../../lib/format.js";
 import { useLoad } from "../../lib/useLoad.js";
@@ -13,7 +13,9 @@ const TABS = ["Units", "Workers"];
 // S24 My project: read-only. The project's units (number, type, size, status) and the workers.
 // No prices, costs or buyers: the API leaves them out for a supervisor anyway.
 export default function MyProject() {
-  const [tab, setTab] = useState("Units");
+  // The open tab is in the address (?tab=), so Back and links keep it
+  const [{ tab }, setFilter] = useFilters({ tab: "Units" });
+  const setTab = (value) => setFilter("tab", value);
   const { data, loading, error } = useLoad(async () => {
     const [projects, units, workers] = await Promise.all([get("/projects"), get("/units"), get("/workers", { isActive: true })]);
     return { project: projects[0], units, workers };

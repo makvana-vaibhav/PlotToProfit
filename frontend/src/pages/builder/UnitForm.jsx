@@ -50,8 +50,8 @@ export default function UnitForm({ projectId, unit, onSaved, onDeleted, onCancel
 
   return (
     <form className="m-form" onSubmit={handleSubmit}>
-      <Field label="Type">
-        <div className="choice" role="group" aria-label="Type">
+      <Field label="Type" group>
+        <div className="choice">
           {UNIT_TYPES.map((t) => (
             <button key={t} type="button" aria-pressed={form.unitType === t} onClick={() => setForm({ ...form, unitType: t })}>{t}</button>
           ))}

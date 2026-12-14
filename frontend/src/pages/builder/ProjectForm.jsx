@@ -60,8 +60,8 @@ export default function ProjectForm({ project, onSaved, onDeleted, onCancel }) {
       <Field label="Project name" required>
         <input name="projectName" value={form.projectName} onChange={set("projectName")} maxLength={150} required autoComplete="off" placeholder="e.g. Shivam Row Houses…" />
       </Field>
-      <Field label="Type">
-        <div className="choice" role="group" aria-label="Type">
+      <Field label="Type" group>
+        <div className="choice">
           {PROJECT_TYPES.map((t) => (
             <button key={t} type="button" aria-pressed={form.projectType === t} onClick={() => pick("projectType", t)}>{t}</button>
           ))}
@@ -76,8 +76,8 @@ export default function ProjectForm({ project, onSaved, onDeleted, onCancel }) {
         </Field>
       </div>
       {project && (
-        <Field label="Status">
-          <div className="choice" role="group" aria-label="Status">
+        <Field label="Status" group>
+          <div className="choice">
             {PROJECT_STATUSES.map((s) => (
               <button key={s} type="button" aria-pressed={form.status === s} onClick={() => pick("status", s)}>{s}</button>
             ))}

@@ -140,6 +140,7 @@ main:focus { outline: none; }
 .btn-danger:hover { background: var(--red-soft); border-color: var(--red); }
 
 .btn-sm { height: 32px; padding: 0 11px; font-size: 14px; }
+@media (pointer: coarse) { .btn-sm { height: 44px; } } /* big enough for a finger */
 .btn-block { width: 100%; height: 50px; font-size: 16px; }
 
 /* Looks like a link, works like a button */
@@ -189,7 +190,7 @@ input, select, textarea {
 textarea { height: auto; padding: 9px 12px; resize: vertical; }
 input::placeholder, textarea::placeholder { color: var(--faint); }
 input:focus, select:focus, textarea:focus {
-  outline: none; /* replaced by the ink border + brick glow below */
+  outline: 2px solid transparent; /* the ink border + brick glow below show focus; the outline shows in Windows high contrast */
   border-color: var(--ink);
   box-shadow: 0 0 0 3px rgba(164, 74, 42, 0.22);
 }
@@ -218,6 +219,7 @@ input[type="checkbox"] { width: 18px; height: 18px; padding: 0; accent-color: va
 /* Two columns of fields; .full makes one field use the whole row. */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form-grid .full { grid-column: 1 / -1; }
+.form-grid.unit-range { grid-template-columns: 1.2fr 1fr 1fr; }
 .form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 22px; }
 .m-form { display: flex; flex-direction: column; gap: 16px; }
 
@@ -243,7 +245,7 @@ input[type="checkbox"] { width: 18px; height: 18px; padding: 0; accent-color: va
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 12px 14px; border-radius: var(--radius); background: var(--sheet-2); border: 1px dashed var(--rule-strong);
 }
-.live-result b { font-size: 20px; font-stretch: var(--condensed); }
+.live-result b { font-size: 20px; font-stretch: var(--condensed); font-variant-numeric: tabular-nums; }
 
 /* ---------- Panels, numbers, tables, badges ---------- */
 
@@ -304,6 +306,8 @@ tr.clickable:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px
 /* The unit number in a clickable row is also a real link (new tab, keyboard) */
 .row-link { color: var(--ink); font-weight: 700; text-decoration: none; }
 .row-link:hover { color: var(--brick); text-decoration: underline; text-underline-offset: 3px; }
+/* The same, as a button, in rows that open an edit form */
+button.row-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
 /* The total of a column: a single rule above, a double rule below, as in an account book */
 tr.total td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: 3px double var(--ink); }
 td.actions { white-space: nowrap; text-align: right; }
@@ -693,6 +697,9 @@ a.list-item:hover b:first-child { text-decoration: underline; text-underline-off
 }
 .toast svg { color: #8fd8ac; }
 .toast.error svg { color: #ffa0a4; }
+.toast-close { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -8px -6px auto; padding: 0; border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
+.toast-close:hover { background: rgb(255 255 255 / 0.12); }
+.toast.error .toast-close svg { color: #fff; }
 
 /* ---------- Login ---------- */
 
@@ -815,6 +822,8 @@ tr.just-added, .list-item.just-added { animation: row-in 0.3s var(--ease-out); b
 }
 
 @media (max-width: 960px) {
+  /* Keep the focused field clear of the sticky top bar and the bottom tabs */
+  html { scroll-padding: 70px 0 calc(80px + env(safe-area-inset-bottom)); }
   .app { display: block; }
   .side-nav { display: none; }
   .top-bar {
@@ -859,6 +868,8 @@ tr.just-added, .list-item.just-added { animation: row-in 0.3s var(--ease-out); b
 
   /* Forms: one column, bigger inputs for thumbs. 16px text also stops iPhones from zooming in. */
   .form-grid { grid-template-columns: 1fr; }
+  .form-grid.unit-range { grid-template-columns: 1fr 1fr; }
+  .form-grid.unit-range > :first-child { grid-column: 1 / -1; }
   input, select { height: 48px; font-size: 16px; }
   textarea { font-size: 16px; }
   .choice button { min-height: 44px; }

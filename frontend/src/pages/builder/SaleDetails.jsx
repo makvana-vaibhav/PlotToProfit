@@ -158,6 +158,7 @@ function PaymentForm({ sale, onSaved, onCancel }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (after < 0) return; // more than the buyer owes: the message under the form says what to enter
     setBusy(true);
     try {
       const result = await post(`/sales/${sale.saleId}/payments`, form);
@@ -179,8 +180,8 @@ function PaymentForm({ sale, onSaved, onCancel }) {
           <input type="date" name="paymentDate" value={form.paymentDate} onChange={set("paymentDate")} max={today()} required />
         </Field>
       </div>
-      <Field label="Mode">
-        <div className="choice" role="group" aria-label="Mode">
+      <Field label="Mode" group>
+        <div className="choice">
           {MODES.map((m) => <button key={m} type="button" aria-pressed={form.paymentMode === m} onClick={() => setForm({ ...form, paymentMode: m })}>{m}</button>)}
         </div>
       </Field>
@@ -191,7 +192,7 @@ function PaymentForm({ sale, onSaved, onCancel }) {
         <span className="muted">Balance after this payment</span>
         <b className={after < 0 ? "red-text" : after === 0 ? "green-text" : ""}>{after === 0 ? "Paid in full" : money(after)}</b>
       </div>
-      {after < 0 && <div className="error-text"><CircleAlert size={17} aria-hidden="true" />This is more than the buyer owes.</div>}
+      {after < 0 && <div className="error-text" role="alert"><CircleAlert size={17} aria-hidden="true" />This is more than the buyer owes. Enter at most {money(sale.balance)}.</div>}
       {error && <div className="error-text" role="alert"><CircleAlert size={17} aria-hidden="true" />{error}</div>}
       <div className="form-actions">
         <span style={{ flex: 1 }} />
