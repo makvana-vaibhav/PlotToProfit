@@ -1,0 +1,49 @@
+# ===== .NET / ASP.NET Core (backend/) =====
+bin/
+obj/
+*.user
+*.userosscache
+*.suo
+*.dbmdl
+*.jfm
+.vs/
+
+# ===== Node / frontend =====
+node_modules/
+dist/
+dist-ssr/
+build/
+.vite/
+*.local
+
+# ===== Environment & secrets =====
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+secrets.json
+*.pfx
+*.pem
+
+# appsettings may hold a real DB connection string/password - keep only the .example templates tracked
+backend/PlotToProfit.API/appsettings.json
+backend/PlotToProfit.API/appsettings.*.json
+
+
+# ===== Logs =====
+*.log
+logs/
+
+# ===== OS files =====
+.DS_Store
+Thumbs.db
+
+# ===== Editor/IDE =====
+.idea/
+*.swp
+
+# ===== Misc =====
+*.zip
+
+# Claude Code agent worktrees
+.claude/worktrees/

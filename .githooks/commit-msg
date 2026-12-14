@@ -1,0 +1,8 @@
+#!/bin/sh
+# Project rule: commits never credit Claude. This removes any
+# "Co-Authored-By: Claude/Anthropic" or "Generated with Claude Code" line
+# from the message before the commit is saved.
+# Turn it on once per clone with:  git config core.hooksPath .githooks
+msg_file="$1"
+grep -viE '^co-authored-by:.*(claude|anthropic)|generated with.*claude' "$msg_file" > "$msg_file.tmp" || true
+mv "$msg_file.tmp" "$msg_file"
