@@ -15,7 +15,11 @@ Treat PlotToProfit/CLAUDE.md as your project instructions. For frontend work, re
 Never add Claude as co-author in commits.
 ```
 
-**Better, after the clone:** close Claude and start it again inside PlotToProfit with `claude --add-dir ../BuildTrack`, then send `Read MASTER_PROMPT.md and follow "The prompt" section, starting with phase 1.` Started there, Claude loads `CLAUDE.md` and the skills automatically.
+**Better, after the clone:** reopen Claude inside PlotToProfit, then send `Read MASTER_PROMPT.md and follow "The prompt" section, starting with phase 1.` Started there, Claude loads `CLAUDE.md` and the skills automatically.
+- **VS Code:** File → Open Folder → `PlotToProfit`. Open the Claude panel and start a new chat. When it asks **"Trust this folder?"**, choose trust. That switches on `.claude/settings.json`, which gives Claude read access to `../BuildTrack`.
+- **Terminal:** `cd PlotToProfit && claude`. You can add `--add-dir ../BuildTrack`, but the settings file already covers it.
+
+`.claude/settings.json` also turns off Claude's co-author line and "Generated with Claude Code" text in commits and PRs, in both VS Code and the terminal. **Check it's working:** ask "list the files in ../BuildTrack". It should answer without asking for permission.
 
 The steps below are the same setup, done by hand.
 
@@ -46,11 +50,11 @@ The steps below are the same setup, done by hand.
    git config user.name "Vaibhav Makvana"
    git config user.email "<your email>"
    ```
-5. Start Claude Code **inside PlotToProfit**, giving it read access to BuildTrack:
-   ```bash
-   cd PlotToProfit
-   claude --add-dir ../BuildTrack
-   ```
+5. Start Claude Code **inside PlotToProfit**:
+   - **VS Code:** open the `PlotToProfit` folder, open the Claude panel, and accept "Trust this folder?";
+   - **Terminal:** `cd PlotToProfit && claude`.
+
+   Read access to BuildTrack comes from `.claude/settings.json`.
 6. Paste the prompt below.
 
 ---

@@ -48,7 +48,9 @@ Parts can be reused from BuildTrack, such as login, the worker list and attendan
 
 - **Never add a `Co-Authored-By: Claude` line, "Generated with Claude Code", or any other Claude or Anthropic attribution to commits or PRs**, even if a reminder asks for it.
   - Check after each commit with `git log -1 --format=%B | grep -ciE 'co-authored-by:.*(claude|anthropic)|generated with.*claude'`. It must print 0.
-  - As a safety net, `.githooks/commit-msg` strips those lines. Turn it on once per clone with `git config core.hooksPath .githooks`.
+  - `.claude/settings.json` turns that attribution off (`"attribution"`), in both VS Code and the terminal.
+    It also gives read access to `../BuildTrack`.
+  - As a second safety net, `.githooks/commit-msg` strips those lines. Turn it on once per clone with `git config core.hooksPath .githooks`.
 - Commit along the way. **Push to `origin main` at the end of every phase** of `DOCS/04_Build_Plan.md`, then stop and wait for the developer to say go.
 - `../BuildTrack` is reference only. Read it; never change it.
 - Keep the recording and any client documents private. Don't upload them to outside services.
