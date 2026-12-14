@@ -1,0 +1,46 @@
+# PlotToProfit on the server: the API and the React app (served by nginx).
+# Build and start, from this folder:  docker compose up -d --build
+# The settings come from a .env file next to this one (copy .env.example; never commit .env).
+services:
+  api:
+    build: ./backend/PlotToProfit.API
+    image: plottoprofit-api
+    restart: unless-stopped
+    # Only reachable from the server itself (for Swagger); browsers go through the frontend.
+    ports:
+      - "127.0.0.1:5041:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__PlotToProfitDb: ${DB_CONNECTION_STRING}
+      Jwt__Issuer: PlotToProfitAPI
+      Jwt__Audience: PlotToProfitClient
+      Jwt__SecretKey: ${JWT_SECRET_KEY}
+      Jwt__ExpiryMinutes: 60
+      Swagger__Username: ${SWAGGER_USERNAME}
+      Swagger__Password: ${SWAGGER_PASSWORD}
+    networks:
+      - plottoprofit-net
+      - sqlserver-net
+
+  # The React app, served by nginx. It also passes /api/... on to the api service,
+  # so this is the only port a browser (or the Cloudflare tunnel) needs.
+  # BuildTrack uses 8080 on the same server, so PlotToProfit uses 8081.
+  frontend:
+    build: ./frontend
+    image: plottoprofit-frontend
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    depends_on:
+      - api
+    networks:
+      - plottoprofit-net
+
+networks:
+  plottoprofit-net:
+    driver: bridge
+
+  # The Docker network of the SQL Server container that already runs on the server
+  sqlserver-net:
+    external: true
+    name: ${SQLSERVER_NETWORK_NAME}
