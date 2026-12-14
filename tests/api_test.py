@@ -1,0 +1,366 @@
+"""
+PlotToProfit API test: works through flows F1 to F5 against a running API, checks the numbers
+(including the cost test case from DOCS/04_Build_Plan.md section 4.1) and the security rules.
+
+Run it with tests/api-test.sh. Only the Python standard library is used, so nothing needs installing.
+It creates its own project, worker and supervisor with a unique name, and deletes them at the end,
+so it can be run again and again against the demo database.
+
+Prints PASS or FAIL per check and exits with 1 if anything failed.
+"""
+import base64
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+API = os.environ.get("API_URL", "http://localhost:5041").rstrip("/")
+BUILDER_PHONE = os.environ.get("BUILDER_PHONE", "9999999999")
+BUILDER_PASSWORD = os.environ.get("BUILDER_PASSWORD", "Builder@123")
+SWAGGER_USER = os.environ.get("SWAGGER_USER", "admin")
+SWAGGER_PASSWORD = os.environ.get("SWAGGER_PASSWORD", "admin")
+
+# The API works in India time (AppClock), so "today" must be India's today too.
+TODAY = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+def day(offset=0):
+    return (TODAY + timedelta(days=offset)).isoformat()
+
+results = []   # (passed, name, detail)
+
+
+# ---- helpers ---------------------------------------------------------------------------
+
+def call(method, path, body=None, token=None, raw=None, basic=None):
+    """Sends one request. Returns (status code, parsed JSON or text)."""
+    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+    req = urllib.request.Request(API + path, data=data, method=method)
+    req.add_header("Content-Type", "application/json")
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    if basic:
+        req.add_header("Authorization", "Basic " + base64.b64encode(basic.encode()).decode())
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            status, text = resp.status, resp.read().decode()
+    except urllib.error.HTTPError as e:
+        status, text = e.code, e.read().decode()
+    try:
+        return status, json.loads(text) if text else None
+    except ValueError:
+        return status, text
+
+
+def check(name, passed, detail=""):
+    results.append((bool(passed), name, detail))
+    print(("PASS  " if passed else "FAIL  ") + name + ("" if passed else f"   -> {detail}"))
+    return passed
+
+
+def expect(name, method, path, status, body=None, token=None, test=None):
+    """Calls the API and checks the status code, and optionally the body with test(data)."""
+    code, data = call(method, path, body, token)
+    try:
+        ok = code == status and (test is None or bool(test(data)))
+    except Exception as e:          # a missing field counts as a failed check, not a crash
+        ok = False
+        data = f"{data} ({e!r})"
+    detail = f"HTTP {code}: " + (data.get("message", "") if isinstance(data, dict) and "message" in data else str(data)[:300])
+    check(name, ok, detail)
+    return data
+
+
+def message(text):
+    """test= helper: the response message is exactly this text."""
+    return lambda d: d["message"] == text
+
+
+def find(rows, **match):
+    """The first row whose fields match, e.g. find(units, unitNumber="RH-07")."""
+    return next(r for r in rows if all(r.get(k) == v for k, v in match.items()))
+
+
+# ---- the test ----------------------------------------------------------------------------
+
+def main():
+    code, health = call("GET", "/api/health")
+    if code != 200:
+        print(f"The API is not running at {API} (start it with: cd backend/PlotToProfit.API && dotnet run --launch-profile http)")
+        return 1
+    check("API is up", health["status"] == "ok")
+
+    stamp = time.strftime("%H%M%S")
+    made = {}   # what this run created, for the clean-up at the end
+    try:
+        run_flows(stamp, made)
+    except Exception as e:          # report and still clean up
+        check("test ran to the end", False, repr(e))
+    finally:
+        clean_up(made)
+
+    failed = [r for r in results if not r[0]]
+    print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")
+    for _, name, detail in failed:
+        print(f"  FAIL {name}: {detail}")
+    return 1 if failed else 0
+
+
+def run_flows(stamp, made):
+    # ===== Logins =====
+    print("\n-- Login")
+    expect("wrong password is refused", "POST", "/api/auth/login", 401,
+           {"phoneNumber": BUILDER_PHONE, "password": "wrong-password"})
+    login = expect("builder logs in", "POST", "/api/auth/login", 200,
+                   {"phoneNumber": BUILDER_PHONE, "password": BUILDER_PASSWORD},
+                   test=lambda d: d["role"] == "Builder" and d["token"])
+    B = login["token"]
+
+    # ===== F1. Starting a project (builder) =====
+    print("\n-- F1. Starting a project")
+    p = expect("add project with land price ₹1,80,00,000", "POST", "/api/projects", 200,
+               {"projectName": f"API Test {stamp}", "projectType": "Row Houses", "location": "Test",
+                "landOwnerName": "Test Owner", "landAreaSqYd": 6000, "landPrice": 18000000,
+                "landPurchaseDate": day(-30), "startDate": day(-20), "status": "Under Construction"}, B)
+    P = made["project"] = p["id"]
+
+    expect("add RH-01 to RH-20, 1,000 sq ft each", "POST", "/api/units/bulk", 200,
+           {"projectId": P, "prefix": "RH-", "fromNumber": 1, "toNumber": 20, "unitType": "Row House", "areaSqFt": 1000},
+           B, test=message("20 units added."))
+    units = expect("project has 20 available units", "GET", f"/api/units?projectId={P}", 200, token=B,
+                   test=lambda d: len(d) == 20 and all(u["status"] == "Available" for u in d))
+    RH07 = find(units, unitNumber="RH-07")["unitId"]
+    expect("a unit number can't be used twice", "POST", "/api/units", 400,
+           {"projectId": P, "unitNumber": "RH-07", "unitType": "Row House", "areaSqFt": 1000}, B,
+           test=message("This unit number already exists in the project."))
+    expect("bulk add is all-or-nothing", "POST", "/api/units/bulk", 400,
+           {"projectId": P, "prefix": "RH-", "fromNumber": 20, "toNumber": 21, "unitType": "Row House", "areaSqFt": 1000}, B)
+    expect("still 20 units", "GET", f"/api/units?projectId={P}", 200, token=B, test=lambda d: len(d) == 20)
+
+    expect("stamp duty ₹9,00,000 (Land Charges, whole project)", "POST", "/api/expenses", 200,
+           {"projectId": P, "expenseDate": day(-30), "category": "Land Charges",
+            "description": "Stamp duty and registration", "amount": 900000}, B)
+
+    w = expect("add a worker at ₹1,000 a day", "POST", "/api/workers", 200,
+               {"fullName": f"API Test Worker {stamp}", "skill": "Mason", "dailyWage": 1000}, B)
+    W = made["worker"] = w["id"]
+
+    sup_phone = "7" + str(int(time.time() * 1000))[-9:]
+    u = expect("add a supervisor for the project", "POST", "/api/users", 200,
+               {"fullName": f"API Test Supervisor {stamp}", "phoneNumber": sup_phone, "password": "Test@123", "projectId": P}, B)
+    made["user"] = u["id"]
+    sup = expect("supervisor logs in to this project", "POST", "/api/auth/login", 200,
+                 {"phoneNumber": sup_phone, "password": "Test@123"},
+                 test=lambda d: d["role"] == "Supervisor" and d["projectId"] == P)
+    S = sup["token"]
+
+    # ===== F2. Daily work on site (supervisor) =====
+    print("\n-- F2. Daily work on site (supervisor)")
+    materials = expect("supervisor sees the materials", "GET", "/api/materials", 200, token=S, test=lambda d: len(d) > 0)
+    cement = find(materials, materialName="Cement")["materialId"]
+    tiles = find(materials, materialName="Tiles")["materialId"]
+
+    pc = expect("cement 2,000 bags x ₹400 for the whole project", "POST", "/api/purchases", 200,
+                {"projectId": P, "materialId": cement, "purchaseDate": day(), "quantity": 2000, "rate": 400,
+                 "supplierName": "Test Supplier"}, S)
+    expect("purchase amount = quantity x rate = ₹8,00,000", "GET", f"/api/purchases/{pc['id']}", 200, token=S,
+           test=lambda d: d["amount"] == 800000 and d["unitId"] is None)
+    expect("tiles 100 boxes x ₹900 for RH-07", "POST", "/api/purchases", 200,
+           {"projectId": P, "unitId": RH07, "materialId": tiles, "purchaseDate": day(), "quantity": 100, "rate": 900}, S)
+    expect("electricity and water ₹2,99,000 for the whole project", "POST", "/api/expenses", 200,
+           {"projectId": P, "expenseDate": day(), "category": "Electricity & Water",
+            "description": "Connections", "amount": 299000}, S)
+    expect("finishing work ₹60,000 for RH-07", "POST", "/api/expenses", 200,
+           {"projectId": P, "unitId": RH07, "expenseDate": day(), "category": "Finishing Work",
+            "description": "Extra finishing for RH-07", "amount": 60000, "paidTo": "Contractor"}, S)
+
+    expect("attendance sheet lists the new worker", "GET", "/api/attendance/sheet", 200, token=S,
+           test=lambda d: find(d, workerId=W)["status"] is None)
+    expect("supervisor marks the worker present today", "POST", "/api/attendance/sheet", 200,
+           {"projectId": P, "attendanceDate": day(), "rows": [{"workerId": W, "status": "Present"}]}, S)
+    expect("saving the sheet again updates the same day", "POST", "/api/attendance/sheet", 200,
+           {"projectId": P, "attendanceDate": day(), "rows": [{"workerId": W, "status": "Present"}]}, S)
+    expect("one day saved, wage ₹1,000", "GET", f"/api/attendance?workerId={W}", 200, token=B,
+           test=lambda d: len(d) == 1 and d[0]["wageEarned"] == 1000)
+
+    expect("supervisor gives a ₹500 advance", "POST", "/api/worker-payments", 200,
+           {"workerId": W, "paymentDate": day(), "paymentType": "Advance", "amount": 500}, S)
+    expect("worker balance shows ₹500 straight away", "GET", f"/api/workers/{W}", 200, token=S,
+           test=lambda d: d["earned"] == 1000 and d["paid"] == 500 and d["balance"] == 500)
+
+    # ===== F3. Paying workers (builder) =====
+    print("\n-- F3. Paying workers (builder)")
+    expect("wages for the week: earned ₹1,000, paid ₹500, balance ₹500", "GET",
+           f"/api/reports/worker-dues?from={day(-6)}&to={day()}&workerId={W}", 200, token=B,
+           test=lambda d: d[0]["earned"] == 1000 and d[0]["advances"] == 500 and d[0]["balance"] == 500)
+    expect("builder pays the ₹500 balance", "POST", "/api/worker-payments", 200,
+           {"workerId": W, "paymentDate": day(), "paymentType": "Wage", "amount": 500}, B)
+    expect("balance becomes 0", "GET", f"/api/workers/{W}", 200, token=B, test=lambda d: d["balance"] == 0)
+
+    # ===== F4. Selling a unit (builder) =====
+    print("\n-- F4. Selling a unit (builder)")
+    sale = expect("sell RH-07 for ₹16,00,000", "POST", "/api/sales", 200,
+                  {"unitId": RH07, "buyerName": "Test Buyer", "buyerPhone": "9000000007", "buyerAddress": "Test",
+                   "saleDate": day(), "salePrice": 1600000}, B)
+    SALE = made["sale"] = sale["id"]
+    expect("RH-07 becomes Booked", "GET", f"/api/units/{RH07}", 200, token=B, test=lambda d: d["status"] == "Booked")
+    expect("a booked unit can't be sold again", "POST", "/api/sales", 400,
+           {"unitId": RH07, "buyerName": "Other", "buyerPhone": "9000000008", "saleDate": day(), "salePrice": 1}, B,
+           test=message("Only an available unit can be sold."))
+    expect("buyer pays ₹8,00,000 by UPI", "POST", f"/api/sales/{SALE}/payments", 200,
+           {"paymentDate": day(), "amount": 800000, "paymentMode": "UPI", "notes": "UTR 123"}, B)
+    expect("a payment above what is owed is refused", "POST", f"/api/sales/{SALE}/payments", 400,
+           {"paymentDate": day(), "amount": 800001, "paymentMode": "Cash"}, B,
+           test=message("This is more than the buyer still owes."))
+    expect("sale shows received ₹8,00,000, balance ₹8,00,000", "GET", f"/api/sales/{SALE}", 200, token=B,
+           test=lambda d: d["received"] == 800000 and d["balance"] == 800000)
+    expect("mark as sold", "PUT", f"/api/units/{RH07}/status", 200, {"status": "Sold"}, B)
+    expect("RH-07 is Sold", "GET", f"/api/units/{RH07}", 200, token=B, test=lambda d: d["status"] == "Sold")
+    expect("buyer dues report shows ₹8,00,000 still owed", "GET", f"/api/reports/buyer-dues?projectId={P}&onlyDue=true",
+           200, token=B, test=lambda d: len(d) == 1 and d[0]["balance"] == 800000)
+
+    # ===== F5. The result: the cost test case (plan section 4.1) =====
+    # Common cost = 1,80,00,000 land + 9,00,000 stamp duty + 8,00,000 cement + 2,99,000 electricity
+    #             + 1,000 wages = 2,00,00,000, shared by 20 equal units = 10,00,000 each.
+    # RH-07 own = 90,000 tiles + 60,000 finishing = 1,50,000. Total 11,50,000; sold at 16,00,000.
+    print("\n-- F5. Cost and profit (test case: RH-07 cost ₹11,50,000, profit ₹4,50,000)")
+    expect("RH-07: own ₹1,50,000 + share ₹10,00,000 = ₹11,50,000, profit ₹4,50,000", "GET", f"/api/units/{RH07}", 200,
+           token=B, test=lambda d: (d["ownCost"], d["commonShare"], d["totalCost"], d["salePrice"], d["profit"])
+                                   == (150000, 1000000, 1150000, 1600000, 450000))
+    expect("RH-07 groups: Land ₹9,45,000, Materials ₹1,30,000, Labour ₹50, Other ₹74,950", "GET",
+           f"/api/reports/unit-cost?projectId={P}", 200, token=B,
+           test=lambda d: (lambda r: (r["landCost"], r["materialCost"], r["labourCost"], r["otherCost"], r["totalCost"], r["profit"])
+                           == (945000, 130000, 50, 74950, 1150000, 450000))(find(d, unitNumber="RH-07")))
+    expect("an unsold unit: cost ₹10,00,000, no profit yet", "GET", f"/api/reports/unit-cost?projectId={P}", 200, token=B,
+           test=lambda d: (lambda r: r["totalCost"] == 1000000 and r["profit"] is None)(find(d, unitNumber="RH-01")))
+    expect("project cost: ₹2,01,50,000 total, ₹1,007.50 per sq ft, profit ₹4,50,000", "GET",
+           f"/api/reports/project-cost?projectId={P}", 200, token=B,
+           test=lambda d: (d[0]["landCost"], d[0]["materialCost"], d[0]["labourCost"], d[0]["otherCost"], d[0]["totalCost"],
+                           d[0]["costPerSqFt"], d[0]["salesValue"], d[0]["received"], d[0]["buyerDues"], d[0]["profit"])
+                          == (18900000, 890000, 1000, 359000, 20150000, 1007.5, 1600000, 800000, 800000, 450000))
+    expect("dashboard card: spent ₹2,01,50,000, profit ₹4,50,000", "GET", "/api/reports/dashboard", 200, token=B,
+           test=lambda d: (lambda c: (c["spent"], c["salesValue"], c["received"], c["profit"], c["soldCount"])
+                           == (20150000, 1600000, 800000, 450000, 1))(find(d["projects"], projectId=P)))
+    expect("materials report: cement 2,000 bags ₹8,00,000, tiles 100 boxes ₹90,000", "GET",
+           f"/api/reports/materials?projectId={P}", 200, token=B,
+           test=lambda d: (find(d, materialId=cement)["totalQuantity"], find(d, materialId=cement)["totalAmount"],
+                           find(d, materialId=tiles)["totalQuantity"], find(d, materialId=tiles)["totalAmount"])
+                          == (2000, 800000, 100, 90000))
+
+    # The demo project from SampleData/2_DemoProject.sql holds the same case, when it is loaded.
+    code, projects = call("GET", "/api/projects", token=B)
+    demo = next((x for x in projects if x["projectName"] == "Shivam Row Houses"), None) if code == 200 else None
+    if demo:
+        expect("demo project: RH-07 cost ₹11,50,000, profit ₹4,50,000", "GET",
+               f"/api/reports/unit-cost?projectId={demo['projectId']}", 200, token=B,
+               test=lambda d: (lambda r: (r["totalCost"], r["profit"]) == (1150000, 450000))(find(d, unitNumber="RH-07")))
+    else:
+        print("SKIP  demo project not loaded")
+
+    # ===== Security =====
+    print("\n-- Security")
+    other = P + 100000   # any project that is not the supervisor's
+    expect("a supervisor can't see sales", "GET", "/api/sales", 403, token=S)
+    expect("a supervisor can't open a sale", "GET", f"/api/sales/{SALE}", 403, token=S)
+    expect("a supervisor can't see reports or the dashboard", "GET", "/api/reports/dashboard", 403, token=S)
+    expect("a supervisor can't manage users", "GET", "/api/users", 403, token=S)
+    expect("a supervisor can't list worker payments", "GET", "/api/worker-payments", 403, token=S)
+    expect("a supervisor can't post a purchase to another project", "POST", "/api/purchases", 403,
+           {"projectId": other, "materialId": cement, "purchaseDate": day(), "quantity": 1, "rate": 1}, S)
+    expect("a supervisor can't post an expense to another project", "POST", "/api/expenses", 403,
+           {"projectId": other, "expenseDate": day(), "category": "Other", "description": "x", "amount": 1}, S)
+    expect("a supervisor can't mark attendance at another project", "POST", "/api/attendance/sheet", 403,
+           {"projectId": other, "attendanceDate": day(), "rows": [{"workerId": W, "status": "Present"}]}, S)
+    expect("a supervisor can't list another project's units", "GET", f"/api/units?projectId={other}", 403, token=S)
+    expect("a supervisor sees only their own project, without the land price", "GET", "/api/projects", 200, token=S,
+           test=lambda d: len(d) == 1 and d[0]["projectId"] == P and d[0]["landPrice"] is None)
+    expect("a supervisor sees units without any cost, price or profit", "GET", "/api/units", 200, token=S,
+           test=lambda d: len(d) == 20 and all(x[k] is None for x in d for k in
+                                               ("totalCost", "ownCost", "salePrice", "buyerName", "profit")))
+    expect("a supervisor can't edit a purchase", "PUT", f"/api/purchases/{pc['id']}", 403,
+           {"projectId": P, "materialId": cement, "purchaseDate": day(), "quantity": 1, "rate": 1}, S)
+    expect("a supervisor can't delete a purchase", "DELETE", f"/api/purchases/{pc['id']}", 403, token=S)
+    expect("a supervisor can't add a project", "POST", "/api/projects", 403, {"projectName": "x"}, S)
+    expect("a supervisor can't pay wages", "POST", "/api/worker-payments", 400,
+           {"workerId": W, "paymentDate": day(), "paymentType": "Wage", "amount": 1}, S,
+           test=message("Supervisors can only give advances."))
+    expect("a supervisor can mark today only", "POST", "/api/attendance/sheet", 400,
+           {"projectId": P, "attendanceDate": day(-1), "rows": [{"workerId": W, "status": "Present"}]}, S)
+
+    future = "The date can't be in the future."
+    expect("a future purchase date is refused", "POST", "/api/purchases", 400,
+           {"projectId": P, "materialId": cement, "purchaseDate": day(1), "quantity": 1, "rate": 1}, B, test=message(future))
+    expect("a future expense date is refused", "POST", "/api/expenses", 400,
+           {"projectId": P, "expenseDate": day(1), "category": "Other", "description": "x", "amount": 1}, B, test=message(future))
+    expect("a future attendance date is refused", "POST", "/api/attendance/sheet", 400,
+           {"projectId": P, "attendanceDate": day(1), "rows": [{"workerId": W, "status": "Present"}]}, B, test=message(future))
+    expect("a future worker payment date is refused", "POST", "/api/worker-payments", 400,
+           {"workerId": W, "paymentDate": day(1), "paymentType": "Wage", "amount": 1}, B, test=message(future))
+    expect("a future sale payment date is refused", "POST", f"/api/sales/{SALE}/payments", 400,
+           {"paymentDate": day(1), "amount": 1, "paymentMode": "Cash"}, B, test=message(future))
+
+    expect("no token is refused", "GET", "/api/projects", 401)
+    expect("a forged token is refused", "GET", "/api/projects", 401,
+           token="eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwicm9sZSI6IkJ1aWxkZXIifQ.forged")
+    code, _ = call("POST", "/api/auth/login", raw=b"{not json")
+    check("broken JSON gets 400, not a server error", code == 400, f"HTTP {code}")
+    code, _ = call("GET", "/swagger/v1/swagger.json")
+    check("Swagger needs a password", code == 401, f"HTTP {code}")
+    code, sw = call("GET", "/swagger/v1/swagger.json", basic=f"{SWAGGER_USER}:{SWAGGER_PASSWORD}")
+    check("Swagger lists the endpoints", code == 200 and len(sw.get("paths", {})) >= 30,
+          f"HTTP {code}, {len(sw.get('paths', {})) if isinstance(sw, dict) else 0} paths")
+
+    expect("builder deactivates the supervisor", "PUT", f"/api/users/{made['user']}", 200,
+           {"fullName": f"API Test Supervisor {stamp}", "phoneNumber": sup_phone, "projectId": P, "isActive": False}, B)
+    expect("the deactivated supervisor's token stops working at once", "GET", "/api/projects", 401, token=S)
+    expect("the deactivated supervisor can't log in", "POST", "/api/auth/login", 401,
+           {"phoneNumber": sup_phone, "password": "Test@123"})
+
+    made["builder"] = B
+
+
+def clean_up(made):
+    """Deletes what this run created, newest first; this also tests the delete rules."""
+    B = made.get("builder")
+    if not B:
+        code, login = call("POST", "/api/auth/login", {"phoneNumber": BUILDER_PHONE, "password": BUILDER_PASSWORD})
+        B = login.get("token") if code == 200 else None
+    if not B or "project" not in made:
+        return
+    P = made["project"]
+    print("\n-- Clean up (and the delete rules)")
+
+    if "sale" in made:
+        expect("a sale with payments can't be deleted", "DELETE", f"/api/sales/{made['sale']}", 400, token=B)
+        for pay in call("GET", f"/api/sales/{made['sale']}/payments", token=B)[1] or []:
+            expect("delete the sale payment", "DELETE", f"/api/sale-payments/{pay['salePaymentId']}", 200, token=B)
+        expect("delete the sale", "DELETE", f"/api/sales/{made['sale']}", 200, token=B)
+
+    if "worker" in made:
+        W = made["worker"]
+        expect("a worker with attendance can't be deleted", "DELETE", f"/api/workers/{W}", 400, token=B,
+               test=lambda d: "Mark them inactive instead" in d["message"])
+        for a in call("GET", f"/api/attendance?workerId={W}", token=B)[1] or []:
+            expect("delete the attendance day", "DELETE", f"/api/attendance/{a['attendanceId']}", 200, token=B)
+        for pay in call("GET", f"/api/worker-payments?workerId={W}", token=B)[1] or []:
+            expect(f"delete the {pay['paymentType'].lower()} payment", "DELETE", f"/api/worker-payments/{pay['paymentId']}", 200, token=B)
+        expect("delete the worker", "DELETE", f"/api/workers/{W}", 200, token=B)
+
+    for x in call("GET", f"/api/purchases?projectId={P}", token=B)[1] or []:
+        expect("delete purchase", "DELETE", f"/api/purchases/{x['purchaseId']}", 200, token=B)
+    for x in call("GET", f"/api/expenses?projectId={P}", token=B)[1] or []:
+        expect("delete expense", "DELETE", f"/api/expenses/{x['expenseId']}", 200, token=B)
+    if "user" in made:
+        expect("delete the supervisor", "DELETE", f"/api/users/{made['user']}", 200, token=B)
+
+    expect("a project with units can't be deleted", "DELETE", f"/api/projects/{P}", 400, token=B)
+    units = call("GET", f"/api/units?projectId={P}", token=B)[1] or []
+    deleted = sum(call("DELETE", f"/api/units/{u['unitId']}", token=B)[0] == 200 for u in units)
+    check(f"delete the {len(units)} units", deleted == len(units) > 0, f"{deleted} of {len(units)} deleted")
+    expect("delete the project", "DELETE", f"/api/projects/{P}", 200, token=B)
+    expect("the project is gone", "GET", f"/api/projects/{P}", 404, token=B)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

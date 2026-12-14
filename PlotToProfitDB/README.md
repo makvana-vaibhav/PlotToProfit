@@ -50,6 +50,17 @@ dotnet run --launch-profile http
 The API is on `http://localhost:5041`, and Swagger is on `http://localhost:5041/swagger` (user `admin`, password `admin` locally).
 In Swagger, call `POST /api/auth/login`, copy the `token`, and paste it into **Authorize**.
 
+**Test the API** (needs Python 3, nothing to install), with the API running:
+
+```bash
+./tests/api-test.sh
+```
+
+It works through flows F1 to F5 on a new project of its own, checks the cost test case
+(RH-07: cost ₹11,50,000, profit ₹4,50,000) and the security rules, then deletes what it made.
+It prints PASS or FAIL per check and exits with 1 if any check fails.
+Set `API_URL` to test an API that is not on `http://localhost:5041`.
+
 **Logins after setup**
 
 | Role | Phone | Password |
