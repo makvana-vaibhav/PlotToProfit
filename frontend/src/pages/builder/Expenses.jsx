@@ -1,0 +1,115 @@
+import { useState } from "react";
+import { Plus, Receipt, Search } from "lucide-react";
+import { get } from "../../lib/api.js";
+import { useAddParam, useFilters } from "../../lib/filters.js";
+import { money, num, plural, showDate, today } from "../../lib/format.js";
+import { useLoad } from "../../lib/useLoad.js";
+import { clickableRow } from "../../lib/rows.js";
+import EmptyState from "../../components/EmptyState.jsx";
+import ExpenseForm, { EXPENSE_CATEGORIES } from "../../components/ExpenseForm.jsx";
+import Modal from "../../components/Modal.jsx";
+import Status from "../../components/Status.jsx";
+
+// S10 Expenses: everything paid that is not a material purchase or a wage,
+// filtered by project, kind and dates, with a search over what it was for and who was paid.
+export default function Expenses() {
+  const [filters, setFilter] = useFilters({ projectId: "", category: "", from: "", to: "", search: "" });
+  const [adding, setAdding] = useAddParam();
+  const [editing, setEditing] = useState(null);
+  const [justAdded, setJustAdded] = useState(null);
+
+  const { data: projects } = useLoad(() => get("/projects"), []);
+  const { data: expenses, loading, error, reload } = useLoad(
+    () => get("/expenses", { projectId: filters.projectId, category: filters.category, from: filters.from, to: filters.to }),
+    [filters.projectId, filters.category, filters.from, filters.to]
+  );
+
+  if (!projects || !expenses) return <Status loading={loading || !projects} error={error} />;
+
+  const words = filters.search.trim().toLowerCase();
+  const rows = expenses.filter((e) => !words || `${e.description} ${e.paidTo || ""} ${e.unitNumber || ""}`.toLowerCase().includes(words));
+  const total = rows.reduce((t, e) => t + e.amount, 0);
+  const filtered = filters.projectId || filters.category || filters.from || filters.to || filters.search;
+  const saved = (id) => { setAdding(false); setEditing(null); setJustAdded(id); reload(); };
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Expenses</h1>
+          <span className="sub">{plural(rows.length, "expense")}, {money(total)}</span>
+        </div>
+        <span className="spacer" />
+        <button className="btn" onClick={() => setAdding(true)} disabled={projects.length === 0}><Plus size={16} aria-hidden="true" />Add expense</button>
+      </div>
+
+      <div className="toolbar">
+        <label className="search">Search
+          <Search size={16} aria-hidden="true" />
+          <input type="search" name="search" value={filters.search} onChange={(e) => setFilter("search", e.target.value)} placeholder="What for or paid to…" autoComplete="off" />
+        </label>
+        <label>Project
+          <select name="projectId" value={filters.projectId} onChange={(e) => setFilter("projectId", e.target.value)}>
+            <option value="">All projects</option>
+            {projects.map((p) => <option key={p.projectId} value={p.projectId}>{p.projectName}</option>)}
+          </select>
+        </label>
+        <label>Kind
+          <select name="category" value={filters.category} onChange={(e) => setFilter("category", e.target.value)}>
+            <option value="">All kinds</option>
+            {EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
+        <label>From
+          <input type="date" name="from" value={filters.from} onChange={(e) => setFilter("from", e.target.value)} max={today()} />
+        </label>
+        <label>To
+          <input type="date" name="to" value={filters.to} onChange={(e) => setFilter("to", e.target.value)} max={today()} />
+        </label>
+      </div>
+
+      {expenses.length === 0 && !filtered ? (
+        <div className="card">
+          <EmptyState icon={Receipt} title="No expenses yet" text="Add land charges, transport, labour contracts and bills."
+            action={projects.length > 0 && <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add expense</button>} />
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Date</th><th>Kind</th><th>What for</th><th>For</th><th>Paid to</th><th className="right">Amount (₹)</th>
+            </tr></thead>
+            <tbody>
+              {rows.length === 0 && <tr><td colSpan="6" className="empty">No expense matches. Clear the search or the filters.</td></tr>}
+              {rows.map((e) => (
+                <tr key={e.expenseId} {...clickableRow(() => setEditing(e))} className={"clickable" + (e.expenseId === justAdded ? " just-added" : "")}>
+                  <td className="nowrap">{showDate(e.expenseDate)}</td>
+                  <td>{e.category}</td>
+                  <td><b>{e.description}</b></td>
+                  <td>{e.unitNumber || "Whole project"}<div className="muted small">{e.projectName}</div></td>
+                  <td>{e.paidTo || <span className="muted">—</span>}</td>
+                  <td className="right">{num(e.amount)}</td>
+                </tr>
+              ))}
+              {rows.length > 0 && (
+                <tr className="total"><td colSpan="5">Total, {plural(rows.length, "expense")}</td><td className="right">{num(total)}</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {adding && (
+        <Modal title="Add expense" wide onClose={() => setAdding(false)}>
+          <ExpenseForm projects={projects} projectId={filters.projectId || undefined} onCancel={() => setAdding(false)} onSaved={saved} />
+        </Modal>
+      )}
+      {editing && (
+        <Modal title="Edit expense" wide onClose={() => setEditing(null)}>
+          <ExpenseForm projects={projects} expense={editing}
+            onCancel={() => setEditing(null)} onSaved={saved} onDeleted={() => { setEditing(null); reload(); }} />
+        </Modal>
+      )}
+    </>
+  );
+}

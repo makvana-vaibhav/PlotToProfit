@@ -1,0 +1,120 @@
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { HandCoins, Plus, Search } from "lucide-react";
+import { get } from "../../lib/api.js";
+import { useAddParam, useFilters } from "../../lib/filters.js";
+import { num, plural, showDate } from "../../lib/format.js";
+import { useLoad } from "../../lib/useLoad.js";
+import { clickableRow } from "../../lib/rows.js";
+import Badge from "../../components/Badge.jsx";
+import EmptyState from "../../components/EmptyState.jsx";
+import Modal from "../../components/Modal.jsx";
+import Status from "../../components/Status.jsx";
+import SaleForm from "./SaleForm.jsx";
+
+// S15 Sales: every sale with what the buyer has paid and still owes. New sale books a unit.
+export default function Sales() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [filters, setFilter] = useFilters({ projectId: "", status: "", search: "" });
+  const [adding, setAdding] = useAddParam();
+
+  const { data, loading, error } = useLoad(async () => {
+    const [sales, projects] = await Promise.all([get("/sales", { projectId: filters.projectId }), get("/projects")]);
+    return { sales, projects };
+  }, [filters.projectId]);
+
+  if (!data) return <Status loading={loading} error={error} />;
+  const { sales, projects } = data;
+
+  // Filter as you type: buyer, phone or unit number; and by Booked / Sold / still owing
+  const words = filters.search.trim().toLowerCase();
+  const rows = sales.filter((s) =>
+    (!filters.status || (filters.status === "Owing" ? s.balance > 0 : s.unitStatus === filters.status)) &&
+    (!words || `${s.buyerName} ${s.buyerPhone} ${s.unitNumber}`.toLowerCase().includes(words)));
+  const sum = (pick) => rows.reduce((t, s) => t + pick(s), 0);
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Sales</h1>
+          <span className="sub">{plural(sales.length, "unit")} booked or sold</span>
+        </div>
+        <span className="spacer" />
+        <button className="btn" onClick={() => setAdding(true)} disabled={projects.length === 0}><Plus size={16} aria-hidden="true" />New sale</button>
+      </div>
+
+      <div className="toolbar">
+        <label className="search">Search
+          <Search size={16} aria-hidden="true" />
+          <input type="search" name="search" value={filters.search} onChange={(e) => setFilter("search", e.target.value)} placeholder="Buyer, mobile or unit…" autoComplete="off" />
+        </label>
+        <label>Project
+          <select name="projectId" value={filters.projectId} onChange={(e) => setFilter("projectId", e.target.value)}>
+            <option value="">All projects</option>
+            {projects.map((p) => <option key={p.projectId} value={p.projectId}>{p.projectName}</option>)}
+          </select>
+        </label>
+        <label>Show
+          <select name="status" value={filters.status} onChange={(e) => setFilter("status", e.target.value)}>
+            <option value="">All sales</option>
+            <option value="Booked">Booked</option>
+            <option value="Sold">Sold</option>
+            <option value="Owing">Buyer still owes</option>
+          </select>
+        </label>
+      </div>
+
+      {sales.length === 0 ? (
+        <div className="card">
+          <EmptyState icon={HandCoins} title="No units sold yet" text="Book a unit for a buyer. Add their payments as they come in."
+            action={projects.length > 0 && <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />New sale</button>} />
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Unit</th><th>Buyer</th><th>Sale date</th><th>Status</th>
+              <th className="right">Price (₹)</th><th className="right">Received (₹)</th><th className="right">Balance (₹)</th>
+            </tr></thead>
+            <tbody>
+              {rows.length === 0 && <tr><td colSpan="7" className="empty">No sale matches. Clear the search or the filters.</td></tr>}
+              {rows.map((s) => (
+                <tr key={s.saleId} {...clickableRow(() => navigate("/builder/sales/" + s.saleId))} tabIndex={-1}>
+                  <td>
+                    <Link className="row-link" to={"/builder/sales/" + s.saleId} onClick={(e) => e.stopPropagation()}>{s.unitNumber}</Link>
+                    <div className="muted small">{s.projectName}</div>
+                  </td>
+                  <td>{s.buyerName}<div className="muted small">{s.buyerPhone}</div></td>
+                  <td className="nowrap">{showDate(s.saleDate)}</td>
+                  <td><Badge text={s.unitStatus} /></td>
+                  <td className="right">{num(s.salePrice)}</td>
+                  <td className="right green-text">{num(s.received)}</td>
+                  <td className={"right " + (s.balance > 0 ? "red-text" : "")}>{num(s.balance)}</td>
+                </tr>
+              ))}
+              {rows.length > 0 && (
+                <tr className="total">
+                  <td colSpan="4">Total, {plural(rows.length, "sale")}</td>
+                  <td className="right">{num(sum((s) => s.salePrice))}</td>
+                  <td className="right">{num(sum((s) => s.received))}</td>
+                  <td className="right">{num(sum((s) => s.balance))}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {adding && (
+        <Modal title="New sale" wide onClose={() => setAdding(false)}>
+          <SaleForm projects={projects}
+            startProjectId={params.get("projectId") || filters.projectId || undefined}
+            startUnitId={params.get("unitId") || undefined}
+            onCancel={() => setAdding(false)}
+            onSaved={(id) => navigate("/builder/sales/" + id)} />
+        </Modal>
+      )}
+    </>
+  );
+}

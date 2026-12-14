@@ -1,0 +1,886 @@
+/* =====================================================================
+   PlotToProfit styles - one file for the whole app.
+
+   The look is "brick and ledger":
+   - warm paper and blue-black ink, like a builder's account book (khata),
+   - one accent, fired brick, for the main button and the selected menu item,
+   - green ink for profit and money received, red ink for dues and losses,
+   - numbers in tabular figures so columns of rupees line up, and a double
+     rule under a final total, the way accountants close a column,
+   - the one bold element: a project's units drawn as a brick wall
+     (components/UnitGrid.jsx) that fills in as units are booked and sold.
+   The class names follow BuildTrack's, so pages read the same way.
+   The rules are written down in .claude/skills/plottoprofit-ui/SKILL.md
+   ===================================================================== */
+
+:root {
+  /* Paper and ink */
+  --paper: #f4f2ee;        /* page background */
+  --sheet: #fffefb;        /* panels, inputs */
+  --sheet-2: #f8f6f1;      /* table headers, hovered rows, quiet boxes */
+  --rule: #e6e1d8;         /* borders */
+  --rule-strong: #cfc7ba;  /* input borders */
+  --ink: #1f2633;          /* main text: blue-black, like pen ink */
+  --pencil: #5b6270;       /* secondary text */
+  --faint: #8b909a;        /* hints, empty lists */
+
+  /* Fired brick: the one accent colour */
+  --brick: #a44a2a;
+  --brick-hover: #8d3d21;
+  --brick-soft: #f6e6de;
+
+  /* Money and status colours: text colour + its soft background */
+  --green: #1e6b45;  --green-soft: #e2f0e7;   /* profit, received, present */
+  --red: #b4232f;    --red-soft: #fbe6e7;     /* dues, loss, absent */
+  --ochre: #8a5a00;  --ochre-soft: #fbf0d8;   /* booked, half day, advance */
+  --blue: #2d5596;   --blue-soft: #e7eef8;    /* completed, wage */
+
+  /* Unit wall: an empty plot, a booked unit (sun-dried) and a sold unit (fired) */
+  --wall-empty: var(--sheet);
+  --wall-booked: #e8b04b;
+  --wall-sold: var(--brick);
+
+  --radius: 6px;       /* buttons, inputs, bricks */
+  --radius-lg: 10px;   /* panels */
+  --shadow: 0 12px 32px rgba(31, 38, 51, 0.18); /* only for things that float (popups, messages) */
+  --font: "Anek Latin Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --condensed: 80%;    /* narrow width for headings and big numbers */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- Base ---------- */
+
+* { box-sizing: border-box; }
+html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 { margin: 0; font-weight: 700; text-wrap: balance; }
+h1 { font-size: 34px; font-stretch: var(--condensed); line-height: 1.05; letter-spacing: -0.01em; }
+p { margin: 0 0 8px; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, a, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+/* Every number that sits in a column uses figures of equal width */
+table, .num, .kpi .value, .figure, .sum-list b { font-variant-numeric: tabular-nums; }
+svg { flex-shrink: 0; }
+
+/* Keyboard focus: a clear ink ring, shown only when using the keyboard (not on click). */
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* "Skip to content" link: hidden until a keyboard user presses Tab on a page */
+.skip-link {
+  position: fixed; top: 8px; left: 8px; z-index: 100;
+  padding: 10px 14px; border-radius: var(--radius);
+  background: var(--ink); color: #fff; font-weight: 600;
+  transform: translateY(-150%);
+}
+.skip-link:focus { transform: none; }
+main:focus { outline: none; }
+
+/* People who turn off animations in their phone / computer settings get none. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Small text helpers */
+.muted { color: var(--pencil); }
+.small { font-size: 13px; }
+.right { text-align: right; }
+.nowrap { white-space: nowrap; }
+.green-text { color: var(--green); }
+.red-text { color: var(--red); }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* A row of small facts with icons under a page title, e.g. "Rajkot   6,000 sq yd" */
+.meta { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--pencil); margin-top: 8px; }
+.meta > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- Buttons ---------- */
+
+/* Main action: brick with white text. Use one per screen. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--brick);
+  border-radius: var(--radius);
+  background: var(--brick);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+}
+.btn:hover { background: var(--brick-hover); border-color: var(--brick-hover); }
+/* A small press, so the button feels like it heard the tap */
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Other actions: paper with an ink border */
+.btn-light { background: var(--sheet); border-color: var(--rule-strong); color: var(--ink); }
+.btn-light:hover { background: var(--sheet-2); border-color: var(--pencil); }
+
+/* Delete */
+.btn-danger { background: var(--sheet); border-color: #e5b5b8; color: var(--red); }
+.btn-danger:hover { background: var(--red-soft); border-color: var(--red); }
+
+.btn-sm { height: 32px; padding: 0 11px; font-size: 14px; }
+.btn-block { width: 100%; height: 50px; font-size: 16px; }
+
+/* Looks like a link, works like a button */
+.btn-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.btn-link:hover { text-decoration-color: var(--ink); }
+
+/* Square button with only an icon (always give it an aria-label) */
+.icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--pencil);
+  cursor: pointer;
+}
+.icon-btn:hover, .icon-btn.active { background: var(--sheet-2); color: var(--ink); }
+
+/* ---------- Forms ---------- */
+
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field-label { font-size: 14px; font-weight: 600; }
+.field-hint { font-size: 13px; color: var(--pencil); }
+.required { color: var(--red); }
+
+input, select, textarea {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background-color: var(--sheet);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+textarea { height: auto; padding: 9px 12px; resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--faint); }
+input:focus, select:focus, textarea:focus {
+  outline: none; /* replaced by the ink border + brick glow below */
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(164, 74, 42, 0.22);
+}
+/* Numbers in a number box line up with the totals under them */
+input[inputmode="decimal"], input[inputmode="numeric"], input[type="number"] { font-variant-numeric: tabular-nums; }
+
+/* Dropdowns get our own small arrow so they look the same in every browser. */
+select {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235b6270' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+input[type="checkbox"] { width: 18px; height: 18px; padding: 0; accent-color: var(--brick); }
+
+/* Touch screens (phones and tablets): 16px text in inputs stops iPhones and iPads from zooming in */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+}
+
+/* A heading that splits a long form into parts ("Land", "Buyer") */
+.form-section { font-size: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
+
+/* Two columns of fields; .full makes one field use the whole row. */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.form-grid .full { grid-column: 1 / -1; }
+.form-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 22px; }
+.m-form { display: flex; flex-direction: column; gap: 16px; }
+
+/* Option buttons that work like radio buttons, e.g. "Row House | Flat | Shop" */
+.choice { display: flex; gap: 4px; padding: 4px; background: var(--sheet-2); border: 1px solid var(--rule); border-radius: 9px; }
+.choice button {
+  flex: 1;
+  min-height: 38px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--pencil);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.choice button:hover { color: var(--ink); }
+.choice button.active, .choice button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+/* A live result inside a form, e.g. "Adds RH-01 to RH-20" or "Amount ₹76,000" */
+.live-result {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: var(--radius); background: var(--sheet-2); border: 1px dashed var(--rule-strong);
+}
+.live-result b { font-size: 20px; font-stretch: var(--condensed); }
+
+/* ---------- Panels, numbers, tables, badges ---------- */
+
+.card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.card h3 { font-size: 18px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+/* Small link or button at the right of a panel title, e.g. "All projects" */
+.card h3 a, .card h3 .btn-link { font-size: 14px; font-weight: 500; color: var(--pencil); }
+.card h3 a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* The strip of key numbers at the top of a page: one panel split by thin rules
+   (the 1px gap shows the rule colour behind the boxes). */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+/* Six figures sit three by two, so no figure is left alone on a row */
+.kpis:has(> .kpi:nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpi { background: var(--sheet); padding: 16px 20px; min-width: 0; }
+.kpi .label { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; color: var(--pencil); }
+.kpi .value { font-size: 34px; font-weight: 700; font-stretch: var(--condensed); line-height: 1.05; margin: 8px 0 4px; letter-spacing: -0.01em; white-space: nowrap; }
+.kpi .note { font-size: 13px; color: var(--pencil); }
+/* The one figure the page is about (profit) closes the strip with a double rule, like a ledger total */
+.kpi.closing .value { display: inline-block; border-bottom: 3px double currentColor; padding-bottom: 2px; }
+
+/* Main content + a narrower panel. With .side-left the narrow panel comes first, on the left. */
+.two-col { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.two-col.side-left { grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); }
+.two-col, .grid-2 { margin-bottom: 16px; }
+.two-col > .card, .grid-2 > .card,
+.two-col > * > .card:last-child, .grid-2 > * > .card:last-child { margin-bottom: 0; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+
+.table-wrap { overflow-x: auto; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius-lg); }
+/* Inside a panel the table runs edge to edge. */
+.card .table-wrap { border: none; border-radius: 0; margin: 0 -20px; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+th:first-child, td:first-child { padding-left: 20px; }
+th:last-child, td:last-child { padding-right: 20px; }
+th { font-size: 13px; font-weight: 600; color: var(--pencil); background: var(--sheet-2); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: var(--sheet-2); }
+tr.clickable:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* The unit number in a clickable row is also a real link (new tab, keyboard) */
+.row-link { color: var(--ink); font-weight: 700; text-decoration: none; }
+.row-link:hover { color: var(--brick); text-decoration: underline; text-underline-offset: 3px; }
+/* The total of a column: a single rule above, a double rule below, as in an account book */
+tr.total td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: 3px double var(--ink); }
+td.actions { white-space: nowrap; text-align: right; }
+.empty { padding: 36px 16px; text-align: center; color: var(--pencil); }
+
+/* Status label with a small dot, e.g. "• Sold". The colour comes from Badge.jsx. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 9px 1px 8px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.55;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.green { background: var(--green-soft); color: var(--green); }
+.badge.red { background: var(--red-soft); color: var(--red); }
+.badge.ochre { background: var(--ochre-soft); color: var(--ochre); }
+.badge.blue { background: var(--blue-soft); color: var(--blue); }
+.badge.brick { background: var(--brick-soft); color: var(--brick); }
+.badge.grey { background: var(--sheet-2); color: var(--pencil); box-shadow: inset 0 0 0 1px var(--rule); }
+
+/* Label / value pairs, e.g. "Land owner / Ramesh Patel" */
+.details { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
+.details > div { font-weight: 500; min-width: 0; }
+.details > div > span:first-child { display: block; font-size: 13px; font-weight: 400; color: var(--pencil); margin-bottom: 2px; }
+
+/* "Name ......... amount" lines. The last line, .total, is closed with a double rule. */
+.sum-list { width: 100%; }
+.sum-list div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.sum-list div:last-child { border-bottom: none; }
+.sum-list div.total { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: 3px double var(--ink); }
+
+/* Loading: grey bars in the shape of the page (skeletons), not a spinner */
+.skeleton { display: grid; gap: 12px; padding: 4px 0 24px; }
+.skeleton span { display: block; height: 18px; border-radius: 4px; background: var(--rule); animation: pulse 1.4s ease-in-out infinite; }
+.skeleton span.tall { height: 96px; border-radius: var(--radius-lg); }
+.skeleton span:nth-child(2n) { width: 82%; }
+.skeleton span:nth-child(3n) { width: 64%; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+
+/* Error message */
+.status-msg { display: flex; align-items: center; gap: 10px; padding: 14px 16px; margin: 8px 0; border-radius: var(--radius); background: var(--red-soft); color: var(--red); font-weight: 500; }
+
+/* An empty list that invites the next step */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 36px 16px; text-align: center; color: var(--pencil); }
+.empty-state b { color: var(--ink); font-size: 16px; }
+
+/* ---------- Page title, filters, tabs ---------- */
+
+.page-head { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 22px; flex-wrap: wrap; }
+.page-head .sub { display: block; color: var(--pencil); margin-top: 6px; }
+.page-head .spacer { flex: 1; }
+/* A group of title buttons that wraps as one (pages with many buttons) */
+.head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.page-head h1 .badge { margin-left: 6px; vertical-align: 5px; }
+
+/* Filters above a table */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+.toolbar > * { width: auto; }
+.toolbar select, .toolbar input { min-width: 150px; }
+.toolbar label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 500; color: var(--pencil); }
+
+/* Tabs inside a page: the selected one is underlined in brick */
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--rule); margin-bottom: 20px; overflow-x: auto; scrollbar-width: none; }
+.tabs button {
+  padding: 10px 1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--pencil);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tabs button:hover { color: var(--ink); }
+.tabs button.active { color: var(--ink); font-weight: 600; border-bottom-color: var(--brick); }
+.tabs .count { margin-left: 5px; color: var(--faint); font-weight: 500; }
+
+/* ---------- App layout ----------
+   Computers: a menu down the left side, like the index of an account book;
+   the selected page has a brick ribbon, like a bookmark.
+   Phones and tablets: a top bar and tab buttons at the bottom (sizes at the end of this file). */
+
+.app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+
+.side-nav {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 14px 14px;
+  border-right: 1px solid var(--rule);
+  background: var(--sheet);
+  overflow-y: auto;
+}
+.side-nav .logo { padding: 2px 10px 18px; }
+.nav-group { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
+.nav-group-name { padding: 0 12px 4px; font-size: 13px; color: var(--faint); }
+.side-nav a.nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  color: var(--pencil);
+  font-weight: 500;
+}
+.side-nav a.nav-link:hover { color: var(--ink); background: var(--sheet-2); }
+.side-nav a.nav-link.active { color: var(--ink); background: var(--brick-soft); font-weight: 600; }
+/* The bookmark ribbon on the selected page */
+.side-nav a.nav-link.active::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 7px;
+  bottom: 7px;
+  width: 4px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brick);
+}
+.side-nav a.nav-link.active svg { color: var(--brick); }
+.side-foot { margin-top: auto; display: flex; align-items: center; gap: 4px; padding-top: 12px; border-top: 1px solid var(--rule); }
+
+/* Logo: three bricks in a running bond + the name */
+.logo { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 700; font-stretch: 78%; letter-spacing: -0.01em; }
+.logo-mark { display: grid; grid-template-columns: repeat(4, 6px); grid-template-rows: 9px 9px; gap: 2px; }
+.logo-mark i { grid-row: 2; grid-column: span 2; border-radius: 2px; background: var(--brick); }
+.logo-mark i:first-child { grid-row: 1; grid-column: 2 / span 2; background: var(--wall-booked); }
+
+.user-chip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 5px 8px 5px 5px; border-radius: var(--radius); font-weight: 600; }
+.user-chip:hover, .user-chip.active { background: var(--sheet-2); }
+.user-chip .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.user-chip .who span { font-size: 13px; font-weight: 400; color: var(--pencil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Top bar (phones and tablets only) */
+.top-bar { display: none; }
+
+.page { width: 100%; max-width: 1240px; margin: 0 auto; padding: 32px 32px 64px; }
+
+/* Bottom tab bar (phones and tablets only). The selected tab gets a short brick bar on top. */
+.bottom-tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: none;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--sheet);
+  border-top: 1px solid var(--rule);
+}
+.bottom-tabs a {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--faint);
+}
+.bottom-tabs a.active { color: var(--ink); }
+.bottom-tabs a.active svg { color: var(--brick); }
+.bottom-tabs a.active::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 30%;
+  right: 30%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--brick);
+}
+
+/* Show or hide something by screen size */
+.phone-only { display: none; }
+
+/* ---------- Unit wall (components/UnitGrid.jsx) ----------
+   Units laid like bricks in a running bond: every second course starts with
+   half a brick, so the joints never line up. Half bricks are decoration only. */
+
+.wall { display: flex; flex-direction: column; gap: var(--joint, 4px); }
+.course { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--joint, 4px); }
+.brick {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: var(--brick-h, 38px);
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--wall-empty);
+  color: var(--pencil);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  /* A unit that is booked or sold changes colour smoothly (only 20-odd small tiles, so colour is fine to animate) */
+  transition: background-color 0.4s var(--ease-out), border-color 0.4s var(--ease-out), color 0.4s var(--ease-out), transform 0.15s var(--ease-out);
+}
+.brick.half { grid-column: span 1; border-style: dashed; border-color: var(--rule); background: none; }
+.brick.Booked { background: var(--wall-booked); border-color: var(--wall-booked); color: var(--ink); }
+.brick.Sold { background: var(--wall-sold); border-color: var(--wall-sold); color: #fff; }
+a.brick:hover { transform: translateY(-2px); }
+a.brick:focus-visible { outline-offset: 1px; }
+/* A small wall (dashboard cards): no numbers, thin joints */
+.wall.compact { --joint: 3px; --brick-h: 12px; }
+.wall.compact .brick { border-width: 1px; border-radius: 2px; }
+
+.wall-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; color: var(--pencil); font-size: 14px; }
+.wall-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.wall-legend i { width: 18px; height: 10px; border-radius: 2px; border: 1.5px solid var(--rule-strong); background: var(--wall-empty); }
+.wall-legend i.Booked { background: var(--wall-booked); border-color: var(--wall-booked); }
+.wall-legend i.Sold { background: var(--wall-sold); border-color: var(--wall-sold); }
+.wall-legend b { color: var(--ink); }
+
+/* ---------- Cost split bar (project overview) ----------
+   Four groups in a fixed order: Land, Materials, Labour, Other. The colours passed the
+   dataviz palette check (colour-blind separation); ochre is light on paper, so the amounts
+   are always written next to the bar (.sum-list), never shown by colour alone. */
+
+.split-bar { display: flex; height: 14px; gap: 2px; margin: 4px 0 16px; }
+.split-bar span { min-width: 4px; border-radius: 2px; }
+.split-bar span:first-child { border-radius: 4px 2px 2px 4px; }
+.split-bar span:last-child { border-radius: 2px 4px 4px 2px; }
+.land { --split: #2d5596; }
+.materials { --split: #b8532e; }
+.labour { --split: #d49a1f; }
+.other { --split: #6b5ca5; }
+.split-bar span, .split-key { background: var(--split); }
+.split-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; }
+
+/* ---------- Dashboard project cards ---------- */
+
+.project-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.project-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  transition: border-color 0.15s;
+}
+.project-card .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.project-card h3 { font-size: 20px; font-stretch: var(--condensed); }
+.project-card .meta { margin-top: 4px; font-size: 14px; }
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.figures span { display: block; font-size: 13px; color: var(--pencil); }
+.figures b { font-size: 17px; font-stretch: var(--condensed); font-variant-numeric: tabular-nums; }
+
+/* A list of money owed, e.g. buyer dues: name on the left, amount on the right */
+.list-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.list-item:last-child { border-bottom: none; }
+.list-item > div { min-width: 0; }
+.list-item b.num { white-space: nowrap; }
+a.list-item:hover b:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.panel-total { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.panel-total b { font-size: 22px; font-stretch: var(--condensed); font-variant-numeric: tabular-nums; }
+
+/* ---------- Supervisor home ---------- */
+
+/* The "do this now" panel at the top of a home screen: ink while attendance is pending, green when done */
+.hero-card {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  padding: 22px 24px;
+  margin-bottom: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--ink);
+  color: #fff;
+}
+.hero-body { flex: 1; min-width: 0; }
+.hero-card .hero-title { display: flex; align-items: center; gap: 9px; font-size: 24px; font-weight: 700; font-stretch: var(--condensed); }
+.hero-card .hero-text { margin-top: 4px; color: rgba(255, 255, 255, 0.75); }
+.hero-card .btn { height: 48px; padding: 0 22px; font-size: 16px; }
+.hero-card.done { background: var(--green-soft); color: var(--green); }
+.hero-card.done .hero-text { color: var(--green); }
+/* Attendance counted as a row of small marks, one per worker */
+.tally { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+.tally i { width: 14px; height: 6px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); }
+.tally i.on { background: var(--wall-booked); }
+
+/* Big buttons for the four jobs on site */
+.quick-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+.quick-actions a {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 112px;
+  padding: 16px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  font-size: 17px;
+  font-weight: 700;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.quick-actions a .muted { display: block; font-size: 14px; font-weight: 400; margin-top: 2px; }
+.quick-actions a:active { transform: scale(0.98); }
+.icon-tile { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 9px; background: var(--brick-soft); color: var(--brick); }
+
+.section-title { font-size: 20px; font-stretch: var(--condensed); margin: 4px 0 12px; }
+
+/* Hover only where a mouse can hover (stops "stuck" hover colours after a tap on phones) */
+@media (hover: hover) {
+  .quick-actions a:hover, .project-card:hover, .menu-list a:hover { border-color: var(--pencil); }
+  .att-buttons button:hover { border-color: var(--ink); color: var(--ink); }
+}
+
+/* ---------- Popup (modal) ---------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8vh 16px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgba(31, 38, 51, 0.45);
+  animation: fade-in 0.15s ease-out;
+}
+.modal {
+  width: 100%;
+  max-width: 520px;
+  padding: 22px 24px 24px;
+  border-radius: 12px;
+  background: var(--sheet);
+  box-shadow: var(--shadow);
+  animation: rise-in 0.22s var(--ease-out);
+}
+.modal.wide { max-width: 740px; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+.modal-head h3 { font-size: 24px; font-stretch: var(--condensed); }
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
+
+/* ---------- Pop-up messages (toasts) ---------- */
+
+.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 260px;
+  max-width: 400px;
+  padding: 12px 16px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 500;
+  box-shadow: var(--shadow);
+  animation: rise-in 0.22s var(--ease-out);
+}
+.toast svg { color: #8fd8ac; }
+.toast.error svg { color: #ffa0a4; }
+
+/* ---------- Login ---------- */
+
+.login-page { min-height: 100vh; display: grid; grid-template-columns: 1.05fr 1fr; background: var(--sheet); }
+
+/* Left side: ink panel with the question the app answers, over a brick wall */
+.login-side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 52px 56px 48px;
+  background: var(--ink);
+  color: #fff;
+  overflow: hidden;
+}
+.login-side .logo-mark i { background: #c8643f; }
+.login-side .logo-mark i:first-child { background: var(--wall-booked); }
+.login-side h2 { font-size: 56px; font-stretch: 72%; line-height: 0.98; letter-spacing: -0.015em; max-width: 12ch; margin-bottom: 18px; }
+.login-side p { color: rgba(255, 255, 255, 0.72); max-width: 40ch; font-size: 16px; }
+.login-side .wall { --joint: 5px; --brick-h: 34px; max-width: 460px; }
+.login-side .brick { border-color: rgba(255, 255, 255, 0.22); background: none; color: rgba(255, 255, 255, 0.55); }
+.login-side .brick.half { border-color: rgba(255, 255, 255, 0.12); }
+.login-side .brick.Booked { background: var(--wall-booked); border-color: var(--wall-booked); color: var(--ink); }
+.login-side .brick.Sold { background: #c8643f; border-color: #c8643f; color: #fff; }
+
+.login-main { display: grid; place-items: center; padding: 40px 24px; }
+.login-box { width: 100%; max-width: 370px; }
+.login-box .logo { margin-bottom: 36px; }
+.login-box h1 { margin-bottom: 6px; }
+.login-box form { display: flex; flex-direction: column; gap: 16px; margin-top: 26px; }
+.error-text { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius); background: var(--red-soft); color: var(--red); font-weight: 500; }
+
+/* ---------- Attendance sheet (components/AttendanceSheet.jsx) ----------
+   One row per worker with three wide buttons. The colour of the picked button
+   is the same as the badge for that word (green present, ochre half day, red absent). */
+
+.att-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.att-head .spacer { flex: 1; }
+.att-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.att-row:last-of-type { border-bottom: none; }
+.att-row .who { flex: 1; min-width: 150px; }
+.att-row .who b { display: block; }
+.att-buttons { display: flex; gap: 6px; }
+.att-buttons button {
+  min-width: 84px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--pencil);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.att-buttons button.on.present { background: var(--green); border-color: var(--green); color: #fff; }
+.att-buttons button.on.half { background: var(--wall-booked); border-color: var(--wall-booked); color: var(--ink); }
+.att-buttons button.on.absent { background: var(--red); border-color: var(--red); color: #fff; }
+.att-row .elsewhere { width: 100%; }
+.att-row .wage { min-width: 74px; text-align: right; }
+
+/* ---------- Big menu rows (the builder's "More" tab) ---------- */
+
+.menu-group { margin-bottom: 22px; }
+.menu-group h2 { font-size: 15px; color: var(--pencil); margin-bottom: 10px; font-weight: 600; }
+.menu-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.menu-list a {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px;
+  background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius-lg);
+  transition: border-color 0.15s;
+}
+.menu-list a > div { flex: 1; min-width: 0; }
+.menu-list a b { display: block; }
+.menu-list a .chevron { color: var(--faint); }
+
+/* Search box in a toolbar: a magnifier inside the input */
+.search { position: relative; }
+.search svg { position: absolute; left: 11px; bottom: 12px; color: var(--faint); pointer-events: none; }
+.search input { padding-left: 36px; }
+
+/* A checkbox with its words, one tap target */
+.check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+
+/* A list row that is a button (it picks something on the same page) */
+button.list-item { width: 100%; border: none; border-bottom: 1px solid var(--rule); background: none; text-align: left; cursor: pointer; border-radius: 0; }
+.list-item.current { background: var(--sheet-2); box-shadow: inset 3px 0 0 var(--brick); padding-left: 10px; }
+
+/* A new row that has just been saved slides in once */
+@keyframes row-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+tr.just-added, .list-item.just-added { animation: row-in 0.3s var(--ease-out); background: var(--brick-soft); transition: background-color 1.2s; }
+
+/* ---------- Printing (reports, sale statement) ---------- */
+
+/* Shown only on paper, e.g. the report title */
+.print-only { display: none; }
+
+@media print {
+  body { background: #fff; font-size: 12px; }
+  .no-print, .side-nav, .top-bar, .bottom-tabs, .toasts, .skip-link, .tabs, .toolbar { display: none !important; }
+  .app { display: block; }
+  .page { padding: 0; max-width: none; }
+  .card, .table-wrap, .kpis { border-color: #999; break-inside: avoid; }
+  .print-only { display: block; margin-bottom: 12px; }
+  a { color: inherit; }
+}
+
+/* ---------- Smaller screens ----------
+   The rules above are for computers. Below:
+   - up to 1100px: small laptops, number strips go two per row
+   - up to 960px:  tablets and phones, the side menu becomes a top bar + bottom tabs, panels stack
+   - up to 640px:  phones, one column, bigger inputs for thumbs */
+
+@media (max-width: 1100px) {
+  .kpis, .kpis:has(> .kpi:nth-child(6):last-child) { grid-template-columns: 1fr 1fr; }
+  /* With an odd number of figures, the last one takes the whole row (no empty box) */
+  .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+@media (max-width: 960px) {
+  .app { display: block; }
+  .side-nav { display: none; }
+  .top-bar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: 12px;
+    height: 58px; padding: 0 16px;
+    background: var(--sheet); border-bottom: 1px solid var(--rule);
+  }
+  .top-bar .spacer { flex: 1; }
+  .bottom-tabs { display: flex; }
+  .page { padding: 22px 20px calc(96px + env(safe-area-inset-bottom)); }
+  .two-col, .two-col.side-left, .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .login-page { grid-template-columns: 1fr; }
+  .login-side { display: none; }
+  .quick-actions { grid-template-columns: 1fr 1fr; }
+  /* The buttons of a page title go together on their own row under the title */
+  .page-head .spacer { flex-basis: 100%; height: 0; }
+  .toasts { left: 16px; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .toast { min-width: 0; max-width: none; }
+}
+
+@media (max-width: 640px) {
+  .hide-phone { display: none; }
+  .phone-only { display: block; }
+  .page { padding: 18px 16px calc(96px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 30px; }
+  .page-head { margin-bottom: 18px; }
+  /* and fill that row; when they don't fit on one, they wrap and fill the next */
+  .page-head > .btn, .head-actions > .btn { flex: 1 1 auto; padding-left: 10px; padding-right: 10px; }
+  .head-actions { width: 100%; }
+  .card { padding: 16px; }
+  .card .table-wrap { margin: 0 -16px; }
+  /* Table rows stay on one line; a wide table scrolls sideways inside its panel */
+  th, td { white-space: nowrap; }
+  th:first-child, td:first-child { padding-left: 16px; }
+  th:last-child, td:last-child { padding-right: 16px; }
+  .tabs { margin-left: -16px; margin-right: -16px; padding: 0 16px; gap: 20px; }
+  .two-col, .grid-2 { gap: 16px; }
+  .kpi { padding: 14px 16px; }
+  .kpi .value { font-size: 28px; }
+  .project-cards { grid-template-columns: minmax(0, 1fr); }
+
+  /* Forms: one column, bigger inputs for thumbs. 16px text also stops iPhones from zooming in. */
+  .form-grid { grid-template-columns: 1fr; }
+  input, select { height: 48px; font-size: 16px; }
+  textarea { font-size: 16px; }
+  .choice button { min-height: 44px; }
+  .att-buttons { width: 100%; }
+  .att-buttons button { flex: 1; min-width: 0; height: 48px; font-size: 15px; }
+  /* The main (brick) button of a form stretches across */
+  .form-actions .btn:not(.btn-light):not(.btn-danger) { flex: 1; height: 50px; font-size: 16px; }
+
+  /* Filters share the width two by two */
+  .toolbar > * { flex: 1 1 140px; }
+  .toolbar select, .toolbar input { min-width: 0; }
+
+  /* Home screens */
+  .hero-card { display: block; padding: 18px; }
+  .hero-card .btn { width: 100%; height: 50px; margin-top: 16px; }
+  .quick-actions { gap: 10px; }
+  .quick-actions a { min-height: 104px; padding: 14px; }
+  .quick-actions a .muted { display: none; }
+
+  /* Popups slide up from the bottom like a phone sheet */
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal { max-width: none; max-height: 92vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); animation-name: sheet-up; }
+  .modal.wide { max-width: none; }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } }
