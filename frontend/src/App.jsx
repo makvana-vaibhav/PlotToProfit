@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { getUser, homePath } from "./lib/session.js";
 import { BUILDER_MENU, SUPERVISOR_MENU, menuFor } from "./lib/menus.js";
@@ -32,6 +33,9 @@ import SupervisorHome from "./pages/supervisor/Home.jsx";
 import MarkAttendance from "./pages/supervisor/MarkAttendance.jsx";
 import MyProject from "./pages/supervisor/MyProject.jsx";
 
+// The landing page loads on its own, only when "/" is opened, so the app stays small.
+const Landing = lazy(() => import("./pages/Landing.jsx"));
+
 // Unknown URLs send you to your own home page, or to the login page.
 function Start() {
   const user = getUser();
@@ -50,7 +54,7 @@ function ProfileLayout() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Start />} />
+      <Route path="/" element={<Suspense fallback={null}><Landing /></Suspense>} />            {/* S1 */}
       <Route path="/login" element={<Login />} />
 
       <Route path="/builder" element={<RequireRole role="Builder"><AppLayout menu={BUILDER_MENU} /></RequireRole>}>

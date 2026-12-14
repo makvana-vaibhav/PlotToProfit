@@ -1,0 +1,475 @@
+/* Landing page (S1). Loaded with pages/Landing.jsx only. Every class starts with "lp-".
+   It uses the app's own colours and type from styles.css, so the page looks like the app it shows.
+   Motion: only transform and opacity. styles.css turns every transition off for "reduce motion". */
+
+.lp {
+  --lp-max: 1180px;
+  --lp-pad: clamp(18px, 4vw, 40px);
+  background: var(--paper);
+  color: var(--ink);
+  overflow-x: clip; /* the drawing never makes the page scroll sideways */
+}
+.lp-wrap { max-width: var(--lp-max); margin: 0 auto; padding: 0 var(--lp-pad); }
+.lp h1, .lp h2 {
+  font-stretch: var(--condensed);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.lp h1 { font-size: clamp(40px, 5.2vw, 68px); }
+.lp h2 { font-size: clamp(32px, 3.8vw, 48px); max-width: 18ch; }
+.lp h3, .lp-h3 { font-size: 21px; font-weight: 700; font-stretch: 85%; line-height: 1.2; }
+.lp-lead { margin-top: 16px; font-size: 18px; line-height: 1.55; color: var(--pencil); max-width: 34em; text-wrap: pretty; }
+.lp-muted { color: var(--pencil); }
+.lp p { text-wrap: pretty; }
+
+/* ---------- Top bar ---------- */
+.lp-top {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  max-width: var(--lp-max);
+  margin: 0 auto;
+  padding: 18px var(--lp-pad);
+}
+.lp-nav { display: flex; gap: 24px; margin-left: auto; }
+.lp-nav a, .lp-link, .lp-foot-links a { font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; }
+.lp-nav a:hover, .lp-link:hover, .lp-foot-links a:hover { text-decoration-color: var(--brick); }
+.lp-top-btn { flex-shrink: 0; }
+.lp-btn { height: 52px; padding: 0 26px; font-size: 17px; }
+.lp-link { font-size: 17px; }
+.lp a { scroll-margin-top: 20px; }
+.lp section[id] { scroll-margin-top: 0; }
+
+/* ---------- Hero: the copy on the left, the scroll story pinned on the right ---------- */
+.lp-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(28px, 4vw, 64px);
+  max-width: var(--lp-max);
+  margin: 0 auto;
+  padding: 0 var(--lp-pad);
+}
+.lp-hero-copy {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-bottom: 8vh;
+}
+.lp-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 26px; margin-top: 30px; }
+
+/* The story is tall; the stage inside stays pinned while it scrolls past.
+   Scrolling through it moves the picture on, a step at a time (PlotStory.jsx). */
+.lp-story { height: 290svh; }
+.lp-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px 0;
+}
+
+/* The five chapters: done ones in ink, the current one underlined in brick */
+.lp-chapters { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; list-style: none; }
+.lp-chapters li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-bottom: 9px;
+  font-weight: 600;
+  color: var(--faint);
+}
+.lp-chapters li::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rule);
+}
+.lp-chapters li::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+  z-index: 1;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 350ms var(--ease-out);
+}
+.lp-chapters li.is-done, .lp-chapters li.is-now { color: var(--ink); }
+.lp-chapters li.is-done::before, .lp-chapters li.is-now::before { transform: scaleX(1); }
+.lp-chapters li.is-now::before { background: var(--brick); }
+.lp-chapter-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* All five sentences sit in one grid cell and cross-fade */
+.lp-chapter-text { display: grid; min-height: 3.2em; font-size: 17px; line-height: 1.45; }
+.lp-chapter-text p { grid-area: 1 / 1; opacity: 0; transform: translateY(6px); transition: opacity 250ms ease, transform 350ms var(--ease-out); }
+.lp-chapter-text p.is-now { opacity: 1; transform: none; }
+
+/* ---------- The drawing ---------- */
+.lp-drawing { display: block; width: 100%; height: auto; }
+.lp-drawing .ink { fill: var(--ink); }
+.lp-soil { fill: #e9e3d8; }
+.lp-flag { fill: var(--brick); }
+.lp-grass path { fill: none; stroke: #6f7a5a; stroke-width: 3; stroke-linecap: round; }
+.lp-grass { transition: opacity 300ms ease; }
+.lp-grass.is-gone { opacity: 0; }
+.lp-dimension path { fill: none; stroke: var(--pencil); stroke-width: 2; }
+.lp-dimension rect { fill: #e9e3d8; }
+.lp-dimension text, .lp-unit-name {
+  font-family: var(--font);
+  font-size: 24px;
+  font-weight: 600;
+  fill: var(--pencil);
+  text-anchor: middle;
+}
+
+/* The sign board on the empty plot */
+.lp-board { transition: opacity 250ms ease; }
+.lp-board.is-gone { opacity: 0; }
+.lp-board-face { fill: var(--ink); }
+.lp-board text { font-family: var(--font); font-size: 20px; fill: #e6e9ef; text-anchor: middle; }
+.lp-board .lp-board-title { font-size: 28px; font-weight: 700; font-stretch: 85%; fill: #fff; }
+
+/* A unit: marked out first (dashed), then the house rises out of the ground */
+.lp-outline {
+  fill: none;
+  stroke: var(--pencil);
+  stroke-width: 2;
+  stroke-dasharray: 8 7;
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+.lp-unit.is-planned .lp-outline { opacity: 0.7; }
+.lp-unit.is-built .lp-outline { opacity: 0; }
+.lp-unit-name { opacity: 0; transition: opacity 250ms ease; }
+.lp-unit.is-planned .lp-unit-name { opacity: 1; }
+.lp-unit-name.is-ours { fill: var(--brick); font-weight: 700; }
+
+.lp-house {
+  transform: translateY(240px);
+  transition: transform 650ms var(--ease-out);
+}
+.lp-unit.is-built .lp-house { transform: none; }
+.lp-wall { fill: var(--sheet); stroke: var(--ink); stroke-width: 3; }
+.lp-paint { opacity: 0; transition: opacity 400ms ease; }
+.lp-unit.is-sold .lp-paint { fill: var(--wall-sold); opacity: 1; }
+.lp-unit.is-booked .lp-paint { fill: var(--wall-booked); opacity: 1; }
+.lp-sill { fill: var(--pencil); }
+
+/* The "Sold" tag swings down from the roof */
+.lp-tag {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  transform: translateY(-14px) scale(0.85);
+  opacity: 0;
+  transition: transform 450ms var(--ease-out), opacity 200ms ease;
+}
+.lp-unit.is-sold .lp-tag { transform: none; opacity: 1; }
+.lp-tag rect { fill: var(--sheet); stroke: var(--ink); stroke-width: 2.5; }
+.lp-tag-string { fill: none; stroke: var(--ink); stroke-width: 2; }
+.lp-tag text { font-family: var(--font); font-size: 24px; font-weight: 700; fill: var(--brick); text-anchor: middle; }
+
+/* ---------- RH-07's ledger ---------- */
+.lp-ledger {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 14px 18px 16px;
+}
+.lp-ledger-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.lp-ledger-head b { font-size: 19px; font-stretch: 85%; }
+.lp-ledger-head span { color: var(--pencil); font-size: 14px; }
+.lp-ledger-cols { display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; }
+.lp-lines { display: flex; flex-direction: column; }
+/* Like a printed page waiting for entries: every line's name is there from the start, faint;
+   its amount is written in when the story gets to it. */
+.lp-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.lp-line dt { color: var(--faint); }
+.lp-line.is-on dt { color: var(--pencil); }
+.lp-line dd {
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 250ms ease, transform 350ms var(--ease-out);
+}
+.lp-line.is-on dd { opacity: 1; transform: none; }
+.lp-total { border-top: 1.5px solid var(--rule-strong); margin-top: 4px; font-weight: 700; }
+.lp-total.is-on { border-top-color: var(--ink); }
+.lp-total dt { font-weight: 700; }
+.lp-total.is-on dt, .lp-profit.is-on dt { color: var(--ink); }
+/* The profit closes the ledger: two rules under it, as in an account book */
+.lp-profit { margin-top: 2px; border-top: 1.5px solid var(--rule-strong); }
+.lp-profit.is-on { border-top-color: var(--ink); }
+.lp-profit dt { font-weight: 700; }
+.lp-profit dd {
+  font-size: 30px;
+  font-weight: 700;
+  font-stretch: var(--condensed);
+  line-height: 1;
+  color: var(--green);
+  padding-bottom: 5px;
+  border-bottom: 4px double var(--green);
+}
+.lp-note { padding-top: 0; justify-content: flex-end; opacity: 0; transition: opacity 250ms ease; }
+.lp-note.is-on { opacity: 1; }
+.lp-note dt { font-size: 13px; }
+
+.lp-scroll-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pencil);
+  font-size: 14px;
+  font-weight: 600;
+  transition: opacity 250ms ease;
+}
+.lp-scroll-hint.is-gone { opacity: 0; }
+
+/* ---------- Sections ---------- */
+.lp-section { padding: clamp(72px, 10vw, 120px) 0; }
+.lp-section + .lp-section { border-top: 1px solid var(--rule); }
+.lp-problem { border-top: 1px solid var(--rule); }
+.lp-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 80px); align-items: center; }
+.lp-points { margin-top: 22px; display: grid; gap: 10px; padding-left: 0; list-style: none; max-width: 34em; }
+.lp-points li { position: relative; padding-left: 22px; line-height: 1.5; }
+.lp-points li::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0.55em;
+  width: 10px; height: 7px;
+  border-radius: 2px;
+  background: var(--brick);
+}
+
+/* A page from a paper register: ruled lines, a crossed-out entry, the question that has no answer */
+.lp-register {
+  margin: 0;
+  padding: 22px 24px 24px 56px;
+  background:
+    linear-gradient(90deg, transparent 40px, #e3a99a 40px, #e3a99a 42px, transparent 42px),
+    repeating-linear-gradient(to bottom, var(--sheet) 0, var(--sheet) 35px, #cfd8e6 35px, #cfd8e6 36px);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  transform: rotate(-1.2deg);
+  box-shadow: 0 14px 30px rgba(31, 38, 51, 0.08);
+}
+.lp-register table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.lp-register td { height: 36px; padding: 0 8px 0 0; color: #34477a; font-size: 16px; vertical-align: bottom; padding-bottom: 6px; }
+.lp-register td:first-child { width: 52px; color: var(--pencil); }
+.lp-register td:last-child { text-align: right; padding-right: 0; }
+.lp-register tr.is-struck td { text-decoration: line-through; text-decoration-color: var(--red); color: var(--faint); }
+.lp-register figcaption {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 18px;
+  color: #34477a;
+}
+.lp-register figcaption b {
+  padding: 2px 16px;
+  border: 2.5px solid var(--red);
+  border-radius: 50%;
+  color: var(--red);
+  font-size: 26px;
+  transform: rotate(-4deg);
+}
+
+/* How it works: five steps along a line */
+.lp-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 44px;
+  list-style: none;
+  counter-reset: none;
+}
+.lp-steps li { position: relative; padding-top: 18px; border-top: 3px solid var(--ink); }
+.lp-steps h3 { margin-top: 12px; }
+.lp-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.lp-steps li:last-child .lp-step-num { background: var(--brick); }
+.lp-step-who { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--pencil); }
+.lp-steps p { margin-top: 8px; line-height: 1.5; }
+.lp-rule { margin-top: 72px; padding-top: 56px; border-top: 1px solid var(--rule); align-items: start; }
+.lp-rule p { margin-top: 12px; line-height: 1.6; max-width: 34em; }
+
+/* The cost rule worked out, closed like a ledger */
+.lp-sum {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 8px 22px 18px;
+  font-variant-numeric: tabular-nums;
+}
+.lp-sum > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.lp-sum dt { font-weight: 600; }
+.lp-sum dt span { display: block; font-size: 13px; font-weight: 400; color: var(--pencil); margin-top: 2px; }
+.lp-sum dd { font-weight: 600; white-space: nowrap; }
+.lp-sum .lp-sum-total { border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--rule); }
+.lp-sum .lp-sum-total dt, .lp-sum .lp-sum-total dd { font-weight: 700; }
+.lp-sum .lp-sum-profit { border-bottom: 0; }
+.lp-sum .lp-sum-profit dt { font-weight: 700; }
+.lp-sum .lp-sum-profit dd {
+  font-size: 30px;
+  font-weight: 700;
+  font-stretch: var(--condensed);
+  color: var(--green);
+  border-bottom: 4px double var(--green);
+  padding-bottom: 3px;
+}
+
+/* ---------- Who uses it ---------- */
+.lp-people-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(28px, 5vw, 64px); margin-top: 48px; align-items: end; }
+.lp-person .lp-h3 { margin-top: 28px; }
+.lp-person .lp-points { margin-top: 12px; }
+
+/* A computer window */
+.lp-window { border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--sheet); overflow: hidden; box-shadow: 0 18px 40px rgba(31, 38, 51, 0.1); }
+.lp-window-bar { display: flex; gap: 6px; padding: 10px 12px; background: var(--sheet-2); border-bottom: 1px solid var(--rule); }
+.lp-window-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--rule-strong); }
+.lp-window-body { padding: 18px 20px 20px; }
+.lp-mock-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lp-mock-title b { font-size: 22px; font-stretch: 85%; }
+.lp-mock-badge { padding: 2px 8px; border-radius: 99px; background: var(--ochre-soft); color: var(--ochre); font-size: 12px; font-weight: 600; }
+.lp-mock-kpis { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; border: 1px solid var(--rule); border-radius: 8px; }
+.lp-mock-kpis div { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lp-mock-kpis div + div { border-left: 1px solid var(--rule); }
+.lp-mock-kpis span { font-size: 12px; color: var(--pencil); }
+.lp-mock-kpis b { font-size: clamp(16px, 1.9vw, 22px); font-stretch: var(--condensed); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lp-mock-kpis b.is-green { color: var(--green); }
+.lp-mock-wall { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 14px; }
+.lp-mock-wall span {
+  padding: 7px 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--sheet);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--pencil);
+}
+.lp-mock-wall span.is-sold { background: var(--wall-sold); border-color: var(--wall-sold); color: #fff; }
+.lp-mock-wall span.is-booked { background: var(--wall-booked); border-color: var(--wall-booked); color: var(--ink); }
+.lp-mock-legend { display: flex; gap: 16px; margin-top: 10px; font-size: 12px; color: var(--pencil); }
+.lp-mock-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lp-mock-legend i { width: 12px; height: 9px; border-radius: 2px; border: 1px solid var(--rule-strong); background: var(--sheet); }
+.lp-mock-legend i.is-sold { background: var(--wall-sold); border-color: var(--wall-sold); }
+.lp-mock-legend i.is-booked { background: var(--wall-booked); border-color: var(--wall-booked); }
+
+/* A phone */
+.lp-phone {
+  width: min(300px, 100%);
+  margin: 0 auto;
+  padding: 10px;
+  border-radius: 34px;
+  background: var(--ink);
+  box-shadow: 0 18px 40px rgba(31, 38, 51, 0.18);
+}
+.lp-phone-screen { border-radius: 26px; background: var(--paper); padding: 18px 14px 16px; }
+.lp-phone-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.lp-phone-top b { font-size: 20px; font-stretch: 85%; }
+.lp-phone-top span { font-size: 13px; color: var(--pencil); }
+.lp-att { padding: 9px 0; border-top: 1px solid var(--rule); }
+.lp-att b { display: block; font-size: 14px; }
+.lp-att > span { font-size: 12px; color: var(--pencil); }
+.lp-att-marks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 6px; }
+.lp-att-marks i {
+  padding: 6px 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  background: var(--sheet);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  text-align: center;
+  color: var(--pencil);
+}
+.lp-att-marks i.is-on.is-0 { background: var(--green); border-color: var(--green); color: #fff; }
+.lp-att-marks i.is-on.is-1 { background: var(--wall-booked); border-color: var(--wall-booked); color: var(--ink); }
+.lp-att-marks i.is-on.is-2 { background: var(--red); border-color: var(--red); color: #fff; }
+.lp-phone-save { margin-top: 12px; padding: 10px 0; border-radius: 6px; background: var(--brick); color: #fff; text-align: center; font-size: 14px; font-weight: 700; }
+
+/* ---------- Last call and footer ---------- */
+.lp-final { padding: clamp(72px, 10vw, 120px) 0; background: var(--ink); color: #fff; }
+.lp-final .lp-lead { color: #c9cdd6; }
+.lp-final .lp-btn { margin-top: 30px; }
+/* the ink focus ring would vanish on the ink background */
+.lp-final :focus-visible { outline-color: #fff; }
+.lp-foot { padding: 40px 0 48px; border-top: 1px solid var(--rule); }
+.lp-foot-grid { display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 28px 48px; align-items: start; }
+.lp-foot-grid p { margin-top: 8px; color: var(--pencil); line-height: 1.5; }
+.lp-foot-note { font-size: 14px; }
+.lp-foot-links { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---------- Tablets and phones ---------- */
+@media (max-width: 960px) {
+  .lp-nav { display: none; }
+  .lp-top-btn { margin-left: auto; }
+  .lp-hero { grid-template-columns: 1fr; gap: 0; }
+  .lp-hero-copy { position: static; height: auto; padding: 28px 0 8px; }
+  .lp-story { height: 260svh; }
+  .lp-stage { gap: 12px; padding: 28px 0 14px; justify-content: flex-start; }
+  .lp-split, .lp-people-grid { grid-template-columns: 1fr; }
+  .lp-steps { grid-template-columns: 1fr 1fr; }
+  .lp-foot-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .lp-lead { font-size: 17px; }
+  .lp-chapters { gap: 5px; }
+  .lp-chapters li { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 13px; }
+  .lp-chapter-text { font-size: 15px; min-height: 4.4em; }
+  .lp-ledger { padding: 10px 14px 12px; }
+  .lp-ledger-cols { grid-template-columns: 1fr; gap: 0; }
+  .lp-line { padding: 4px 0; font-size: 14px; }
+  .lp-profit dd { font-size: 26px; }
+  .lp-note { display: none; }
+  .lp-scroll-hint { display: none; }
+  .lp-steps { grid-template-columns: 1fr; }
+  .lp-register { padding-left: 50px; }
+  .lp-register td { font-size: 14px; }
+}
+/* A screen too short for the pinned picture (a phone on its side): no pinning, the story shows finished */
+@media (max-height: 560px) {
+  .lp-story { height: auto; }
+  .lp-stage, .lp-hero-copy { position: static; height: auto; }
+}
