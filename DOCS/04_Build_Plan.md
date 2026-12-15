@@ -37,7 +37,7 @@ Each phase ends with a checkpoint: run its checks, commit, push, then stop and w
 
 ---
 
-## 2. Screens (25)
+## 2. Screens (28)
 
 | # | Screen | Route | Role | What it does |
 |---|---|---|---|---|
@@ -66,13 +66,16 @@ Each phase ends with a checkpoint: run its checks, commit, push, then stop and w
 | S23 | Give advance | `/supervisor/advance` | Supervisor | Pick a worker (shows their balance), enter the amount |
 | S24 | My project | `/supervisor/project` | Supervisor | Read-only: the project's units (number, type, size, status) and workers. No prices. |
 | S25 | Profile | `/profile` | Both | Name and phone; change password |
+| S26 | Quotations | `/builder/quotations` | Builder | Estimates made before a project starts: search, filter by status (Draft, Approved, Converted), expected investment and profit |
+| S27 | Quotation form | `/builder/quotations/new`, `/builder/quotations/:id/edit` | Builder | Land, unit groups (type, prefix, count, size, expected price), estimated costs by Material, Labour, Contractor and Other, contingency %. The estimate works itself out while typing. |
+| S28 | Quotation details | `/builder/quotations/:id` | Builder | The full summary: investment, sales, profit or loss, where the money goes, unit-wise cost and profit, every cost line. **Print / PDF**, Approve, **Make it a project**, Edit, Delete |
 
 **Also included:**
 - a "page not found" screen;
 - a check on every route that sends a wrong role to its own home page, like BuildTrack's `RequireRole`.
 
 **Menus**
-- **Builder:** Dashboard · Projects · Purchases · Expenses · Workers · Attendance · Wages · Sales · Reports · More (Materials, Users, Profile)
+- **Builder:** Dashboard · Projects · Quotations · Purchases · Expenses · Workers · Attendance · Wages · Sales · Reports · More (Materials, Users, Profile)
 - **Supervisor:** Home · Attendance · Purchase · Expense · Advance. On phones this is a bottom tab bar, like BuildTrack's driver and supervisor menu.
 
 ---
@@ -108,6 +111,16 @@ Each phase ends with a checkpoint: run its checks, commit, push, then stop and w
   - RH-07's own costs, its share of the common costs, total cost, sale price and **profit**.
 - **Dashboard** and **Reports → Project cost**:
   - the whole project: Land, Materials, Labour and Other costs, sales, money received, and profit on the units sold.
+
+**F6. A quotation before the project (builder, added after draft 2)**
+1. **Quotations → New quotation**: name, type, location, the land area and its expected cost.
+2. **Units to build**: one group per kind of unit, e.g. Flat, prefix "A-", 9 flats of 1,000 sq ft at ₹30,00,000 each.
+3. **Estimated costs**: lines under Materials, Labour, Contractor charges and Other expenses (quantity × rate), and the contingency %.
+   The estimate beside the form updates while typing: construction cost, other expenses, contingency, total investment, expected sales and profit or loss, and each unit group's cost and profit.
+4. **Save**. The quotation page shows the full summary. **Print / PDF** prints it with a letterhead, or saves it as a PDF.
+5. Edit it as often as needed, then **Approve**.
+6. **Make it a project**: confirm the name and the land price actually paid. The project and its units are created; the estimated costs are **not** copied.
+   The project page then shows the estimate beside what has really been spent. The quotation is **Converted** and can no longer be edited.
 
 ---
 
@@ -297,6 +310,7 @@ backend/
 | Attendance | `GET /api/attendance/sheet?projectId=&date=`, `POST /api/attendance/sheet`, `GET /api/attendance?workerId=&from=&to=` | A supervisor uses their own project |
 | WorkerPayments | `GET /api/worker-payments?workerId=&from=&to=`, `POST`, `DELETE` | A supervisor can POST an `Advance` only |
 | Sales | `GET /api/sales`, `GET /api/sales/{id}`, `POST`, `PUT`, `DELETE`, `GET/POST /api/sales/{id}/payments`, `DELETE /api/sale-payments/{id}` | Builder |
+| Quotations | `GET /api/quotations?status=&projectId=`, `GET /api/quotations/{id}` (with its units and cost lines), `POST`, `PUT`, `PUT /api/quotations/{id}/status`, `POST /api/quotations/{id}/convert`, `DELETE` | Builder |
 | Reports | `GET /api/reports/dashboard`, `/project-cost?projectId=`, `/unit-cost?projectId=`, `/materials?projectId=&from=&to=`, `/worker-dues?from=&to=`, `/buyer-dues?projectId=` | Builder |
 
 **Code style.** Copy it from BuildTrack:
@@ -384,6 +398,7 @@ Load it lazily at `/`. It must be fast on phones, respect "reduce motion", and u
 
 - `tests/api-test.sh` passes.
 - `tests/ui-smoke.mjs` (Playwright, like BuildTrack's smoke test) logs in as Builder and as Supervisor, opens every screen at phone and computer widths, runs F1 to F5 through the UI, and checks there are no console errors and no "Something went wrong".
+- Both tests also run the quotation flow (F6): make a quotation, check the estimate, approve it, make it a project, and check that the project's real costs hold none of the estimate.
 - Review every page against the `web-interface-guidelines` skill, and fix what it finds.
 - `npm run build` and `dotnet build` both finish with no warnings that matter.
 

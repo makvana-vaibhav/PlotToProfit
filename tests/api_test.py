@@ -95,9 +95,11 @@ def main():
     made = {}   # what this run created, for the clean-up at the end
     try:
         run_flows(stamp, made)
+        run_quotations(stamp, made)
     except Exception as e:          # report and still clean up
         check("test ran to the end", False, repr(e))
     finally:
+        clean_up_quotations(made)
         clean_up(made)
 
     failed = [r for r in results if not r[0]]
@@ -360,6 +362,122 @@ def clean_up(made):
     check(f"delete the {len(units)} units", deleted == len(units) > 0, f"{deleted} of {len(units)} deleted")
     expect("delete the project", "DELETE", f"/api/projects/{P}", 200, token=B)
     expect("the project is gone", "GET", f"/api/projects/{P}", 404, token=B)
+
+
+# ---- quotations (estimates before a project) ---------------------------------------------
+
+# The worked example (the same numbers as SampleData/3_DemoQuotation.sql):
+#   land 50,00,000; material 52,00,000 + labour 60,00,000 + contractor 40,00,000 = construction 1,52,00,000;
+#   other 8,00,000; contingency 5% of 1,60,00,000 = 8,00,000; investment 2,18,00,000.
+#   9 flats of 1,000 sq ft at 30,00,000 + 2 shops of 500 sq ft at 25,00,000: 10,000 sq ft, revenue 3,20,00,000.
+#   Profit 1,02,00,000. Each flat costs 21,80,000 (profit 8,20,000), each shop 10,90,000 (profit 14,10,000).
+def quotation_body(stamp, **change):
+    body = {
+        "quotationName": f"API Quote {stamp}", "projectType": "Apartments", "location": "Test",
+        "landAreaSqYd": 2000, "landPrice": 5000000, "contingencyPercent": 5, "status": "Draft",
+        "units": [
+            {"unitType": "Flat", "prefix": "QA-", "fromNumber": 1, "unitCount": 9, "areaSqFt": 1000, "salePrice": 3000000},
+            {"unitType": "Shop", "prefix": "QS-", "fromNumber": 1, "unitCount": 2, "areaSqFt": 500, "salePrice": 2500000},
+        ],
+        "items": [
+            {"category": "Material", "description": "Cement", "quantity": 4000, "measureUnit": "Bag", "rate": 400},
+            {"category": "Material", "description": "Steel", "quantity": 60, "measureUnit": "Ton", "rate": 60000},
+            {"category": "Labour", "description": "Masons", "quantity": 8000, "measureUnit": "Man-day", "rate": 750},
+            {"category": "Contractor", "description": "RCC contract", "quantity": 1, "rate": 4000000},
+            {"category": "Other", "description": "Approvals", "quantity": 1, "rate": 800000},
+        ],
+    }
+    body.update(change)
+    return body
+
+
+def run_quotations(stamp, made):
+    B = made["builder"]
+    print("\n-- Quotations (estimates before a project)")
+
+    code, sup = call("POST", "/api/auth/login", {"phoneNumber": "8888888888", "password": "Supervisor@123"})
+    if code == 200:
+        expect("a supervisor can't see quotations (no prices)", "GET", "/api/quotations", 403, token=sup["token"])
+
+    expect("a quotation needs at least one group of units", "POST", "/api/quotations", 400,
+           quotation_body(stamp, units=[]), B, test=message("Add at least one group of units."))
+    expect("contingency over 50% is refused", "POST", "/api/quotations", 400,
+           quotation_body(stamp, contingencyPercent=60), B, test=message("Contingency must be between 0% and 50%."))
+    overlap = quotation_body(stamp)["units"] + [{"unitType": "Flat", "prefix": "QA-", "fromNumber": 5, "unitCount": 2, "areaSqFt": 1000, "salePrice": 1}]
+    expect("a unit number in two groups is refused", "POST", "/api/quotations", 400,
+           quotation_body(stamp, units=overlap), B, test=message("Unit QA-05 is in two unit groups. Change the prefix or the numbers."))
+
+    q = expect("save the quotation", "POST", "/api/quotations", 200, quotation_body(stamp), B)
+    Q = made["quotation"] = q["id"]
+
+    d = expect("open it with its units and cost lines", "GET", f"/api/quotations/{Q}", 200, token=B,
+               test=lambda d: len(d["units"]) == 2 and len(d["items"]) == 5)
+    t = d["quotation"]
+    check("construction ₹1,52,00,000 = material ₹52,00,000 + labour ₹60,00,000 + contractor ₹40,00,000",
+          (t["materialCost"], t["labourCost"], t["contractorCost"], t["constructionCost"]) == (5200000, 6000000, 4000000, 15200000), t)
+    check("other ₹8,00,000 and contingency 5% = ₹8,00,000", (t["otherCost"], t["contingency"]) == (800000, 800000), t)
+    check("total investment ₹2,18,00,000", t["totalInvestment"] == 21800000, t["totalInvestment"])
+    check("expected revenue ₹3,20,00,000 from 11 units", (t["expectedRevenue"], t["unitCount"], t["totalAreaSqFt"]) == (32000000, 11, 10000), t)
+    check("expected profit ₹1,02,00,000", t["expectedProfit"] == 10200000, t["expectedProfit"])
+    flat, shop = find(d["units"], unitType="Flat"), find(d["units"], unitType="Shop")
+    check("each flat (QA-01 to QA-09) costs ₹21,80,000, profit ₹8,20,000",
+          (flat["firstNumber"], flat["lastNumber"], flat["estimatedCost"], flat["estimatedProfit"]) == ("QA-01", "QA-09", 2180000, 820000), flat)
+    check("each shop costs ₹10,90,000, profit ₹14,10,000", (shop["estimatedCost"], shop["estimatedProfit"]) == (1090000, 1410000), shop)
+    check("a cost line's amount is quantity × rate", find(d["items"], description="Cement")["amount"] == 1600000)
+
+    expect("change the contingency to 10%", "PUT", f"/api/quotations/{Q}", 200, quotation_body(stamp, contingencyPercent=10), B)
+    expect("investment ₹2,26,00,000, profit ₹94,00,000", "GET", f"/api/quotations/{Q}", 200, token=B,
+           test=lambda d: (d["quotation"]["totalInvestment"], d["quotation"]["expectedProfit"]) == (22600000, 9400000))
+    expect("the quotation is in the list", "GET", "/api/quotations?status=Draft", 200, token=B,
+           test=lambda rows: any(r["quotationId"] == Q for r in rows))
+
+    expect("a draft can't be made into a project", "POST", f"/api/quotations/{Q}/convert", 400, {}, B,
+           test=message("Approve the quotation before making it a project."))
+    expect("approve it", "PUT", f"/api/quotations/{Q}/status", 200, {"status": "Approved"}, B)
+    expect("a project name already used is refused", "POST", f"/api/quotations/{Q}/convert", 400,
+           {"projectName": "Shivam Row Houses"}, B, test=message("A project with this name already exists."))
+
+    c = expect("make it a project, with the land price actually paid", "POST", f"/api/quotations/{Q}/convert", 200,
+               {"projectName": f"API Quote Project {stamp}", "landPrice": 5100000}, B,
+               test=message("Project created with 11 units."))
+    QP = made["quotationProject"] = c["id"]
+    expect("the project has the details, the land price paid and 10,000 sq ft of units", "GET", f"/api/projects/{QP}", 200, token=B,
+           test=lambda p: (p["projectName"], p["projectType"], p["landPrice"], p["status"], p["unitCount"], p["totalAreaSqFt"])
+                          == (f"API Quote Project {stamp}", "Apartments", 5100000, "Planning", 11, 10000))
+    expect("its units are QA-01 to QA-09 and QS-01, QS-02, all available", "GET", f"/api/units?projectId={QP}", 200, token=B,
+           test=lambda us: sorted(u["unitNumber"] for u in us) == [f"QA-0{i}" for i in range(1, 10)] + ["QS-01", "QS-02"]
+                           and all(u["status"] == "Available" for u in us))
+
+    # Estimates never become actual costs
+    expect("no estimated purchase became a real one", "GET", f"/api/purchases?projectId={QP}", 200, token=B, test=lambda r: r == [])
+    expect("no estimated expense became a real one", "GET", f"/api/expenses?projectId={QP}", 200, token=B, test=lambda r: r == [])
+    expect("the dashboard counts only the land actually paid as spent", "GET", "/api/reports/dashboard", 200, token=B,
+           test=lambda d: find(d["projects"], projectId=QP)["spent"] == 5100000)
+
+    expect("the quotation is now Converted and names its project", "GET", f"/api/quotations?projectId={QP}", 200, token=B,
+           test=lambda rows: len(rows) == 1 and rows[0]["status"] == "Converted" and rows[0]["projectName"] == f"API Quote Project {stamp}")
+    expect("a converted quotation can't be changed", "PUT", f"/api/quotations/{Q}", 400, quotation_body(stamp), B,
+           test=message("This quotation was made into a project, so it can't be changed."))
+    expect("it can't be converted twice", "POST", f"/api/quotations/{Q}/convert", 400, {}, B,
+           test=message("This quotation was already made into a project."))
+
+
+def clean_up_quotations(made):
+    B = made.get("builder")
+    if not B or "quotation" not in made:
+        return
+    Q = made["quotation"]
+    print("\n-- Clean up the quotation")
+    if "quotationProject" in made:
+        QP = made["quotationProject"]
+        units = call("GET", f"/api/units?projectId={QP}", token=B)[1] or []
+        deleted = sum(call("DELETE", f"/api/units/{u['unitId']}", token=B)[0] == 200 for u in units)
+        check(f"delete the project's {len(units)} units", deleted == len(units), f"{deleted} of {len(units)} deleted")
+        expect("delete the project made from the quotation", "DELETE", f"/api/projects/{QP}", 200, token=B)
+        expect("the quotation goes back to Approved", "GET", f"/api/quotations/{Q}", 200, token=B,
+               test=lambda d: d["quotation"]["status"] == "Approved" and d["quotation"]["projectId"] is None)
+    expect("delete the quotation", "DELETE", f"/api/quotations/{Q}", 200, token=B)
+    expect("the quotation is gone", "GET", f"/api/quotations/{Q}", 404, token=B)
 
 
 if __name__ == "__main__":

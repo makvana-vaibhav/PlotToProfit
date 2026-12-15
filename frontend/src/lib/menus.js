@@ -1,5 +1,5 @@
 import {
-  Banknote, Boxes, Building2, ChartColumn, ClipboardCheck, HandCoins, HardHat, House,
+  Banknote, Boxes, Building2, ChartColumn, ClipboardCheck, FileText, HandCoins, HardHat, House,
   LayoutDashboard, LandPlot, Menu, PackageOpen, Receipt, UsersRound, Wallet
 } from "lucide-react";
 
@@ -19,6 +19,9 @@ export const BUILDER_MENU = {
     { links: [
       { label: "Dashboard", icon: LayoutDashboard, to: "/builder", end: true },
       { label: "Projects", icon: Building2, to: "/builder/projects", also: ["/builder/units"] }
+    ] },
+    { name: "Planning", links: [
+      { label: "Quotations", icon: FileText, to: "/builder/quotations" }
     ] },
     { name: "Site costs", links: [
       { label: "Purchases", icon: PackageOpen, to: "/builder/purchases" },
@@ -45,7 +48,7 @@ export const BUILDER_MENU = {
     { label: "Workers", icon: HardHat, to: "/builder/workers", also: ["/builder/attendance", "/builder/wages"] },
     { label: "Sales", icon: HandCoins, to: "/builder/sales" },
     { label: "More", icon: Menu, to: "/builder/more", also: [
-      "/builder/purchases", "/builder/expenses", "/builder/materials", "/builder/reports", "/builder/users", "/profile"
+      "/builder/quotations", "/builder/purchases", "/builder/expenses", "/builder/materials", "/builder/reports", "/builder/users", "/profile"
     ] }
   ]
 };

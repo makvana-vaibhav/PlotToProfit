@@ -2,7 +2,8 @@
 
 *Draft 2, simplified for a college project. 14 December 2026.*
 
-The database has **11 tables**. They follow the client's story in the recording:
+The database has **11 tables** for the project itself, plus **3 for quotations** (section 8), 14 in all.
+The 11 follow the client's story in the recording:
 
 > buy the land → plan the units → spend on materials, workers and other work → sell the units → see the cost and profit of each unit.
 
@@ -231,7 +232,7 @@ Money received from the buyer.
 
 ## 5. Order to create the tables
 
-Projects → Users → Units → Materials → MaterialPurchases → Expenses → Workers → Attendance → WorkerPayments → Sales → SalePayments
+Projects → Users → Units → Materials → MaterialPurchases → Expenses → Workers → Attendance → WorkerPayments → Sales → SalePayments → Quotations → QuotationUnits → QuotationItems
 
 ## 6. What was simplified from draft 1
 
@@ -246,7 +247,7 @@ Draft 1 had 30 tables. This is where each removed part went:
 | Suppliers and supplier payments | A `SupplierName` column in MaterialPurchases. Supplier dues are not tracked |
 | Expense category, skill and work type tables | Fixed lists in the `Category` and `Skill` columns |
 | Contractors, contract jobs and their payments | An expense in `Finishing Work` or `Labour Contract` |
-| Unit types and estimates (plan against actual) | Removed |
+| Unit types and estimates (plan against actual) | Removed. A quotation made before the project (section 8) was added later; it is kept apart from the real costs |
 | Land documents, payment plans, company settings | Removed |
 | Overtime, and tagging a worker's day to a unit | Removed. All wages are shared across units by size |
 | `CreatedByUserId` on every table | Removed. `CreatedAt` is kept |
@@ -256,3 +257,88 @@ Draft 1 had 30 tables. This is where each removed part went:
 1. **Area:** is it fine to store every unit's size in sq ft, with sq yd shown on screen?
 2. **Sharing common costs by size:** is that fair for this client? Shops may be priced differently.
 3. **`Booked`:** does he need a separate `Booked` step, or does a unit go straight to `Sold`?
+
+## 8. Quotations: the estimate before a project starts (added after draft 2)
+
+Before buying the land or starting work, the builder makes a **quotation**: what the project should
+cost, what it should sell for and the expected profit. Three more tables hold it, so the database
+now has **14 tables**.
+
+**Estimates never mix with real costs.** Nothing in these tables is read by `fnUnitCosts`, the
+dashboard or the reports. When an approved quotation is made into a project, only the project's
+details (name, type, location, land area, the land price actually paid) and its units are copied.
+The estimated materials, labour, contractor and other costs stay in the quotation; the real costs
+are entered as purchases, expenses and attendance, as for any project.
+
+```mermaid
+erDiagram
+    Quotations ||--o{ QuotationUnits : plans
+    Quotations ||--o{ QuotationItems : "estimated cost"
+    Projects |o--o| Quotations : "made from"
+```
+
+### 12. Quotations
+One row per quotation.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| QuotationId | INT | No | PK. Shown as Q-0001 |
+| QuotationName | NVARCHAR(150) | No | Usually the name the project will have |
+| ProjectType | NVARCHAR(20) | No | `Row Houses`, `Apartments` or `Mixed` |
+| Location | NVARCHAR(300) | Yes | |
+| LandAreaSqYd | DECIMAL(12,2) | Yes | |
+| LandPrice | DECIMAL(12,2) | No | The expected land cost. Default 0 |
+| ContingencyPercent | DECIMAL(5,2) | No | 0 to 50, default 5 |
+| Notes | NVARCHAR(500) | Yes | |
+| Status | NVARCHAR(10) | No | `Draft` → `Approved` → `Converted` |
+| ProjectId | INT | Yes | FK → Projects. Set only when Converted (a CHECK makes sure) |
+| CreatedAt, UpdatedAt | DATETIME2 | No / Yes | |
+
+### 13. QuotationUnits
+The planned units, in groups of the same type, size and price ("A-01 to A-09, 1,000 sq ft").
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| QuotationUnitId | INT | No | PK |
+| QuotationId | INT | No | FK → Quotations |
+| UnitType | NVARCHAR(10) | No | `Row House`, `Flat` or `Shop` |
+| Prefix | NVARCHAR(15) | Yes | e.g. `A-` |
+| FromNumber | INT | No | First number, default 1 |
+| UnitCount | INT | No | 1 to 500 |
+| AreaSqFt | DECIMAL(10,2) | No | Each unit |
+| SalePrice | DECIMAL(12,2) | No | Expected price of each unit |
+
+The unit numbers are made the same way as adding many units to a project: the prefix and the number,
+padded to at least two digits (A-01 … A-09). Two groups may not make the same number.
+
+### 14. QuotationItems
+The estimated costs, one line each.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| QuotationItemId | INT | No | PK |
+| QuotationId | INT | No | FK → Quotations |
+| Category | NVARCHAR(12) | No | `Material`, `Labour`, `Contractor` or `Other` |
+| Description | NVARCHAR(200) | No | e.g. "Cement", "Masons and helpers", "RCC frame contract" |
+| Quantity | DECIMAL(10,2) | No | Default 1 |
+| MeasureUnit | NVARCHAR(20) | Yes | Bag, Ton, Man-day, Job… |
+| Rate | DECIMAL(12,2) | No | Amount = Quantity × Rate, worked out when read |
+
+### The estimate, worked out by `fnQuotationTotals` (never stored)
+
+| What | How |
+|---|---|
+| **Construction cost** | Material + Labour + Contractor lines |
+| **Other expenses** | Other lines |
+| **Contingency** | (Construction + Other) × ContingencyPercent ÷ 100 |
+| **Total investment** | Land + Construction + Other + Contingency |
+| **Expected sales** | Σ units × expected price each |
+| **Expected profit or loss** | Expected sales − total investment |
+| **Each unit's estimated cost** | Total investment × its AreaSqFt ÷ the total AreaSqFt (the same sharing by size as the real unit cost) |
+| **Each unit's estimated profit** | Its expected price − its estimated cost |
+
+**Check with the demo quotation** (`SampleData/3_DemoQuotation.sql`, "Shivam Heights"): land ₹50,00,000;
+construction ₹1,52,00,000; other ₹8,00,000; contingency 5% = ₹8,00,000; total investment ₹2,18,00,000.
+Nine flats of 1,000 sq ft at ₹30,00,000 and two shops of 500 sq ft at ₹25,00,000 sell for ₹3,20,00,000,
+so the expected profit is ₹1,02,00,000. Each flat costs ₹21,80,000 (profit ₹8,20,000); each shop
+₹10,90,000 (profit ₹14,10,000).

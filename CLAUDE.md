@@ -10,8 +10,8 @@ This is a **college project**, separate from BuildTrack (`../BuildTrack`). Build
 |---|---|
 | `DOCS/01_Voice_Requirements_Transcript.md` | The client's Gujarati voice recording (10 Dec 2026), with the Gujarati and English side by side and timestamps. It is the source of the requirements. |
 | `DOCS/02_Requirements.md` | The requirements. Each one has an ID (P-1, M-3, W-4…), a priority (Must, Should or Could) and a source: V = the recording, N = the developer's notes, S = a suggestion. |
-| `DOCS/03_Database_Dictionary.md` | Every table and column: **11 tables, kept simple on purpose (draft 2).** Waiting for the user to review it. After review, update `02_Requirements.md` to match: draft 2 drops buildings, suppliers, contract jobs, estimates and payment plans. |
-| `DOCS/04_Build_Plan.md` | **The build plan:** 25 screens, the flows, the business rules and the cost formula, the database and procedure list, backend endpoints, frontend and landing page, testing, Docker, hosting, and the phases with their checkpoints. Follow it phase by phase. |
+| `DOCS/03_Database_Dictionary.md` | Every table and column: **11 tables, kept simple on purpose (draft 2)**, plus 3 quotation tables added later (section 8). Waiting for the user to review it. After review, update `02_Requirements.md` to match: draft 2 drops buildings, suppliers, contract jobs, estimates and payment plans. |
+| `DOCS/04_Build_Plan.md` | **The build plan:** 28 screens (S26 to S28 are the quotations), the flows, the business rules and the cost formula, the database and procedure list, backend endpoints, frontend and landing page, testing, Docker, hosting, and the phases with their checkpoints. Follow it phase by phase. |
 | `MASTER_PROMPT.md` | How to start on another computer, and the prompt to paste into Claude Code there. |
 | `DOCS/PlotToProfit_Project_Submission.md` / `.docx` | The college submission: team, abstract, functionality, data dictionary. |
 | `DOCS/raw-transcription/` | Raw Whisper large-v3 output, kept to check the cleaned transcript against. |
@@ -27,6 +27,7 @@ This is a **college project**, separate from BuildTrack (`../BuildTrack`). Build
   - They are shared by size: the unit's AreaSqFt ÷ the total AreaSqFt of all units in the project.
 - **Worker payments are not a cost.** They only settle the balance, so labour is never counted twice.
 - **Balances, unit cost and profit are always worked out,** never stored.
+- **Quotations are estimates, kept apart from real costs.** Nothing in `Quotations`, `QuotationUnits` or `QuotationItems` is read by `fnUnitCosts`, the dashboard totals or the reports. Making a quotation into a project copies the details and units only.
 
 ## Technology
 

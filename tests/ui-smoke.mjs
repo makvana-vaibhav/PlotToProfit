@@ -13,6 +13,9 @@
 //     no "Something went wrong", nothing wider than the screen.
 //  2. Runs flows F1 to F5 through the screens, with a project, worker and supervisor of its own,
 //     and checks the numbers: RH-07's cost and profit, the wage balance after paying.
+//     Then F6: a quotation typed in, its live estimate, saved, printed, approved and made into a
+//     project, checking that no estimated cost becomes a real one.
+//     PDF_OUT=quote.pdf also saves the printed quotation as a PDF.
 //  3. Deletes everything it made, through the API, so the demo data is left as it was.
 // Prints PASS or FAIL per check and exits with 1 if any check fails.
 
@@ -122,6 +125,8 @@ async function tour(browser, ids) {
     "/builder/sales", `/builder/sales/${ids.sale}`, "/builder/reports", "/builder/reports?report=unit-cost",
     "/builder/reports?report=materials", "/builder/reports?report=worker-dues", "/builder/reports?report=buyer-dues",
     "/builder/users", "/builder/more", "/profile",
+    "/builder/quotations", "/builder/quotations/new",
+    ...(ids.quotation ? [`/builder/quotations/${ids.quotation}`, `/builder/quotations/${ids.quotation}/edit`] : []),
   ];
   const supervisorPages = [
     "/supervisor", "/supervisor/attendance", "/supervisor/purchase", "/supervisor/expense",
@@ -327,6 +332,87 @@ async function flows(browser, stamp, made) {
   await office.close();
 }
 
+// ---------- 2b. F6: a quotation, from estimate to project ----------
+// Land ₹10,00,000; material 500 Bag × ₹400 = ₹2,00,000, labour 1,000 man-days × ₹700 = ₹7,00,000,
+// contractor ₹1,00,000: construction ₹10,00,000; other ₹50,000; contingency 5% of ₹10,50,000 = ₹52,500.
+// Investment ₹21,02,500. Four flats of 1,000 sq ft at ₹15,00,000: sales ₹60,00,000, profit ₹38,97,500.
+// Each flat costs ₹5,25,625 (a quarter), profit ₹9,74,375 each.
+async function quotationFlow(browser, stamp, made) {
+  console.log("\n-- F6 A quotation, from estimate to project (builder, computer)");
+  const office = await browser.newContext(SIZES.computer);
+  const b = watch(await office.newPage());
+  await login(b, BUILDER);
+  const name = `Smoke Quote ${stamp}`;
+
+  await b.goto(APP + "/builder/quotations/new");
+  await settle(b);
+  await b.fill('input[name="quotationName"]', name);
+  await b.getByRole("button", { name: "Apartments", exact: true }).click();
+  await b.fill('input[name="location"]', "Smoke test");
+  await b.fill('input[name="landPrice"]', "1000000");
+  check("a new quotation's first unit group follows the type (Apartments: Flat)", (await b.inputValue('select[name="units.0.unitType"]')) === "Flat");
+  await b.fill('input[name="units.0.prefix"]', "SQ-");
+  await b.fill('input[name="units.0.unitCount"]', "4");
+  await b.fill('input[name="units.0.areaSqFt"]', "1000");
+  await b.fill('input[name="units.0.salePrice"]', "1500000");
+  // The four empty lines are Material, Labour, Contractor and Other, in that order
+  const line = async (n, description, quantity, rate) => {
+    await b.fill(`input[name="items.${n}.description"]`, description);
+    if (quantity) await b.fill(`input[name="items.${n}.quantity"]`, quantity);
+    await b.fill(`input[name="items.${n}.rate"]`, rate);
+  };
+  await line(0, "Cement", "500", "400");
+  await line(1, "Masons", "1000", "700");
+  await line(2, "RCC contract", "", "100000");
+  await line(3, "Approvals", "", "50000");
+  const live = await b.locator(".q-summary").innerText();
+  check("the estimate works itself out while typing: investment ₹21,02,500, profit ₹38,97,500",
+    live.includes("₹21,02,500") && live.includes("₹38,97,500"), live.replace(/\s+/g, " "));
+  check("each flat: cost ₹5,25,625, profit ₹9,74,375 (shown under the group)",
+    (await b.locator(".line-note").first().innerText()).includes("₹5,25,625"));
+
+  await b.click('button:has-text("Save quotation")');
+  await b.waitForURL(/\/builder\/quotations\/\d+$/);
+  made.quotation = Number(b.url().split("/").pop());
+  await settle(b);
+  check("saved: the quotation page shows the same investment and profit", await reads(b.locator("main .kpis"), "₹21,02,500", "₹38,97,500"));
+  const unitRow = await b.locator("main tbody tr", { hasText: "SQ-01 to SQ-04" }).innerText();
+  check("unit-wise: SQ-01 to SQ-04 cost 5,25,625 and profit 9,74,375 each", unitRow.includes("5,25,625") && unitRow.includes("9,74,375"), unitRow.replace(/\s+/g, " "));
+
+  // Printing (and "Save as PDF"): the letterhead shows, the buttons don't
+  await b.emulateMedia({ media: "print" });
+  check("printed: the letterhead shows and the buttons are hidden",
+    await b.locator(".q-print-head").isVisible() && !(await b.locator(".head-actions").isVisible()));
+  if (process.env.PDF_OUT) await b.pdf({ path: process.env.PDF_OUT, format: "A4", printBackground: true });
+  await b.emulateMedia({ media: "screen" });
+
+  await b.click('main button:has-text("Approve")');
+  check("approve it", await reads(b.locator("h1 .badge"), "Approved"));
+  await b.click('main button:has-text("Make it a project")');
+  await b.fill('.modal input[name="projectName"]', `Smoke Quote Project ${stamp}`);
+  await b.click('.modal button:has-text("Create project")');
+  await b.waitForURL(/\/builder\/projects\/\d+$/);
+  made.quotationProject = Number(b.url().split("/").pop());
+  await settle(b);
+  check("make it a project: the project opens, made from the quotation", await shows(b, "From quotation"));
+  check("the project's cost is only the land actually paid (₹10,00,000), no estimate added",
+    await reads(b.locator("main .kpis"), "₹10,00,000"));
+  const card = await b.locator("main .card", { hasText: "Estimate and actual" }).innerText();
+  check("estimate and actual are shown side by side: ₹21,02,500 estimated, ₹10,00,000 spent",
+    card.includes("₹21,02,500") && card.includes("₹10,00,000"), card.replace(/\s+/g, " "));
+  const units = (await api("GET", `/units?projectId=${made.quotationProject}`, made.builderToken)).data;
+  check("the project has the four units SQ-01 to SQ-04", units.map((u) => u.unitNumber).sort().join(",") === "SQ-01,SQ-02,SQ-03,SQ-04");
+
+  await b.goto(APP + `/builder/quotations/${made.quotation}`);
+  await settle(b);
+  check("the quotation is now Converted, with no Edit button", (await b.locator("h1 .badge").innerText()).includes("Converted")
+    && await b.locator('main a:has-text("Edit")').count() === 0);
+  await b.goto(APP + "/builder");
+  await settle(b);
+  check("F6 had no console errors or failed API calls", b.problems.length === 0, b.problems.join("; "));
+  await office.close();
+}
+
 // ---------- 3. Clean up through the API, newest first ----------
 
 async function cleanUp(made) {
@@ -334,6 +420,12 @@ async function cleanUp(made) {
   const B = made.builderToken;
   const deleted = [];
   const del = async (path) => { const { status } = await api("DELETE", path, B); deleted.push(status === 200); };
+
+  if (made.quotationProject) {
+    for (const u of (await api("GET", `/units?projectId=${made.quotationProject}`, B)).data) await del(`/units/${u.unitId}`);
+    await del(`/projects/${made.quotationProject}`);
+  }
+  if (made.quotation) await del(`/quotations/${made.quotation}`);
 
   if (made.sale) {
     for (const p of (await api("GET", `/sales/${made.sale}/payments`, B)).data) await del(`/sale-payments/${p.salePaymentId}`);
@@ -375,6 +467,7 @@ async function main() {
     unit: (units.find((u) => u.unitNumber === "RH-07") || units[0]).unitId,
     worker: (await api("GET", "/workers", builderToken)).data[0].workerId,
     sale: (await api("GET", "/sales", builderToken)).data[0].saleId,
+    quotation: (await api("GET", "/quotations", builderToken)).data[0]?.quotationId,
   };
 
   const browser = await chromium.launch({ channel: BROWSER });
@@ -383,6 +476,7 @@ async function main() {
   try {
     await tour(browser, ids);
     await flows(browser, stamp, made);
+    await quotationFlow(browser, stamp, made);
   } catch (err) {
     check("the test ran to the end", false, err.message.split("\n")[0]);
   } finally {

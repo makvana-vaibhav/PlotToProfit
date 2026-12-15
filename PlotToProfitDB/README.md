@@ -8,10 +8,10 @@ SQL Server scripts for PlotToProfit. The API only talks to the database through 
 | Folder | What is inside |
 |---|---|
 | `CreateDatabase.sql` | Creates the `PlotToProfitDB` database |
-| `Tables/` | 11 `CREATE TABLE` scripts, numbered in the order they must run (foreign keys) |
-| `Functions/` | `fnUnitCosts` – what each unit cost, the one place the cost formula is written |
-| `Procedures/` | 29 stored procedures, numbered |
-| `SampleData/` | `1_InsertMasterData.sql`: the starting materials and the first Builder login. `2_DemoProject.sql`: a demo project, **local only** |
+| `Tables/` | 14 `CREATE TABLE` scripts, numbered in the order they must run (foreign keys). 12 to 14 are the quotations |
+| `Functions/` | `fnUnitCosts` – what each unit cost, the one place the cost formula is written. `fnQuotationUnitNumbers` and `fnQuotationTotals` – a quotation's unit numbers and its estimate |
+| `Procedures/` | 33 stored procedures, numbered (30 to 33 are the quotations) |
+| `SampleData/` | `1_InsertMasterData.sql`: the starting materials and the first Builder login. `2_DemoProject.sql`: a demo project and `3_DemoQuotation.sql`: a demo quotation, both **local only** |
 | `deploy.sh` | Runs one folder (or one file) against a database using `sqlcmd` |
 | `setup-local.sh` | Builds the local Docker database in one go |
 | `docker-compose.yml` | Local SQL Server for development |
@@ -34,7 +34,7 @@ It starts the container, waits until SQL Server accepts logins, then runs, in or
 2. `Tables/`
 3. `Functions/`
 4. `Procedures/`
-5. `SampleData/1_InsertMasterData.sql`, then `SampleData/2_DemoProject.sql`
+5. `SampleData/1_InsertMasterData.sql`, then `SampleData/2_DemoProject.sql` and `SampleData/3_DemoQuotation.sql`
 
 Port **1434** is used so it never clashes with BuildTrack's local SQL Server on 1433.
 `backend/PlotToProfit.API/appsettings.Development.json.example` points at this database.
@@ -83,7 +83,7 @@ sqlcmd -S <server> -U <user> -P '<password>' -C -I -i CreateDatabase.sql
 ./deploy.sh SampleData/1_InsertMasterData.sql -S <server> -d PlotToProfitDB -U <user> -P '<password>'
 ```
 
-**On the server, never run `SampleData/2_DemoProject.sql`**: it adds a demo project and a demo supervisor.
+**On the server, never run `SampleData/2_DemoProject.sql` or `3_DemoQuotation.sql`**: they add a demo project, a demo supervisor and a demo quotation.
 Change the Builder password after the first login.
 
 Functions and Procedures use `CREATE OR ALTER`, so they can be re-run any time after a change.
@@ -108,6 +108,7 @@ A few Manage procedures have one extra action:
 | `spUsersManage` | `'PASSWORD'` sets a new hash (change or reset password) |
 | `spUnitsManage` | `'BULK'` adds RH-01 … RH-20 in one go; `'STATUS'` moves a sold unit between Booked and Sold |
 | `spAttendanceManage` | `'SAVE'` (instead of INSERT/UPDATE) saves one worker's day: it adds the day or updates it |
+| `spQuotationsManage` | INSERT/UPDATE save the quotation with its units and cost lines (sent as JSON) in one go; `'STATUS'` moves it between Draft and Approved; `'CONVERT'` makes an approved quotation into a project with its units |
 
 | Area | Procedures |
 |---|---|
@@ -115,6 +116,7 @@ A few Manage procedures have one extra action:
 | Units and costs | `spUnitsManage/Get`, `spMaterialsManage/Get`, `spMaterialPurchasesManage/Get`, `spExpensesManage/Get` |
 | Workers | `spWorkersManage/Get`, `spAttendanceManage/Get`, `spWorkerPaymentsManage/Get` |
 | Sales | `spSalesManage/Get`, `spSalePaymentsManage/Get` |
+| Quotations | `spQuotationsManage/Get`, `spQuotationUnitsGet`, `spQuotationItemsGet` |
 | Dashboard and reports | `spDashboardGet`, `spReportProjectCost`, `spReportUnitCost`, `spReportMaterials`, `spReportWorkerDues`, `spReportBuyerDues` |
 
 ## Role-based filtering
@@ -140,6 +142,12 @@ Role checks happen in the API (`ApiControllerBase`); the procedures just accept 
 - **Buyer balance:** sale price − payments received.
 
 Balances, costs and profit are always worked out when they are read, never stored.
+
+**Quotations are estimates, kept apart.** `fnQuotationTotals` works out a quotation's total investment,
+expected sales and profit (see section 8 of the database dictionary). Nothing else reads the quotation
+tables, so an estimate never shows up as a real cost. Making a quotation into a project copies only the
+project details, the land price actually paid and the units. Deleting that project puts the quotation
+back to Approved.
 
 **Check with the demo data:** 20 row houses of 1,000 sq ft, ₹2,00,00,000 of common costs, and RH-07 with
 ₹1,50,000 of its own costs, sold for ₹16,00,000. RH-07 costs ₹11,50,000 and makes ₹4,50,000 profit.

@@ -8,7 +8,8 @@ const COLOURS = {
   Present: "green", "Half Day": "ochre", Absent: "red",
   Advance: "ochre", Wage: "blue",
   Active: "green", Inactive: "grey",
-  Paid: "green", Due: "red"
+  Paid: "green", Due: "red",
+  Draft: "grey", Approved: "green", Converted: "blue"
 };
 
 export default function Badge({ text, colour }) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sets up the LOCAL database in Docker in one go: starts SQL Server, creates PlotToProfitDB,
-# then runs Tables, Functions, Procedures and both SampleData files (master data + demo project).
+# then runs Tables, Functions, Procedures and every SampleData file (master data, demo project, demo quotation).
 # sqlcmd runs inside the container, so nothing needs installing on this computer except Docker.
 # Never use this on the server: the demo project is for local testing only.
 #

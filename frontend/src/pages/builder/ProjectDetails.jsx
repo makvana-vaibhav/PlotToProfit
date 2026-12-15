@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Building2, CalendarDays, LandPlot, MapPin, Pencil, Plus } from "lucide-react";
+import { Building2, CalendarDays, FileText, LandPlot, MapPin, Pencil, Plus } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { inWords, money, num, plural, showDate, sqft } from "../../lib/format.js";
 import { attendanceByDay } from "../../lib/attendance.js";
+import { quotationNumber } from "../../lib/estimate.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { clickableRow } from "../../lib/rows.js";
 import Badge from "../../components/Badge.jsx";
@@ -35,21 +36,22 @@ export default function ProjectDetails() {
 
   // Everything about this one project, loaded together.
   const { data, loading, error, reload } = useLoad(async () => {
-    const [project, cost, units, purchases, expenses, attendance, sales] = await Promise.all([
+    const [project, cost, units, purchases, expenses, attendance, sales, quotations] = await Promise.all([
       get("/projects/" + id),
       get("/reports/project-cost", { projectId: id }),
       get("/units", { projectId: id }),
       get("/purchases", { projectId: id }),
       get("/expenses", { projectId: id }),
       get("/attendance", { projectId: id }),
-      get("/sales", { projectId: id })
+      get("/sales", { projectId: id }),
+      get("/quotations", { projectId: id })
     ]);
-    return { project, cost: cost[0], units, purchases, expenses, attendance, sales };
+    return { project, cost: cost[0], units, purchases, expenses, attendance, sales, quote: quotations[0] };
   }, [id]);
 
   if (!data) return <Status loading={loading} error={error} />;
   const unitsAdded = () => { setAddingUnits(false); setTab("Units"); reload(); };
-  const { project, cost, units, purchases, expenses, attendance, sales } = data;
+  const { project, cost, units, purchases, expenses, attendance, sales, quote } = data;
   const sum = (list, pick) => list.reduce((total, row) => total + pick(row), 0);
   const openUnit = (u) => "/builder/units/" + u.unitId;
 
@@ -63,6 +65,7 @@ export default function ProjectDetails() {
             {project.location && <span><MapPin size={16} aria-hidden="true" />{project.location}</span>}
             {project.landAreaSqYd > 0 && <span><LandPlot size={16} aria-hidden="true" />{num(project.landAreaSqYd)} sq yd of land</span>}
             {project.startDate && <span><CalendarDays size={16} aria-hidden="true" />Started {showDate(project.startDate)}</span>}
+            {quote && <span><FileText size={16} aria-hidden="true" /><Link to={"/builder/quotations/" + quote.quotationId}>From quotation {quotationNumber(quote.quotationId)}</Link></span>}
           </div>
         </div>
         <span className="spacer" />
@@ -106,6 +109,20 @@ export default function ProjectDetails() {
               </div>
             </div>
           </div>
+
+          {/* The approved estimate next to what was really spent. Shown side by side, never added together. */}
+          {quote && (
+            <div className="card">
+              <h3>Estimate and actual <Link to={"/builder/quotations/" + quote.quotationId}>Quotation {quotationNumber(quote.quotationId)}</Link></h3>
+              <div className="details">
+                <div><span>Estimated investment</span>{money(quote.totalInvestment)}</div>
+                <div><span>Spent so far</span>{money(cost.totalCost)}</div>
+                <div><span>{cost.totalCost > quote.totalInvestment ? "Over the estimate" : "Left in the estimate"}</span>
+                  <span className={cost.totalCost > quote.totalInvestment ? "red-text" : "green-text"}>{money(Math.abs(quote.totalInvestment - cost.totalCost))}</span></div>
+                <div><span>Expected sales</span>{money(quote.expectedRevenue)}</div>
+              </div>
+            </div>
+          )}
 
           <div className="card">
             <h3>Units <button className="btn-link" onClick={() => setTab("Units")}>Cost and profit of each unit</button></h3>
