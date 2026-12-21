@@ -16,8 +16,11 @@ IF EXISTS (SELECT 1 FROM dbo.Quotations WHERE QuotationName = 'Shivam Heights')
 
 BEGIN TRANSACTION;
 
-INSERT INTO dbo.Quotations (QuotationName, ProjectType, Location, LandAreaSqYd, LandPrice, ContingencyPercent, Notes, Status)
-VALUES ('Shivam Heights', 'Apartments', '150 Ft Ring Road, Rajkot', 2000, 5000000, 5,
+-- It belongs to the first builder (9999999999)
+DECLARE @B INT = (SELECT UserId FROM dbo.Users WHERE PhoneNumber = '9999999999');
+
+INSERT INTO dbo.Quotations (BuilderId, QuotationName, ProjectType, Location, LandAreaSqYd, LandPrice, ContingencyPercent, Notes, Status)
+VALUES (@B, 'Shivam Heights', 'Apartments', '150 Ft Ring Road, Rajkot', 2000, 5000000, 5,
         'Ground floor shops, nine flats above. Rates as of December 2026.', 'Approved');
 DECLARE @Q INT = CAST(SCOPE_IDENTITY() AS INT);
 

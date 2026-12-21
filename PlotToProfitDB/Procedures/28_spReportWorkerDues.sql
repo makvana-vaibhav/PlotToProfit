@@ -4,6 +4,7 @@
 --   settles the worker completely and nobody is paid twice for the same day.
 -- Lists active workers, plus inactive ones who had activity in the range or still have a balance.
 CREATE OR ALTER PROCEDURE dbo.spReportWorkerDues
+    @BuilderId INT,
     @FromDate DATE = NULL,
     @ToDate DATE = NULL,
     @WorkerId INT = NULL
@@ -55,7 +56,8 @@ BEGIN
     JOIN AllTime t ON t.WorkerId = w.WorkerId
     LEFT JOIN Worked wk ON wk.WorkerId = w.WorkerId
     LEFT JOIN Paid pd ON pd.WorkerId = w.WorkerId
-    WHERE (@WorkerId IS NULL OR w.WorkerId = @WorkerId)
+    WHERE w.BuilderId = @BuilderId
+      AND (@WorkerId IS NULL OR w.WorkerId = @WorkerId)
       AND (w.IsActive = 1 OR wk.WorkerId IS NOT NULL OR pd.WorkerId IS NOT NULL OR t.Balance <> 0)
     ORDER BY w.FullName;
 END

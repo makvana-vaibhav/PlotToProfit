@@ -16,7 +16,10 @@
 //     Then F6: a quotation typed in, its live estimate, saved, printed, approved and made into a
 //     project, checking that no estimated cost becomes a real one.
 //     PDF_OUT=quote.pdf also saves the printed quotation as a PDF.
+//     And F0: a new builder signs up from the landing page and opens every screen with no data yet.
 //  3. Deletes everything it made, through the API, so the demo data is left as it was.
+//     Only F0's login stays (a builder account can't be deleted); no other builder sees it.
+//  Parts that don't touch each other's data run at the same time, so their lines may be mixed.
 // Prints PASS or FAIL per check and exits with 1 if any check fails.
 
 import { chromium } from "playwright-core";
@@ -115,7 +118,7 @@ async function visit(page, path, label) {
 
 // ---------- 1. Every screen, both roles, both sizes ----------
 
-async function tour(browser, ids) {
+async function tour(browser, ids, size, role) {
   const builderPages = [
     "/builder", "/builder/projects", `/builder/projects/${ids.project}`, `/builder/projects/${ids.project}?tab=units`,
     `/builder/projects/${ids.project}?tab=purchases`, `/builder/projects/${ids.project}?tab=expenses`,
@@ -133,25 +136,67 @@ async function tour(browser, ids) {
     "/supervisor/advance", "/supervisor/project", "/supervisor/project?tab=units", "/profile",
   ];
 
-  for (const [size, options] of Object.entries(SIZES)) {
-    console.log(`\n-- Every screen at ${size} size`);
-    const context = await browser.newContext(options);
-    const page = watch(await context.newPage());
-    await visit(page, "/", `${size}, public`);
-    await visit(page, "/login", `${size}, public`);
-
+  console.log(`-- Every ${role} screen at ${size} size`);
+  const context = await browser.newContext(SIZES[size]);
+  const page = watch(await context.newPage());
+  if (role === "builder") {
+    for (const path of ["/", "/login", "/signup"]) await visit(page, path, `${size}, public`);
     await login(page, BUILDER);
     for (const path of builderPages) await visit(page, path, `${size}, builder`);
-
-    await context.clearCookies();
-    await page.evaluate(() => localStorage.clear());
+  } else {
     await login(page, SUPERVISOR);
     for (const path of supervisorPages) await visit(page, path, `${size}, supervisor`);
     await page.goto(APP + "/builder");
     await page.waitForURL(/\/supervisor/);
     check(`${size}, a supervisor opening /builder is sent back to their own home`, page.url().endsWith("/supervisor"));
-    await context.close();
   }
+  await context.close();
+}
+
+// ---------- 1b. F0: a new builder signs up and starts with nothing ----------
+
+async function signUpFlow(browser, stamp) {
+  console.log("-- F0 A new builder signs up (phone)");
+  const context = await browser.newContext(SIZES.phone);
+  const p = watch(await context.newPage());
+  const phone = "6" + String(stamp).padStart(9, "0");
+  await p.goto(APP + "/");
+  await p.locator('.lp-hero a:has-text("Create an account")').click();
+  await p.waitForURL(/\/signup$/);
+  await p.fill('input[name="fullName"]', `Smoke Builder ${stamp}`);
+  await p.fill('input[name="phone"]', BUILDER.phone);
+  await p.fill('input[name="password"]', "Smoke@1234");
+  await p.fill('input[name="again"]', "Smoke@12345");
+  const kind = (page, name) => page.getAttribute(`input[name="${name}"]`, "type");
+  const eye = (page, name) => page.locator(`.password-box:has(input[name="${name}"]) button`);
+  check("a password is hidden at first", await kind(p, "password") === "password");
+  await eye(p, "password").click();
+  check("the eye shows what was typed, in that box only", await kind(p, "password") === "text"
+    && await p.inputValue('input[name="password"]') === "Smoke@1234" && await kind(p, "again") === "password"
+    && await eye(p, "password").getAttribute("aria-label") === "Hide password" && p.url().endsWith("/signup"));
+  await eye(p, "password").press("Enter");   // with the keyboard too, without sending the form
+  check("pressing it again hides it", await kind(p, "password") === "password" && await p.locator(".error-text").count() === 0);
+  await p.click('button:has-text("Create account")');
+  check("sign up: two different passwords are refused", await reads(p.locator(".error-text"), "not the same"));
+  await p.fill('input[name="again"]', "Smoke@1234");
+  await p.click('button:has-text("Create account")');
+  check("sign up: a number with an account is refused", await reads(p.locator(".error-text"), "already has an account"));
+  p.problems.length = 0;   // the browser logs that refusal (HTTP 400) as a console error
+  await p.fill('input[name="phone"]', phone);
+  await p.click('button:has-text("Create account")');
+  await p.waitForURL(/\/builder$/);
+  await settle(p);
+  check("sign up: straight to their own dashboard, without the demo project",
+    await p.locator('main :text("Shivam")').count() === 0 && p.problems.length === 0, p.problems.join("; "));
+  for (const path of ["/builder", "/builder/projects", "/builder/quotations", "/builder/quotations/new", "/builder/materials",
+    "/builder/purchases", "/builder/expenses", "/builder/workers", "/builder/attendance", "/builder/wages", "/builder/sales",
+    "/builder/reports", "/builder/reports?report=unit-cost", "/builder/reports?report=materials", "/builder/reports?report=worker-dues",
+    "/builder/reports?report=buyer-dues", "/builder/users", "/profile"]) await visit(p, path, "new builder, no data yet");
+  check("the profile page has an eye on all three password boxes", await p.locator('.password-box button[aria-label="Show password"]').count() === 3);
+  await p.evaluate(() => localStorage.clear());
+  await login(p, { phone, password: "Smoke@1234" });
+  check("sign up: they can log in again", p.url().endsWith("/builder"), p.url());
+  await context.close();
 }
 
 // ---------- 2. Flows F1 to F5 through the screens ----------
@@ -473,12 +518,17 @@ async function main() {
   const browser = await chromium.launch({ channel: BROWSER });
   const stamp = Date.now() % 1_000_000_000;
   const made = { builderToken, stamp };
+  // Runs parts at the same time and waits for all of them, so one failure doesn't cut the others short.
+  const together = async (...parts) => {
+    for (const r of await Promise.allSettled(parts)) {
+      if (r.status === "rejected") check("the test ran to the end", false, r.reason.message.split("\n")[0]);
+    }
+  };
   try {
-    await tour(browser, ids);
-    await flows(browser, stamp, made);
-    await quotationFlow(browser, stamp, made);
-  } catch (err) {
-    check("the test ran to the end", false, err.message.split("\n")[0]);
+    await together(
+      tour(browser, ids, "computer", "builder"), tour(browser, ids, "phone", "builder"),
+      tour(browser, ids, "computer", "supervisor"), tour(browser, ids, "phone", "supervisor"),
+      signUpFlow(browser, stamp), flows(browser, stamp, made), quotationFlow(browser, stamp, made));
   } finally {
     await browser.close();
     await cleanUp(made);

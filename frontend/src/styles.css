@@ -213,6 +213,17 @@ input[type="checkbox"] { width: 18px; height: 18px; padding: 0; accent-color: va
   input, select, textarea { font-size: 16px; }
 }
 
+/* A password box with its show/hide (eye) button inside, at the right (components/PasswordField.jsx) */
+.password-box { position: relative; }
+.password-box input { padding-right: 48px; }
+.password-box input::-ms-reveal { display: none; } /* Edge adds an eye of its own */
+.password-box button {
+  position: absolute; top: 1px; bottom: 1px; right: 1px; width: 44px; display: grid; place-items: center;
+  border: 0; border-radius: var(--radius); background: none; color: var(--pencil); cursor: pointer;
+}
+.password-box button:hover { color: var(--ink); }
+.password-box button:focus-visible { outline-offset: -3px; }
+
 /* A heading that splits a long form into parts ("Land", "Buyer") */
 .form-section { font-size: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
 
@@ -797,6 +808,9 @@ a.list-item:hover b:first-child { text-decoration: underline; text-underline-off
 .login-box { width: 100%; max-width: 370px; }
 .login-box .logo { margin-bottom: 36px; }
 .login-box h1 { margin-bottom: 6px; }
+.login-other { margin: 18px 0 0; }
+.login-other a { color: var(--brick); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.login-other + .login-other { margin-top: 8px; }
 .login-box form { display: flex; flex-direction: column; gap: 16px; margin-top: 26px; }
 .error-text { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius); background: var(--red-soft); color: var(--red); font-weight: 500; }
 

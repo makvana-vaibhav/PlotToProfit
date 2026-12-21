@@ -1,6 +1,7 @@
 -- Report R2: every unit of a project with its cost groups (from dbo.fnUnitCosts),
 -- its sale and its profit. Profit is empty for a unit that has no sale yet.
 CREATE OR ALTER PROCEDURE dbo.spReportUnitCost
+    @BuilderId INT,
     @ProjectId INT
 AS
 BEGIN
@@ -13,6 +14,7 @@ BEGIN
            CASE WHEN s.SaleId IS NOT NULL THEN ISNULL(r.Received, 0) END AS Received,
            s.SalePrice - c.TotalCost AS Profit
     FROM dbo.Units u
+    JOIN dbo.Projects p ON p.ProjectId = u.ProjectId AND p.BuilderId = @BuilderId
     JOIN dbo.fnUnitCosts(@ProjectId) c ON c.UnitId = u.UnitId
     LEFT JOIN dbo.Sales s ON s.UnitId = u.UnitId
     LEFT JOIN (SELECT SaleId, SUM(Amount) AS Received FROM dbo.SalePayments GROUP BY SaleId) r

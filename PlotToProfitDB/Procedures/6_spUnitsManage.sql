@@ -7,6 +7,7 @@
 -- A unit with costs or a sale cannot be deleted: the database refuses.
 CREATE OR ALTER PROCEDURE dbo.spUnitsManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @UnitId INT = NULL,
     @ProjectId INT = NULL,
     @UnitNumber NVARCHAR(20) = NULL,
@@ -22,6 +23,20 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @Action IN ('INSERT', 'BULK') AND NOT EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectId = @ProjectId AND BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Project not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
+        IF @Action NOT IN ('INSERT', 'BULK')
+           AND NOT EXISTS (SELECT 1 FROM dbo.Units x JOIN dbo.Projects p ON p.ProjectId = x.ProjectId
+                           WHERE x.UnitId = @UnitId AND p.BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Unit not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
         IF @Action = 'INSERT'
         BEGIN
             INSERT INTO dbo.Units (ProjectId, UnitNumber, UnitType, Wing, FloorNumber, AreaSqFt)

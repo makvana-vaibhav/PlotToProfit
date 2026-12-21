@@ -15,10 +15,13 @@ IF EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectName = 'Shivam Row Houses')
 
 BEGIN TRANSACTION;
 
+-- It belongs to the first builder (9999999999)
+DECLARE @B INT = (SELECT UserId FROM dbo.Users WHERE PhoneNumber = '9999999999');
+
 -- The project and its land: 1,20,00,000
-INSERT INTO dbo.Projects (ProjectName, ProjectType, Location, LandOwnerName, LandAreaSqYd, LandPrice,
+INSERT INTO dbo.Projects (BuilderId, ProjectName, ProjectType, Location, LandOwnerName, LandAreaSqYd, LandPrice,
                           LandPurchaseDate, StartDate, Status)
-VALUES ('Shivam Row Houses', 'Row Houses', 'Kalawad Road, Rajkot', 'Ramnikbhai Patel', 2400, 12000000,
+VALUES (@B, 'Shivam Row Houses', 'Row Houses', 'Kalawad Road, Rajkot', 'Ramnikbhai Patel', 2400, 12000000,
         '2026-03-15', '2026-05-01', 'Under Construction');
 DECLARE @P INT = CAST(SCOPE_IDENTITY() AS INT);
 
@@ -49,7 +52,7 @@ FROM (VALUES
     ('Kapchi', '2026-06-03', 100, 3800, 'Bhadar River Sand', NULL),
     ('Cement', '2026-12-02', 1200, 380, 'Shree Cement Depot', 'Bill 1420')
 ) v (MaterialName, PurchaseDate, Quantity, Rate, SupplierName, Notes)
-JOIN dbo.Materials m ON m.MaterialName = v.MaterialName;
+JOIN dbo.Materials m ON m.MaterialName = v.MaterialName AND m.BuilderId = @B;
 
 -- Purchases for single units
 -- RH-07: tiles 150 x 400 = 60,000 and bathroom fittings 30 x 1,500 = 45,000; RH-01: tiles 60,000
@@ -60,7 +63,7 @@ FROM (VALUES
     (@RH07, 'Bathroom Fittings', '2026-12-03', 30, 1500, 'Jaquar Point'),
     (@RH01, 'Tiles', '2026-12-04', 150, 400, 'Kajaria Gallery')
 ) v (UnitId, MaterialName, PurchaseDate, Quantity, Rate, SupplierName)
-JOIN dbo.Materials m ON m.MaterialName = v.MaterialName;
+JOIN dbo.Materials m ON m.MaterialName = v.MaterialName AND m.BuilderId = @B;
 
 -- Common expenses: land charges 8,40,000; other 13,30,625 (approvals, light and water,
 -- transport and the RCC contract)
@@ -78,15 +81,15 @@ INSERT INTO dbo.Expenses (ProjectId, UnitId, ExpenseDate, Category, Description,
     (@P, @RH02, '2026-12-07', 'Finishing Work', 'POP work for RH-02', 45000, 'Ramesh POP Works');
 
 -- Workers
-INSERT INTO dbo.Workers (FullName, PhoneNumber, Skill, DailyWage) VALUES
-    ('Mahesh Solanki', '9824000001', 'Mason', 900),
-    ('Dinesh Parmar', '9824000002', 'Mason', 900),
-    ('Ravi Vaghela', '9824000003', 'Labourer', 550),
-    ('Suresh Makwana', NULL, 'Labourer', 550),
-    ('Kiran Rathod', NULL, 'Labourer', 550),
-    ('Jagdish Chauhan', '9824000006', 'Carpenter', 800),
-    ('Bharat Gohil', '9824000007', 'Electrician', 850),
-    ('Nilesh Dabhi', '9824000008', 'Tile Fitter', 750);
+INSERT INTO dbo.Workers (BuilderId, FullName, PhoneNumber, Skill, DailyWage) VALUES
+    (@B, 'Mahesh Solanki', '9824000001', 'Mason', 900),
+    (@B, 'Dinesh Parmar', '9824000002', 'Mason', 900),
+    (@B, 'Ravi Vaghela', '9824000003', 'Labourer', 550),
+    (@B, 'Suresh Makwana', NULL, 'Labourer', 550),
+    (@B, 'Kiran Rathod', NULL, 'Labourer', 550),
+    (@B, 'Jagdish Chauhan', '9824000006', 'Carpenter', 800),
+    (@B, 'Bharat Gohil', '9824000007', 'Electrician', 850),
+    (@B, 'Nilesh Dabhi', '9824000008', 'Tile Fitter', 750);
 
 -- Attendance, 1-12 Dec 2026 except Sunday the 6th (11 days). Wages earned come to 47,375:
 -- everyone Present, except Ravi (Half Day on the 3rd, Absent on the 9th), Kiran (Absent on
@@ -105,7 +108,8 @@ SELECT w.WorkerId, @P, d.D,
        w.DailyWage
 FROM Days d
 CROSS JOIN dbo.Workers w
-WHERE d.D <> '2026-12-06'
+WHERE w.BuilderId = @B
+  AND d.D <> '2026-12-06'
   AND w.FullName <> 'Nilesh Dabhi'
   AND (w.FullName <> 'Bharat Gohil' OR d.D >= '2026-12-10');
 
@@ -120,7 +124,7 @@ FROM (VALUES
     ('Jagdish Chauhan', '2026-12-05', 'Wage', 4000, 'Week 1, UPI'),
     ('Kiran Rathod', '2026-12-10', 'Advance', 1000, 'Cash')
 ) v (FullName, PaymentDate, PaymentType, Amount, Notes)
-JOIN dbo.Workers w ON w.FullName = v.FullName;
+JOIN dbo.Workers w ON w.FullName = v.FullName AND w.BuilderId = @B;
 
 -- The sale of RH-07 for 16,00,000. It stays Booked, so "Mark as sold" can be tried.
 INSERT INTO dbo.Sales (UnitId, BuyerName, BuyerPhone, BuyerAddress, SaleDate, SalePrice)

@@ -1,5 +1,6 @@
 -- Purchases with the project, unit and material names. All filters are optional.
 CREATE OR ALTER PROCEDURE dbo.spMaterialPurchasesGet
+    @BuilderId INT,
     @PurchaseId INT = NULL,
     @ProjectId INT = NULL,
     @UnitId INT = NULL,
@@ -16,7 +17,8 @@ BEGIN
     JOIN dbo.Projects p ON p.ProjectId = mp.ProjectId
     JOIN dbo.Materials m ON m.MaterialId = mp.MaterialId
     LEFT JOIN dbo.Units u ON u.UnitId = mp.UnitId
-    WHERE (@PurchaseId IS NULL OR mp.PurchaseId = @PurchaseId)
+    WHERE p.BuilderId = @BuilderId
+      AND (@PurchaseId IS NULL OR mp.PurchaseId = @PurchaseId)
       AND (@ProjectId IS NULL OR mp.ProjectId = @ProjectId)
       AND (@UnitId IS NULL OR mp.UnitId = @UnitId)
       AND (@MaterialId IS NULL OR mp.MaterialId = @MaterialId)

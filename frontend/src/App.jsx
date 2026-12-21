@@ -6,6 +6,7 @@ import AppLayout from "./components/AppLayout.jsx";
 import RequireRole from "./components/RequireRole.jsx";
 import Login from "./pages/Login.jsx";
 import Profile from "./pages/Profile.jsx";
+import SignUp from "./pages/SignUp.jsx";
 
 // Builder pages
 import Attendance from "./pages/builder/Attendance.jsx";
@@ -58,7 +59,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Suspense fallback={null}><Landing /></Suspense>} />            {/* S1 */}
-      <Route path="/login" element={<Login />} />
+      <Route path="/login" element={<Login />} />                                             {/* S2 */}
+      <Route path="/signup" element={<SignUp />} />                                           {/* S29 */}
 
       <Route path="/builder" element={<RequireRole role="Builder"><AppLayout menu={BUILDER_MENU} /></RequireRole>}>
         <Route index element={<Dashboard />} />                          {/* S3 */}

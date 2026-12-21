@@ -3,6 +3,7 @@
 -- A quotation the project was made from goes back to Approved (and loses its link) when the project is deleted.
 CREATE OR ALTER PROCEDURE dbo.spProjectsManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @ProjectId INT = NULL,
     @ProjectName NVARCHAR(150) = NULL,
     @ProjectType NVARCHAR(20) = NULL,
@@ -17,11 +18,17 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @Action <> 'INSERT' AND NOT EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectId = @ProjectId AND BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Project not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
         IF @Action = 'INSERT'
         BEGIN
-            INSERT INTO dbo.Projects (ProjectName, ProjectType, Location, LandOwnerName, LandAreaSqYd,
+            INSERT INTO dbo.Projects (BuilderId, ProjectName, ProjectType, Location, LandOwnerName, LandAreaSqYd,
                                       LandPrice, LandPurchaseDate, StartDate, Status)
-            VALUES (@ProjectName, @ProjectType, @Location, @LandOwnerName, @LandAreaSqYd,
+            VALUES (@BuilderId, @ProjectName, @ProjectType, @Location, @LandOwnerName, @LandAreaSqYd,
                     ISNULL(@LandPrice, 0), @LandPurchaseDate, @StartDate, ISNULL(@Status, 'Planning'));
             SELECT 1 AS Success, 'Created.' AS Message, CAST(SCOPE_IDENTITY() AS INT) AS Id;
         END

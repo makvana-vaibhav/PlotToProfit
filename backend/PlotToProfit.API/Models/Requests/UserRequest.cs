@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace PlotToProfit.API.Models.Requests;
 
-// A supervisor login. The builder account is created by the setup script, not here.
+// A supervisor login. Builders make their own login (SignUpRequest).
 public class UserRequest
 {
     [Required, MaxLength(100)]

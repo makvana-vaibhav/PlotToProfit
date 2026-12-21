@@ -1,6 +1,7 @@
 -- Report R3: materials bought, per material, for one project (or all) in a date range.
 -- Dates are optional. NULL = all time.
 CREATE OR ALTER PROCEDURE dbo.spReportMaterials
+    @BuilderId INT,
     @ProjectId INT = NULL,
     @FromDate DATE = NULL,
     @ToDate DATE = NULL
@@ -16,7 +17,8 @@ BEGIN
            MAX(mp.PurchaseDate) AS LastPurchase
     FROM dbo.MaterialPurchases mp
     JOIN dbo.Materials m ON m.MaterialId = mp.MaterialId
-    WHERE (@ProjectId IS NULL OR mp.ProjectId = @ProjectId)
+    WHERE m.BuilderId = @BuilderId
+      AND (@ProjectId IS NULL OR mp.ProjectId = @ProjectId)
       AND (@FromDate IS NULL OR mp.PurchaseDate >= @FromDate)
       AND (@ToDate IS NULL OR mp.PurchaseDate <= @ToDate)
     GROUP BY m.MaterialId, m.MaterialName, m.MeasureUnit

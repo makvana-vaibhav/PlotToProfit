@@ -42,7 +42,8 @@ public abstract class ApiControllerBase : ControllerBase
         StatusCode(StatusCodes.Status403Forbidden, new { success = 0, message });
 
     // ---- Who may touch what ------------------------------------------------------------
-    // The builder sees everything. A supervisor works only on the one project in their token,
+    // A builder sees everything of their own and nothing of another builder: the repositories send
+    // the builder's id with every call (see CurrentBuilder). A supervisor works only on the one project in their token,
     // whatever the request says, and never sees prices, sales or profit.
 
     // True when a supervisor asks for a project that is not theirs.

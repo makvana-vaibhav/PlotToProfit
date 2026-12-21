@@ -7,6 +7,7 @@
 -- Profit is only for units that have a sale: their sale price - their unit cost.
 -- Leave @ProjectId empty for every project.
 CREATE OR ALTER PROCEDURE dbo.spReportProjectCost
+    @BuilderId INT,
     @ProjectId INT = NULL
 AS
 BEGIN
@@ -22,7 +23,8 @@ BEGIN
                ISNULL((SELECT SUM(Amount) FROM dbo.Expenses
                        WHERE ProjectId = p.ProjectId AND Category <> 'Land Charges'), 0) AS OtherCost
         FROM dbo.Projects p
-        WHERE (@ProjectId IS NULL OR p.ProjectId = @ProjectId)
+        WHERE p.BuilderId = @BuilderId
+          AND (@ProjectId IS NULL OR p.ProjectId = @ProjectId)
     ),
     -- Step 2: units by status, and their total size
     UnitCounts AS (

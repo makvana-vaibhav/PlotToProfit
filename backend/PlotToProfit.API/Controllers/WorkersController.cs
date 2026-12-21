@@ -6,7 +6,7 @@ using PlotToProfit.API.Repositories;
 namespace PlotToProfit.API.Controllers;
 
 // Daily-wage workers with their balance (earned - paid).
-// Workers are not tied to one project, so a supervisor sees them all: they need the list to mark
+// Workers are not tied to one project, so a supervisor sees all of their builder's workers: they need the list to mark
 // attendance, and the balance before giving an advance. Only the builder adds or changes workers.
 [Authorize(Roles = "Builder,Supervisor")]
 [Route("api/workers")]

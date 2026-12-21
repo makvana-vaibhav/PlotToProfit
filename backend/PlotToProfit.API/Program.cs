@@ -66,6 +66,9 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 
 builder.Services.Configure<SwaggerSettings>(builder.Configuration.GetSection("Swagger"));
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentBuilder, CurrentBuilder>();
+
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
 builder.Services.AddScoped<ICostRepository, CostRepository>();
@@ -94,7 +97,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
 
         // A login token is valid for an hour. On every request, check that the account is still
-        // active, with the same role and the same project, so a deactivated or moved supervisor
+        // active, with the same role, project and builder, so a deactivated or moved supervisor
         // is out at once.
         options.Events = new JwtBearerEvents
         {
@@ -103,11 +106,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var principal = context.Principal!;
                 var users = context.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
                 var userId = int.Parse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
-                var user = (await users.GetUsersAsync(userId: userId)).FirstOrDefault();
+                var user = await users.GetAccountAsync(userId);
                 var tokenProject = principal.FindFirstValue(ClaimNames.ProjectId);
+                var tokenBuilder = principal.FindFirstValue(ClaimNames.BuilderId);
 
                 if (user is null || !user.IsActive || !principal.IsInRole(user.Role)
-                    || tokenProject != user.ProjectId?.ToString())
+                    || tokenProject != user.ProjectId?.ToString()
+                    || tokenBuilder != user.BuilderId.ToString())
                     context.Fail("This account has been changed. Please log in again.");
             }
         };

@@ -5,7 +5,7 @@ import { get, post } from "../lib/api.js";
 import { clearSession } from "../lib/session.js";
 import { useLoad } from "../lib/useLoad.js";
 import { useToast } from "../components/Toast.jsx";
-import Field from "../components/Field.jsx";
+import PasswordField from "../components/PasswordField.jsx";
 import Status from "../components/Status.jsx";
 
 const EMPTY = { currentPassword: "", newPassword: "", confirmPassword: "" };
@@ -70,15 +70,12 @@ export default function Profile() {
           <h3>Change password</h3>
           {/* Lets a password manager tie the new password to this account */}
           <input type="text" name="username" autoComplete="username" value={me.phoneNumber} readOnly hidden />
-          <Field label="Current password" required>
-            <input type="password" name="currentPassword" autoComplete="current-password" value={form.currentPassword} onChange={set("currentPassword")} required />
-          </Field>
-          <Field label="New password" required hint="At least 6 characters">
-            <input type="password" name="newPassword" autoComplete="new-password" value={form.newPassword} onChange={set("newPassword")} minLength={6} required />
-          </Field>
-          <Field label="New password again" required>
-            <input type="password" name="confirmPassword" autoComplete="new-password" value={form.confirmPassword} onChange={set("confirmPassword")} required />
-          </Field>
+          <PasswordField label="Current password"
+            name="currentPassword" autoComplete="current-password" value={form.currentPassword} onChange={set("currentPassword")} required />
+          <PasswordField label="New password" hint="At least 6 characters"
+            name="newPassword" autoComplete="new-password" value={form.newPassword} onChange={set("newPassword")} minLength={6} required />
+          <PasswordField label="New password again"
+            name="confirmPassword" autoComplete="new-password" value={form.confirmPassword} onChange={set("confirmPassword")} required />
           {formError && <div className="error-text" role="alert"><CircleAlert size={17} aria-hidden="true" />{formError}</div>}
           <div className="form-actions"><button className="btn" disabled={busy}>{busy ? "Saving…" : "Change password"}</button></div>
         </form>

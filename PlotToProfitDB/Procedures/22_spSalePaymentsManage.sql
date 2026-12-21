@@ -2,6 +2,7 @@
 -- and can't be dated before the sale.
 CREATE OR ALTER PROCEDURE dbo.spSalePaymentsManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @SalePaymentId INT = NULL,
     @SaleId INT = NULL,
     @PaymentDate DATE = NULL,
@@ -12,6 +13,23 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @Action IN ('INSERT', 'UPDATE')
+           AND NOT EXISTS (SELECT 1 FROM dbo.Sales s JOIN dbo.Units u ON u.UnitId = s.UnitId JOIN dbo.Projects p ON p.ProjectId = u.ProjectId
+                           WHERE s.SaleId = @SaleId AND p.BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Sale not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
+        IF @Action <> 'INSERT'
+           AND NOT EXISTS (SELECT 1 FROM dbo.SalePayments sp JOIN dbo.Sales s ON s.SaleId = sp.SaleId
+                           JOIN dbo.Units u ON u.UnitId = s.UnitId JOIN dbo.Projects p ON p.ProjectId = u.ProjectId
+                           WHERE sp.SalePaymentId = @SalePaymentId AND p.BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Payment not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
         IF @Action IN ('INSERT', 'UPDATE')
         BEGIN
             -- On UPDATE the payment being changed is left out of "already received".

@@ -1,6 +1,7 @@
 -- A material that has been bought cannot be deleted: the database refuses.
 CREATE OR ALTER PROCEDURE dbo.spMaterialsManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @MaterialId INT = NULL,
     @MaterialName NVARCHAR(100) = NULL,
     @MeasureUnit NVARCHAR(15) = NULL
@@ -8,9 +9,15 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @Action <> 'INSERT' AND NOT EXISTS (SELECT 1 FROM dbo.Materials WHERE MaterialId = @MaterialId AND BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Material not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
         IF @Action = 'INSERT'
         BEGIN
-            INSERT INTO dbo.Materials (MaterialName, MeasureUnit) VALUES (@MaterialName, @MeasureUnit);
+            INSERT INTO dbo.Materials (BuilderId, MaterialName, MeasureUnit) VALUES (@BuilderId, @MaterialName, @MeasureUnit);
             SELECT 1 AS Success, 'Created.' AS Message, CAST(SCOPE_IDENTITY() AS INT) AS Id;
         END
         ELSE IF @Action = 'UPDATE'

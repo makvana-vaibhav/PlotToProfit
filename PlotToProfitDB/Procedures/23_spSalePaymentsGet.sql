@@ -1,5 +1,6 @@
 -- Payments received, with the buyer and unit. All filters are optional.
 CREATE OR ALTER PROCEDURE dbo.spSalePaymentsGet
+    @BuilderId INT,
     @SalePaymentId INT = NULL,
     @SaleId INT = NULL,
     @FromDate DATE = NULL,
@@ -13,7 +14,8 @@ BEGIN
     JOIN dbo.Sales s ON s.SaleId = sp.SaleId
     JOIN dbo.Units u ON u.UnitId = s.UnitId
     JOIN dbo.Projects p ON p.ProjectId = u.ProjectId
-    WHERE (@SalePaymentId IS NULL OR sp.SalePaymentId = @SalePaymentId)
+    WHERE p.BuilderId = @BuilderId
+      AND (@SalePaymentId IS NULL OR sp.SalePaymentId = @SalePaymentId)
       AND (@SaleId IS NULL OR sp.SaleId = @SaleId)
       AND (@FromDate IS NULL OR sp.PaymentDate >= @FromDate)
       AND (@ToDate IS NULL OR sp.PaymentDate <= @ToDate)

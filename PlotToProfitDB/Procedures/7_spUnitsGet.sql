@@ -2,6 +2,7 @@
 -- Profit is shown only for a unit that has a sale (Booked or Sold).
 -- @ShowMoney = 0 is used for a supervisor: every cost, price and buyer column comes back empty.
 CREATE OR ALTER PROCEDURE dbo.spUnitsGet
+    @BuilderId INT,
     @UnitId INT = NULL,
     @ProjectId INT = NULL,
     @Status NVARCHAR(10) = NULL,
@@ -30,7 +31,8 @@ BEGIN
     LEFT JOIN dbo.Sales s ON s.UnitId = u.UnitId
     LEFT JOIN (SELECT SaleId, SUM(Amount) AS Received FROM dbo.SalePayments GROUP BY SaleId) r
            ON r.SaleId = s.SaleId
-    WHERE (@UnitId IS NULL OR u.UnitId = @UnitId)
+    WHERE p.BuilderId = @BuilderId
+      AND (@UnitId IS NULL OR u.UnitId = @UnitId)
       AND (@ProjectId IS NULL OR u.ProjectId = @ProjectId)
       AND (@Status IS NULL OR u.Status = @Status)
     ORDER BY p.ProjectName, u.Wing, u.FloorNumber, u.UnitNumber;

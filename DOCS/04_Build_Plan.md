@@ -35,13 +35,15 @@ Each phase ends with a checkpoint: run its checks, commit, push, then stop and w
 
 **One account is seeded at setup:** a Builder login for local testing. Its password is changed on the server.
 
+**Other builders sign up** (S29) with their name, mobile number and a password. Each one starts with an empty account and sees only their own projects, workers, materials, quotations and supervisors. **Supervisors don't sign up:** their builder adds them under Users.
+
 ---
 
-## 2. Screens (28)
+## 2. Screens (29)
 
 | # | Screen | Route | Role | What it does |
 |---|---|---|---|---|
-| S1 | Landing page | `/` | Public | Explains the product and links to login (section 9) |
+| S1 | Landing page | `/` | Public | Explains the product and links to sign up and login (section 9) |
 | S2 | Login | `/login` | Public | Phone number and password; goes to the dashboard for that role |
 | S3 | Dashboard | `/builder` | Builder | Totals across projects: amount spent, sales value, received, buyer dues, worker dues, profit on sold units. One card per project. |
 | S4 | Projects | `/builder/projects` | Builder | Project list. Add or edit a project **with its land details** in one form. |
@@ -69,6 +71,7 @@ Each phase ends with a checkpoint: run its checks, commit, push, then stop and w
 | S26 | Quotations | `/builder/quotations` | Builder | Estimates made before a project starts: search, filter by status (Draft, Approved, Converted), expected investment and profit |
 | S27 | Quotation form | `/builder/quotations/new`, `/builder/quotations/:id/edit` | Builder | Land, unit groups (type, prefix, count, size, expected price), estimated costs by Material, Labour, Contractor and Other, contingency %. The estimate works itself out while typing. |
 | S28 | Quotation details | `/builder/quotations/:id` | Builder | The full summary: investment, sales, profit or loss, where the money goes, unit-wise cost and profit, every cost line. **Print / PDF**, Approve, **Make it a project**, Edit, Delete |
+| S29 | Sign up | `/signup` | Public | A new builder makes their own account: name, mobile number, password. They go straight to their empty dashboard. |
 
 **Also included:**
 - a "page not found" screen;
@@ -219,7 +222,9 @@ This is the same pattern as BuildTrack. See `BuildTrackDB/Procedures/16_spWorker
 |---|---|---|
 | 1, 2 | spProjectsManage, spProjectsGet | |
 | 3, 4 | spUsersManage, spUsersGet | Extra action `'PASSWORD'` sets a new hash. Get **never** returns PasswordHash. |
-| 5 | spLogin | Returns the user, hash and role for one phone number. Used only by AuthController. |
+| 5 | spLogin | Returns the user, hash, role and builder for one phone number. Used only by AuthController. |
+| 34 | spSignUp | Makes a new builder's login and gives them the starting materials. |
+| 35 | spAccountGet | One login by id, to check the login token on every request. |
 | 6, 7 | spUnitsManage, spUnitsGet | Extra actions: `'BULK'` (@Prefix, @FromNumber, @ToNumber, a WHILE loop) and `'STATUS'`. Get joins `fnUnitCosts` and Sales so it can show cost, price and profit. |
 | 8, 9 | spMaterialsManage, spMaterialsGet | |
 | 10, 11 | spMaterialPurchasesManage, spMaterialPurchasesGet | Filters: project, unit, material, from and to dates |
@@ -298,7 +303,7 @@ backend/
 
 | Controller | Endpoints | Who |
 |---|---|---|
-| Auth | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password` | Everyone |
+| Auth | `POST /api/auth/login`, `POST /api/auth/signup` (a new builder; logs them in), `GET /api/auth/me`, `POST /api/auth/change-password` | Everyone |
 | Health | `GET /api/health` | Public |
 | Users | `GET/POST/PUT/DELETE /api/users`, `PUT /api/users/{id}/password` | Builder |
 | Projects | `GET /api/projects`, `GET /api/projects/{id}`, `POST`, `PUT`, `DELETE` | Builder. A supervisor can GET their own project only. |
@@ -339,7 +344,7 @@ frontend/
     ├── main.jsx, App.jsx (routes), styles.css
     ├── components/   AppLayout, RequireRole, Field, Modal, Tabs, Badge, Toast, Status, AttendanceSheet, UnitGrid, Money, StatTile, EmptyState
     ├── lib/          api.js, session.js, format.js (₹ and dates), useLoad.js (with BuildTrack's latest-call guard), menus.js, csv.js
-    ├── pages/        Landing.jsx, Login.jsx, Profile.jsx, builder/…, supervisor/…
+    ├── pages/        Landing.jsx, Login.jsx, SignUp.jsx, Profile.jsx, builder/…, supervisor/…
     └── landing/      landing-page parts and landing.css
 ```
 

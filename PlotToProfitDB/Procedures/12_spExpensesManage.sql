@@ -1,6 +1,7 @@
 -- Same rule as purchases: an expense for one unit must be for a unit of the same project.
 CREATE OR ALTER PROCEDURE dbo.spExpensesManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @ExpenseId INT = NULL,
     @ProjectId INT = NULL,
     @UnitId INT = NULL,
@@ -13,6 +14,20 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @Action <> 'INSERT'
+           AND NOT EXISTS (SELECT 1 FROM dbo.Expenses x JOIN dbo.Projects p ON p.ProjectId = x.ProjectId
+                           WHERE x.ExpenseId = @ExpenseId AND p.BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Expense not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
+        IF @Action IN ('INSERT', 'UPDATE') AND NOT EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectId = @ProjectId AND BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Project not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
         IF @Action IN ('INSERT', 'UPDATE') AND @UnitId IS NOT NULL
            AND NOT EXISTS (SELECT 1 FROM dbo.Units WHERE UnitId = @UnitId AND ProjectId = @ProjectId)
         BEGIN

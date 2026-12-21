@@ -9,6 +9,7 @@
 -- ContingencyPercent is kept aside on top of the construction and other costs.
 CREATE TABLE dbo.Quotations (
     QuotationId INT IDENTITY(1,1) PRIMARY KEY,
+    BuilderId INT NOT NULL REFERENCES dbo.Users(UserId),
     QuotationName NVARCHAR(150) NOT NULL,
     ProjectType NVARCHAR(20) NOT NULL CHECK (ProjectType IN ('Row Houses', 'Apartments', 'Mixed')),
     Location NVARCHAR(300) NULL,

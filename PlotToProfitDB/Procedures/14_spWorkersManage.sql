@@ -3,6 +3,7 @@
 -- A new DailyWage only applies to days marked from now on (Attendance keeps its own copy).
 CREATE OR ALTER PROCEDURE dbo.spWorkersManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @WorkerId INT = NULL,
     @FullName NVARCHAR(100) = NULL,
     @PhoneNumber NVARCHAR(15) = NULL,
@@ -13,10 +14,16 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @Action <> 'INSERT' AND NOT EXISTS (SELECT 1 FROM dbo.Workers WHERE WorkerId = @WorkerId AND BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Worker not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
         IF @Action = 'INSERT'
         BEGIN
-            INSERT INTO dbo.Workers (FullName, PhoneNumber, Skill, DailyWage, IsActive)
-            VALUES (@FullName, @PhoneNumber, @Skill, @DailyWage, ISNULL(@IsActive, 1));
+            INSERT INTO dbo.Workers (BuilderId, FullName, PhoneNumber, Skill, DailyWage, IsActive)
+            VALUES (@BuilderId, @FullName, @PhoneNumber, @Skill, @DailyWage, ISNULL(@IsActive, 1));
             SELECT 1 AS Success, 'Created.' AS Message, CAST(SCOPE_IDENTITY() AS INT) AS Id;
         END
         ELSE IF @Action = 'UPDATE'

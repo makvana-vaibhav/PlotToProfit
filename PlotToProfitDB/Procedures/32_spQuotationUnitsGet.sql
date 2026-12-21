@@ -3,6 +3,7 @@
 --   EstimatedCost   = TotalInvestment x AreaSqFt / the total area of all planned units
 --   EstimatedProfit = SalePrice - EstimatedCost
 CREATE OR ALTER PROCEDURE dbo.spQuotationUnitsGet
+    @BuilderId INT,
     @QuotationId INT
 AS
 BEGIN
@@ -14,6 +15,7 @@ BEGIN
            c.EstimatedCost,
            CAST(qu.SalePrice - c.EstimatedCost AS DECIMAL(14,2)) AS EstimatedProfit
     FROM dbo.QuotationUnits qu
+    JOIN dbo.Quotations q ON q.QuotationId = qu.QuotationId AND q.BuilderId = @BuilderId
     CROSS APPLY dbo.fnQuotationTotals(qu.QuotationId) t
     CROSS APPLY (SELECT CAST(ROUND(CASE WHEN t.TotalAreaSqFt > 0 THEN t.TotalInvestment * qu.AreaSqFt / t.TotalAreaSqFt ELSE 0 END, 2)
                              AS DECIMAL(14,2)) AS EstimatedCost) c

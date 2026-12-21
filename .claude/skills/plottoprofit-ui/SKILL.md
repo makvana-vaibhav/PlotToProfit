@@ -135,6 +135,8 @@ really need different things. Nothing may make the page wider than the screen.
   `inputMode` for numbers, and `autoComplete="off"` (except login). The submit button stays enabled until
   the request starts ("Saving…"); a problem is shown inline and the cursor goes to the field to fix.
   Errors: `.error-text` with `CircleAlert` and `role="alert"`.
+- Passwords: `components/PasswordField.jsx` instead of `Field` + `input` (has the show/hide eye; `startShown`
+  for a password the builder makes for someone else).
 - Popups: `components/Modal.jsx` (Esc and backdrop close it; a bottom sheet on phones).
 - Messages: `useToast()` from `components/Toast.jsx` ("Purchase saved."). Loading and errors:
   `components/Status.jsx` (skeleton rows, never spinners). Empty lists: `components/EmptyState.jsx`

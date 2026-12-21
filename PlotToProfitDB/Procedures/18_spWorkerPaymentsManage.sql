@@ -3,6 +3,7 @@
 -- An advance may be more than the worker has earned so far: the balance then goes below 0.
 CREATE OR ALTER PROCEDURE dbo.spWorkerPaymentsManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @PaymentId INT = NULL,
     @WorkerId INT = NULL,
     @PaymentDate DATE = NULL,
@@ -13,6 +14,20 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @Action <> 'INSERT'
+           AND NOT EXISTS (SELECT 1 FROM dbo.WorkerPayments wp JOIN dbo.Workers w ON w.WorkerId = wp.WorkerId
+                           WHERE wp.PaymentId = @PaymentId AND w.BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Payment not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
+        IF @Action IN ('INSERT', 'UPDATE') AND NOT EXISTS (SELECT 1 FROM dbo.Workers WHERE WorkerId = @WorkerId AND BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Worker not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
         IF @Action = 'INSERT'
         BEGIN
             INSERT INTO dbo.WorkerPayments (WorkerId, PaymentDate, PaymentType, Amount, Notes)

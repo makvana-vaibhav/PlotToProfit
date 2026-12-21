@@ -8,12 +8,14 @@ import { BuilderScreen, SupervisorScreen } from "../landing/Mockups.jsx";
 import "../landing/landing.css";
 
 // S1 Landing page ("/"). Everyone sees it, logged in or not (DOCS/04_Build_Plan.md section 9).
-// The main button opens the app for someone who is already logged in, otherwise it goes to Log in.
+// The main button opens the app for someone who is already logged in, otherwise it goes to Sign up
+// (and the top bar and the footer have Log in).
 export default function Landing() {
   const user = getUser();
   const start = user
     ? { to: homePath(user.role), label: "Open PlotToProfit" }
-    : { to: "/login", label: "Log in" };
+    : { to: "/signup", label: "Create an account" };
+  const top = user ? start : { to: "/login", label: "Log in" };
 
   return (
     <div className="lp">
@@ -27,7 +29,7 @@ export default function Landing() {
           <a href="#how">How it works</a>
           <a href="#people">Who uses it</a>
         </nav>
-        <Link to={start.to} className="btn lp-top-btn">{start.label}</Link>
+        <Link to={top.to} className="btn lp-top-btn">{top.label}</Link>
       </header>
 
       <main id="main" tabIndex={-1}>
@@ -53,7 +55,7 @@ export default function Landing() {
         <FinalCall start={start} user={user} />
       </main>
 
-      <Footer start={start} />
+      <Footer start={start} top={top} />
     </div>
   );
 }
@@ -201,8 +203,8 @@ function FinalCall({ start, user }) {
           <p className="lp-lead">You're logged in as {user.fullName}. Pick up where you left off.</p>
         ) : (
           <p className="lp-lead">
-            Log in with the mobile number your account was made with. Supervisors get their login from
-            the builder.
+            Create an account with your name and mobile number. Your projects are private to you, and you
+            give each site supervisor their own login.
           </p>
         )}
         <Link to={start.to} className="btn lp-btn">{start.label}</Link>
@@ -211,7 +213,7 @@ function FinalCall({ start, user }) {
   );
 }
 
-function Footer({ start }) {
+function Footer({ start, top }) {
   return (
     <footer className="lp-foot">
       <div className="lp-wrap lp-foot-grid">
@@ -227,7 +229,8 @@ function Footer({ start }) {
           <a href="#problem">The problem</a>
           <a href="#how">How it works</a>
           <a href="#people">Who uses it</a>
-          <Link to={start.to}>{start.label}</Link>
+          <Link to={top.to}>{top.label}</Link>
+          {top !== start && <Link to={start.to}>{start.label}</Link>}
         </nav>
       </div>
     </footer>

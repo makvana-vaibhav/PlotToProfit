@@ -41,6 +41,11 @@ erDiagram
 
 ## 2. Common rules
 
+**Each builder's data is their own** (added with sign-up). Any builder can sign up, and never sees another builder's data.
+- `Projects`, `Materials`, `Workers` and `Quotations` have a `BuilderId`.
+- Everything else belongs to a builder through one of those: units, purchases, expenses, attendance, sales and supervisors through the project; worker payments through the worker.
+- A name only has to be unique for one builder: two builders can both have a "Shivam Row Houses".
+
 These match BuildTrack:
 - Every table has an `<Name>Id INT IDENTITY` primary key and a `CreatedAt DATETIME2` column (default: now).
 - Money is `DECIMAL(12,2)` and text is `NVARCHAR`.
@@ -63,7 +68,8 @@ One project, with the land it is built on (V 00:15: "whose land, how much it was
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | ProjectId | INT | No | PK |
-| ProjectName | NVARCHAR(150) | No | Unique. For example "Shivam Row Houses" |
+| BuilderId | INT | No | FK → Users. Whose it is: each builder sees only their own |
+| ProjectName | NVARCHAR(150) | No | Unique for one builder. For example "Shivam Row Houses" |
 | ProjectType | NVARCHAR(20) | No | `Row Houses`, `Apartments` or `Mixed` (apartments with shops) |
 | Location | NVARCHAR(300) | Yes | |
 | LandOwnerName | NVARCHAR(150) | Yes | Who the land was bought from |
@@ -81,7 +87,7 @@ One project, with the land it is built on (V 00:15: "whose land, how much it was
 | FullName | NVARCHAR(100) | No | |
 | PhoneNumber | NVARCHAR(15) | No | Unique. Used to log in |
 | PasswordHash | NVARCHAR(255) | No | Never the plain password |
-| Role | NVARCHAR(20) | No | `Builder` (sees everything) or `Supervisor` (marks attendance, enters purchases and expenses) |
+| Role | NVARCHAR(20) | No | `Builder` (signs up; sees everything of their own) or `Supervisor` (marks attendance, enters purchases and expenses) |
 | ProjectId | INT | Yes | FK → Projects. The supervisor's project; empty for the builder |
 | IsActive | BIT | No | Default 1. Set to 0 to stop someone logging in |
 
@@ -104,7 +110,8 @@ Each row house, flat or shop: the thing that is sold (V 00:19–00:25, 00:50).
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | MaterialId | INT | No | PK |
-| MaterialName | NVARCHAR(100) | No | Unique. Cement, bricks, sand, *kapchi*, steel, tiles, POP, bathroom fittings, paint |
+| BuilderId | INT | No | FK → Users. Whose it is: each builder sees only their own |
+| MaterialName | NVARCHAR(100) | No | Unique for one builder. A new builder starts with: cement, bricks, sand, *kapchi*, steel, tiles, POP, bathroom fittings, paint |
 | MeasureUnit | NVARCHAR(15) | No | How it is counted: Bag, Piece, Brass, Kg, Box, Sq Ft, Litre |
 
 ### 5. MaterialPurchases
@@ -147,6 +154,7 @@ Every cost that is not a material or a daily wage (V 00:35: "POP, bathroom acces
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | WorkerId | INT | No | PK |
+| BuilderId | INT | No | FK → Users. Whose it is: each builder sees only their own |
 | FullName | NVARCHAR(100) | No | |
 | PhoneNumber | NVARCHAR(15) | Yes | |
 | Skill | NVARCHAR(30) | No | Mason (*karigar*), Labourer, Carpenter, Plumber, Electrician, Tile Fitter, POP Worker, Painter |
@@ -283,6 +291,7 @@ One row per quotation.
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | QuotationId | INT | No | PK. Shown as Q-0001 |
+| BuilderId | INT | No | FK → Users. Whose it is: each builder sees only their own |
 | QuotationName | NVARCHAR(150) | No | Usually the name the project will have |
 | ProjectType | NVARCHAR(20) | No | `Row Houses`, `Apartments` or `Mixed` |
 | Location | NVARCHAR(300) | Yes | |

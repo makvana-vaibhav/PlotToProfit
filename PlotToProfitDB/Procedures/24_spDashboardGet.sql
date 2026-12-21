@@ -4,6 +4,7 @@
 --   Spent  = land price + all purchases + all expenses + all wages earned
 --   Profit = sale price - unit cost, for every unit that has a sale (Booked or Sold)
 CREATE OR ALTER PROCEDURE dbo.spDashboardGet
+    @BuilderId INT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -38,5 +39,6 @@ BEGIN
     OUTER APPLY (SELECT SUM(s.SalePrice - c.TotalCost) AS Profit
                  FROM dbo.fnUnitCosts(p.ProjectId) c
                  JOIN dbo.Sales s ON s.UnitId = c.UnitId) pr
+    WHERE p.BuilderId = @BuilderId
     ORDER BY p.ProjectName;
 END

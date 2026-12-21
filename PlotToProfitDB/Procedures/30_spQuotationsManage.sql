@@ -12,6 +12,7 @@
 --   'DELETE'  removes it with its lines. A project made from it stays.
 CREATE OR ALTER PROCEDURE dbo.spQuotationsManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @QuotationId INT = NULL,
     @QuotationName NVARCHAR(150) = NULL,
     @ProjectType NVARCHAR(20) = NULL,
@@ -27,7 +28,8 @@ CREATE OR ALTER PROCEDURE dbo.spQuotationsManage
 AS
 BEGIN
     SET NOCOUNT ON;
-    DECLARE @Current NVARCHAR(10) = (SELECT Status FROM dbo.Quotations WHERE QuotationId = @QuotationId);
+    -- Empty when there is no such quotation, or it is another builder's: every action below then says "not found".
+    DECLARE @Current NVARCHAR(10) = (SELECT Status FROM dbo.Quotations WHERE QuotationId = @QuotationId AND BuilderId = @BuilderId);
     BEGIN TRY
         IF @Action IN ('INSERT', 'UPDATE')
         BEGIN
@@ -51,9 +53,9 @@ BEGIN
 
             IF @Action = 'INSERT'
             BEGIN
-                INSERT INTO dbo.Quotations (QuotationName, ProjectType, Location, LandAreaSqYd, LandPrice,
+                INSERT INTO dbo.Quotations (BuilderId, QuotationName, ProjectType, Location, LandAreaSqYd, LandPrice,
                                             ContingencyPercent, Notes, Status)
-                VALUES (@QuotationName, @ProjectType, @Location, @LandAreaSqYd, ISNULL(@LandPrice, 0),
+                VALUES (@BuilderId, @QuotationName, @ProjectType, @Location, @LandAreaSqYd, ISNULL(@LandPrice, 0),
                         ISNULL(@ContingencyPercent, 5), @Notes, ISNULL(@Status, 'Draft'));
                 SET @QuotationId = CAST(SCOPE_IDENTITY() AS INT);
             END
@@ -135,8 +137,8 @@ BEGIN
 
             BEGIN TRANSACTION;
 
-            INSERT INTO dbo.Projects (ProjectName, ProjectType, Location, LandAreaSqYd, LandPrice, Status)
-            SELECT ISNULL(NULLIF(LTRIM(RTRIM(@ProjectName)), ''), QuotationName), ProjectType, Location, LandAreaSqYd,
+            INSERT INTO dbo.Projects (BuilderId, ProjectName, ProjectType, Location, LandAreaSqYd, LandPrice, Status)
+            SELECT BuilderId, ISNULL(NULLIF(LTRIM(RTRIM(@ProjectName)), ''), QuotationName), ProjectType, Location, LandAreaSqYd,
                    ISNULL(@LandPrice, LandPrice), 'Planning'
             FROM dbo.Quotations WHERE QuotationId = @QuotationId;
             DECLARE @NewProjectId INT = CAST(SCOPE_IDENTITY() AS INT);
@@ -154,17 +156,18 @@ BEGIN
         END
         ELSE IF @Action = 'DELETE'
         BEGIN
+            IF @Current IS NULL
+            BEGIN
+                SELECT 0 AS Success, 'Quotation not found.' AS Message, NULL AS Id;
+                RETURN;
+            END
+
             BEGIN TRANSACTION;
             DELETE FROM dbo.QuotationItems WHERE QuotationId = @QuotationId;
             DELETE FROM dbo.QuotationUnits WHERE QuotationId = @QuotationId;
             DELETE FROM dbo.Quotations WHERE QuotationId = @QuotationId;
-            DECLARE @Deleted INT = @@ROWCOUNT;
             COMMIT TRANSACTION;
-
-            IF @Deleted = 0
-                SELECT 0 AS Success, 'Quotation not found.' AS Message, NULL AS Id;
-            ELSE
-                SELECT 1 AS Success, 'Deleted.' AS Message, NULL AS Id;
+            SELECT 1 AS Success, 'Deleted.' AS Message, NULL AS Id;
         END
         ELSE
         BEGIN

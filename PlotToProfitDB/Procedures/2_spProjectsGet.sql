@@ -2,6 +2,7 @@
 -- @ShowMoney = 0 is used for a supervisor: the land price is left out, because supervisors
 -- never see prices.
 CREATE OR ALTER PROCEDURE dbo.spProjectsGet
+    @BuilderId INT,
     @ProjectId INT = NULL,
     @Status NVARCHAR(20) = NULL,
     @ShowMoney BIT = 1
@@ -28,7 +29,8 @@ BEGIN
         FROM dbo.Units
         GROUP BY ProjectId
     ) u ON u.ProjectId = p.ProjectId
-    WHERE (@ProjectId IS NULL OR p.ProjectId = @ProjectId)
+    WHERE p.BuilderId = @BuilderId
+      AND (@ProjectId IS NULL OR p.ProjectId = @ProjectId)
       AND (@Status IS NULL OR p.Status = @Status)
     ORDER BY p.ProjectName;
 END

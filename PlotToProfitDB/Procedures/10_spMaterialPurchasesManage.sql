@@ -3,6 +3,7 @@
 -- otherwise its cost would be counted in the wrong project.
 CREATE OR ALTER PROCEDURE dbo.spMaterialPurchasesManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @PurchaseId INT = NULL,
     @ProjectId INT = NULL,
     @UnitId INT = NULL,
@@ -16,6 +17,26 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @Action <> 'INSERT'
+           AND NOT EXISTS (SELECT 1 FROM dbo.MaterialPurchases x JOIN dbo.Projects p ON p.ProjectId = x.ProjectId
+                           WHERE x.PurchaseId = @PurchaseId AND p.BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Purchase not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
+        IF @Action IN ('INSERT', 'UPDATE') AND NOT EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectId = @ProjectId AND BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Project not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
+        IF @Action IN ('INSERT', 'UPDATE') AND NOT EXISTS (SELECT 1 FROM dbo.Materials WHERE MaterialId = @MaterialId AND BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Material not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
         IF @Action IN ('INSERT', 'UPDATE') AND @UnitId IS NOT NULL
            AND NOT EXISTS (SELECT 1 FROM dbo.Units WHERE UnitId = @UnitId AND ProjectId = @ProjectId)
         BEGIN

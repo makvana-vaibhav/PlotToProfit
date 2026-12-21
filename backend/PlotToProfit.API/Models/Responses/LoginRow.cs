@@ -10,4 +10,5 @@ public class LoginRow
     public string Role { get; set; } = string.Empty;
     public int? ProjectId { get; set; }
     public string? ProjectName { get; set; }
+    public int BuilderId { get; set; }   // whose data they work with
 }

@@ -11,15 +11,17 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
 {
     private readonly JwtSettings _settings = options.Value;
 
-    // The token carries the supervisor's project, so every controller can keep a supervisor
+    // The token carries the builder whose data the user works with (see CurrentBuilder), and
+    // the supervisor's project, so every controller can keep a supervisor
     // inside their own project without asking the database first.
-    public string GenerateToken(int userId, string fullName, string role, int? projectId)
+    public string GenerateToken(int userId, string fullName, string role, int? projectId, int builderId)
     {
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new(JwtRegisteredClaimNames.Name, fullName),
             new(ClaimTypes.Role, role),
+            new(ClaimNames.BuilderId, builderId.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
         if (projectId is not null) claims.Add(new Claim(ClaimNames.ProjectId, projectId.Value.ToString()));
@@ -42,4 +44,5 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
 public static class ClaimNames
 {
     public const string ProjectId = "projectId";
+    public const string BuilderId = "builderId";
 }

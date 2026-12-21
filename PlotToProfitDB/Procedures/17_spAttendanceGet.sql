@@ -4,6 +4,7 @@
 --      they were marked at instead (MarkedAtProjectName), so the sheet can show them as taken.
 --   2. History: leave @SheetDate empty and filter by worker, project and dates.
 CREATE OR ALTER PROCEDURE dbo.spAttendanceGet
+    @BuilderId INT,
     @SheetDate DATE = NULL,
     @ProjectId INT = NULL,
     @WorkerId INT = NULL,
@@ -25,7 +26,7 @@ BEGIN
         FROM dbo.Workers w
         LEFT JOIN dbo.Attendance a ON a.WorkerId = w.WorkerId AND a.AttendanceDate = @SheetDate
         LEFT JOIN dbo.Projects p ON p.ProjectId = a.ProjectId
-        WHERE w.IsActive = 1 OR a.ProjectId = @ProjectId
+        WHERE w.BuilderId = @BuilderId AND (w.IsActive = 1 OR a.ProjectId = @ProjectId)
         ORDER BY w.FullName;
         RETURN;
     END
@@ -35,7 +36,8 @@ BEGIN
     FROM dbo.Attendance a
     JOIN dbo.Workers w ON w.WorkerId = a.WorkerId
     JOIN dbo.Projects p ON p.ProjectId = a.ProjectId
-    WHERE (@WorkerId IS NULL OR a.WorkerId = @WorkerId)
+    WHERE p.BuilderId = @BuilderId
+      AND (@WorkerId IS NULL OR a.WorkerId = @WorkerId)
       AND (@ProjectId IS NULL OR a.ProjectId = @ProjectId)
       AND (@FromDate IS NULL OR a.AttendanceDate >= @FromDate)
       AND (@ToDate IS NULL OR a.AttendanceDate <= @ToDate)

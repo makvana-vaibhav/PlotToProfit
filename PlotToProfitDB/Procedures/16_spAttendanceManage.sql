@@ -7,6 +7,7 @@
 -- 'DELETE' removes one day (builder only, checked in the API).
 CREATE OR ALTER PROCEDURE dbo.spAttendanceManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @AttendanceId INT = NULL,
     @WorkerId INT = NULL,
     @ProjectId INT = NULL,
@@ -16,6 +17,26 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @Action = 'SAVE' AND NOT EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectId = @ProjectId AND BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Project not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
+        IF @Action = 'SAVE' AND NOT EXISTS (SELECT 1 FROM dbo.Workers WHERE WorkerId = @WorkerId AND BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Worker not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
+        IF @Action = 'DELETE'
+           AND NOT EXISTS (SELECT 1 FROM dbo.Attendance x JOIN dbo.Projects p ON p.ProjectId = x.ProjectId
+                           WHERE x.AttendanceId = @AttendanceId AND p.BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Attendance not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
         IF @Action = 'SAVE'
         BEGIN
             DECLARE @MarkedAt NVARCHAR(150) = (

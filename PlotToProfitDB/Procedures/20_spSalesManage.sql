@@ -6,6 +6,7 @@
 -- "Mark as sold" is spUnitsManage 'STATUS'.
 CREATE OR ALTER PROCEDURE dbo.spSalesManage
     @Action NVARCHAR(10),
+    @BuilderId INT,
     @SaleId INT = NULL,
     @UnitId INT = NULL,
     @BuyerName NVARCHAR(150) = NULL,
@@ -17,6 +18,22 @@ AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @Action = 'INSERT'
+           AND NOT EXISTS (SELECT 1 FROM dbo.Units x JOIN dbo.Projects p ON p.ProjectId = x.ProjectId
+                           WHERE x.UnitId = @UnitId AND p.BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Unit not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
+        IF @Action <> 'INSERT'
+           AND NOT EXISTS (SELECT 1 FROM dbo.Sales s JOIN dbo.Units u ON u.UnitId = s.UnitId JOIN dbo.Projects p ON p.ProjectId = u.ProjectId
+                           WHERE s.SaleId = @SaleId AND p.BuilderId = @BuilderId)
+        BEGIN
+            SELECT 0 AS Success, 'Sale not found.' AS Message, NULL AS Id;
+            RETURN;
+        END
+
         IF @Action = 'INSERT'
         BEGIN
             IF NOT EXISTS (SELECT 1 FROM dbo.Units WHERE UnitId = @UnitId AND Status = 'Available')

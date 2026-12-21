@@ -1,6 +1,7 @@
--- Daily-wage workers. They are not tied to one project: the attendance row says where they worked that day.
+-- Daily-wage workers. They work for one builder but are not tied to one project: the attendance row says where they worked that day.
 CREATE TABLE dbo.Workers (
     WorkerId INT IDENTITY(1,1) PRIMARY KEY,
+    BuilderId INT NOT NULL REFERENCES dbo.Users(UserId),
     FullName NVARCHAR(100) NOT NULL,
     PhoneNumber NVARCHAR(15) NULL,
     Skill NVARCHAR(30) NOT NULL CHECK (Skill IN ('Mason', 'Labourer', 'Carpenter', 'Plumber', 'Electrician',

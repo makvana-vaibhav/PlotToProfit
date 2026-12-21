@@ -9,6 +9,7 @@ import { useToast } from "../../components/Toast.jsx";
 import Badge from "../../components/Badge.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Field from "../../components/Field.jsx";
+import PasswordField from "../../components/PasswordField.jsx";
 import Modal from "../../components/Modal.jsx";
 import Status from "../../components/Status.jsx";
 
@@ -131,9 +132,8 @@ function UserForm({ user, projects, onSaved, onCancel }) {
           <input type="tel" name="phoneNumber" inputMode="numeric" value={form.phoneNumber} onChange={set("phoneNumber")} maxLength={10} pattern="[0-9]{10}" title="10-digit mobile number" required autoComplete="off" placeholder="10-digit mobile…" />
         </Field>
         {!user && (
-          <Field label="Password" required hint="At least 6 characters; tell it to them">
-            <input type="text" name="password" value={form.password} onChange={set("password")} minLength={6} required autoComplete="off" spellCheck={false} />
-          </Field>
+          <PasswordField label="Password" hint="At least 6 characters; tell it to them"
+            name="password" value={form.password} onChange={set("password")} minLength={6} required autoComplete="new-password" startShown />
         )}
       </div>
       <Field label="Project" required hint="They see and enter data for this project only">
@@ -179,9 +179,8 @@ function ResetForm({ user, onSaved, onCancel }) {
 
   return (
     <form className="m-form" onSubmit={handleSubmit}>
-      <Field label="New password" required hint="At least 6 characters. They can change it from their profile.">
-        <input type="text" name="newPassword" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} minLength={6} required autoComplete="off" spellCheck={false} />
-      </Field>
+      <PasswordField label="New password" hint="At least 6 characters. They can change it from their profile."
+        name="newPassword" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} minLength={6} required autoComplete="new-password" startShown />
       {error && <div className="error-text" role="alert"><CircleAlert size={17} aria-hidden="true" />{error}</div>}
       <div className="form-actions">
         <span style={{ flex: 1 }} />

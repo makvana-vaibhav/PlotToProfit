@@ -10,7 +10,8 @@ SQL Server scripts for PlotToProfit. The API only talks to the database through 
 | `CreateDatabase.sql` | Creates the `PlotToProfitDB` database |
 | `Tables/` | 14 `CREATE TABLE` scripts, numbered in the order they must run (foreign keys). 12 to 14 are the quotations |
 | `Functions/` | `fnUnitCosts` – what each unit cost, the one place the cost formula is written. `fnQuotationUnitNumbers` and `fnQuotationTotals` – a quotation's unit numbers and its estimate |
-| `Procedures/` | 33 stored procedures, numbered (30 to 33 are the quotations) |
+| `Procedures/` | 35 stored procedures, numbered (30 to 33 are the quotations, 34 is sign-up) |
+| `Upgrades/` | Changes for a database that already has data. Not needed for a new one |
 | `SampleData/` | `1_InsertMasterData.sql`: the starting materials and the first Builder login. `2_DemoProject.sql`: a demo project and `3_DemoQuotation.sql`: a demo quotation, both **local only** |
 | `deploy.sh` | Runs one folder (or one file) against a database using `sqlcmd` |
 | `setup-local.sh` | Builds the local Docker database in one go |
@@ -57,7 +58,8 @@ In Swagger, call `POST /api/auth/login`, copy the `token`, and paste it into **A
 ```
 
 It works through flows F1 to F5 on a new project of its own, checks the cost test case
-(RH-07: cost ₹11,50,000, profit ₹4,50,000) and the security rules, then deletes what it made.
+(RH-07: cost ₹11,50,000, profit ₹4,50,000) and the security rules, then deletes what it made
+(only the empty login of the second builder it signs up stays; no other builder sees it).
 It prints PASS or FAIL per check and exits with 1 if any check fails.
 Set `API_URL` to test an API that is not on `http://localhost:5041`.
 
@@ -93,6 +95,18 @@ Tables and SampleData are meant to run once on an empty database.
 `QUOTED_IDENTIFIER` off, and SQL Server then refuses to create the tables with computed columns, or to
 save a purchase or an attendance day through a procedure created that way.
 
+## Upgrading a database from before sign-up
+
+`Upgrades/1_BuildersOwnData.sql` adds the `BuilderId` columns and gives everything already there to the first
+builder. Nothing is deleted. Back up the database and stop the API first, then:
+
+```bash
+./deploy.sh Upgrades/1_BuildersOwnData.sql -S <server> -d PlotToProfitDB -U <user> -P '<password>'
+./deploy.sh Procedures                     -S <server> -d PlotToProfitDB -U <user> -P '<password>'
+```
+
+Start the new API. Everyone has to log in again.
+
 ## Stored procedure types
 
 Every table has the same two kinds of procedure, as in BuildTrack:
@@ -112,12 +126,18 @@ A few Manage procedures have one extra action:
 
 | Area | Procedures |
 |---|---|
-| Projects and users | `spProjectsManage/Get`, `spUsersManage/Get`, `spLogin` |
+| Projects and users | `spProjectsManage/Get`, `spUsersManage/Get`, `spLogin`, `spSignUp`, `spAccountGet` |
 | Units and costs | `spUnitsManage/Get`, `spMaterialsManage/Get`, `spMaterialPurchasesManage/Get`, `spExpensesManage/Get` |
 | Workers | `spWorkersManage/Get`, `spAttendanceManage/Get`, `spWorkerPaymentsManage/Get` |
 | Sales | `spSalesManage/Get`, `spSalePaymentsManage/Get` |
 | Quotations | `spQuotationsManage/Get`, `spQuotationUnitsGet`, `spQuotationItemsGet` |
 | Dashboard and reports | `spDashboardGet`, `spReportProjectCost`, `spReportUnitCost`, `spReportMaterials`, `spReportWorkerDues`, `spReportBuyerDues` |
+
+## Each builder's own data
+
+Any builder can sign up, so every procedure takes `@BuilderId` and works only on that builder's rows. Another
+builder's record is "not found". `@BuilderId` has no default: a call that forgets it fails instead of returning
+everyone's data. (`spLogin`, `spSignUp` and `spAccountGet` run before the builder is known, so they don't take it.)
 
 ## Role-based filtering
 

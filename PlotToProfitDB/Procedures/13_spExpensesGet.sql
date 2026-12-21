@@ -1,5 +1,6 @@
 -- Expenses with the project and unit names. All filters are optional.
 CREATE OR ALTER PROCEDURE dbo.spExpensesGet
+    @BuilderId INT,
     @ExpenseId INT = NULL,
     @ProjectId INT = NULL,
     @UnitId INT = NULL,
@@ -14,7 +15,8 @@ BEGIN
     FROM dbo.Expenses e
     JOIN dbo.Projects p ON p.ProjectId = e.ProjectId
     LEFT JOIN dbo.Units u ON u.UnitId = e.UnitId
-    WHERE (@ExpenseId IS NULL OR e.ExpenseId = @ExpenseId)
+    WHERE p.BuilderId = @BuilderId
+      AND (@ExpenseId IS NULL OR e.ExpenseId = @ExpenseId)
       AND (@ProjectId IS NULL OR e.ProjectId = @ProjectId)
       AND (@UnitId IS NULL OR e.UnitId = @UnitId)
       AND (@Category IS NULL OR e.Category = @Category)

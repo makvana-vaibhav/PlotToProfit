@@ -5,6 +5,8 @@ PlotToProfit API test: works through flows F1 to F5 against a running API, check
 Run it with tests/api-test.sh. Only the Python standard library is used, so nothing needs installing.
 It creates its own project, worker and supervisor with a unique name, and deletes them at the end,
 so it can be run again and again against the demo database.
+It also signs up a second builder and checks that they can't see or change anything of the first.
+That login (and its starting materials) stays: a builder account can't be deleted, and nobody else sees it.
 
 Prints PASS or FAIL per check and exits with 1 if anything failed.
 """
@@ -96,6 +98,7 @@ def main():
     try:
         run_flows(stamp, made)
         run_quotations(stamp, made)
+        run_second_builder(stamp, made)
     except Exception as e:          # report and still clean up
         check("test ran to the end", False, repr(e))
     finally:
@@ -362,6 +365,125 @@ def clean_up(made):
     check(f"delete the {len(units)} units", deleted == len(units) > 0, f"{deleted} of {len(units)} deleted")
     expect("delete the project", "DELETE", f"/api/projects/{P}", 200, token=B)
     expect("the project is gone", "GET", f"/api/projects/{P}", 404, token=B)
+
+
+# ---- sign-up, and keeping builders apart ---------------------------------------------------
+
+def run_second_builder(stamp, made):
+    print("\n-- Sign up")
+    A = made["builder"]
+    phone = "6" + str(int(time.time() * 1000))[-9:]
+    new = {"fullName": f"API Test Builder {stamp}", "phoneNumber": phone, "password": "Second@123"}
+    expect("sign up needs a name", "POST", "/api/auth/signup", 400, {**new, "fullName": "  "})
+    expect("sign up needs a 10-digit mobile number", "POST", "/api/auth/signup", 400, {**new, "phoneNumber": "12345"},
+           test=message("Enter a 10-digit mobile number."))
+    expect("sign up needs a password of 6 characters or more", "POST", "/api/auth/signup", 400, {**new, "password": "abc"})
+    expect("a number that already has an account is refused", "POST", "/api/auth/signup", 400, {**new, "phoneNumber": BUILDER_PHONE},
+           test=message("This mobile number already has an account. Log in instead."))
+    me = expect("a new builder signs up and is logged in", "POST", "/api/auth/signup", 200, {**new, "role": "Supervisor", "projectId": made["project"]},
+                test=lambda d: d["role"] == "Builder" and d["projectId"] is None and d["token"])
+    C = me["token"]
+    expect("signing up twice with the same number is refused", "POST", "/api/auth/signup", 400, new)
+    expect("they can log in with their password", "POST", "/api/auth/login", 200, {"phoneNumber": phone, "password": "Second@123"})
+    expect("they start with the usual 9 materials", "GET", "/api/materials", 200, token=C, test=lambda d: len(d) == 9)
+    expect("they are the only user they see", "GET", "/api/users", 200, token=C,
+           test=lambda d: [u["userId"] for u in d] == [me["userId"]])
+
+    print("\n-- One builder can't see another builder's data")
+    P, W, SALE, Q = made["project"], made["worker"], made["sale"], made["quotation"]
+    get = lambda path, token=A: call("GET", path, token=token)[1]
+    unit = get(f"/api/units?projectId={P}")[0]["unitId"]
+    free = find(get(f"/api/units?projectId={P}"), status="Available")["unitId"]
+    purchase = get(f"/api/purchases?projectId={P}")[0]["purchaseId"]
+    expense = get(f"/api/expenses?projectId={P}")[0]["expenseId"]
+    attendance = get(f"/api/attendance?workerId={W}")[0]["attendanceId"]
+    paid = get(f"/api/worker-payments?workerId={W}")[0]["paymentId"]
+    received = get(f"/api/sales/{SALE}/payments")[0]["salePaymentId"]
+    material = get("/api/materials")[0]["materialId"]
+
+    lists = ["/api/projects", "/api/units", "/api/purchases", "/api/expenses", "/api/workers", "/api/attendance",
+             "/api/worker-payments", "/api/sales", "/api/quotations", "/api/reports/project-cost", "/api/reports/materials",
+             "/api/reports/worker-dues", "/api/reports/buyer-dues"]
+    for path in lists:
+        expect(f"{path} is empty for the new builder", "GET", path, 200, token=C, test=lambda d: d == [])
+    expect("their dashboard is empty", "GET", "/api/reports/dashboard", 200, token=C, test=lambda d: d == {"projects": [], "workerDues": 0})
+    for path in [f"/api/units?projectId={P}", f"/api/purchases?projectId={P}", f"/api/expenses?projectId={P}", f"/api/sales?projectId={P}",
+                 f"/api/attendance?projectId={P}", f"/api/attendance?workerId={W}", f"/api/attendance/sheet?projectId={P}",
+                 f"/api/worker-payments?workerId={W}", f"/api/sales/{SALE}/payments", f"/api/users?projectId={P}",
+                 f"/api/quotations?projectId={made['quotationProject']}", f"/api/reports/project-cost?projectId={P}",
+                 f"/api/reports/unit-cost?projectId={P}", f"/api/reports/materials?projectId={P}",
+                 f"/api/reports/buyer-dues?projectId={P}", f"/api/reports/worker-dues?workerId={W}"]:
+        expect(f"asking by id gives nothing: {path.split('?')[0]}", "GET", path, 200, token=C, test=lambda d: d == [])
+    for path in [f"projects/{P}", f"units/{unit}", f"materials/{material}", f"purchases/{purchase}", f"expenses/{expense}",
+                 f"workers/{W}", f"sales/{SALE}", f"quotations/{Q}", f"users/{made['user']}"]:
+        expect(f"another builder's record is not found: {path.split('/')[0]}", "GET", "/api/" + path, 404, token=C)
+
+    # Every write the API has, with a body that would be fine for the owner
+    print("\n-- ...or change it")
+    snapshot = lambda: [get(path) for path in lists + ["/api/materials", "/api/users", "/api/reports/dashboard", f"/api/quotations/{Q}",
+                                                       f"/api/sales/{SALE}/payments", f"/api/reports/unit-cost?projectId={P}"]]
+    before = snapshot()
+    project = {"projectName": f"Taken {stamp}", "projectType": "Mixed", "landPrice": 1, "status": "Planning"}
+    a_unit = {"projectId": P, "unitNumber": "X-1", "unitType": "Shop", "areaSqFt": 10}
+    a_purchase = {"projectId": P, "materialId": material, "purchaseDate": day(), "quantity": 1, "rate": 1}
+    an_expense = {"projectId": P, "expenseDate": day(), "category": "Other", "description": "x", "amount": 1}
+    a_worker = {"fullName": "x", "skill": "Mason", "dailyWage": 1}
+    a_payment = {"workerId": W, "paymentDate": day(), "paymentType": "Wage", "amount": 1}
+    a_sale = {"unitId": free, "buyerName": "x", "buyerPhone": "9876543210", "saleDate": day(), "salePrice": 100000000}
+    a_user = {"fullName": "x", "phoneNumber": "5" + phone[1:], "password": "Third@123", "projectId": P}
+    quotation = quotation_body(stamp)
+    for method, path, body in [
+        ("PUT", f"projects/{P}", project), ("DELETE", f"projects/{P}", None),
+        ("POST", "units", a_unit), ("PUT", f"units/{unit}", a_unit), ("DELETE", f"units/{free}", None),
+        ("POST", "units/bulk", {"projectId": P, "prefix": "X-", "fromNumber": 1, "toNumber": 2, "unitType": "Shop", "areaSqFt": 10}),
+        ("PUT", f"units/{unit}/status", {"status": "Sold"}),
+        ("PUT", f"materials/{material}", {"materialName": "x", "measureUnit": "Bag"}), ("DELETE", f"materials/{material}", None),
+        ("POST", "purchases", a_purchase), ("PUT", f"purchases/{purchase}", a_purchase), ("DELETE", f"purchases/{purchase}", None),
+        ("POST", "expenses", an_expense), ("PUT", f"expenses/{expense}", an_expense), ("DELETE", f"expenses/{expense}", None),
+        ("PUT", f"workers/{W}", a_worker), ("DELETE", f"workers/{W}", None),
+        ("POST", "attendance/sheet", {"projectId": P, "attendanceDate": day(), "rows": [{"workerId": W, "status": "Absent"}]}),
+        ("DELETE", f"attendance/{attendance}", None),
+        ("POST", "worker-payments", a_payment), ("DELETE", f"worker-payments/{paid}", None),
+        ("POST", "sales", a_sale), ("PUT", f"sales/{SALE}", a_sale), ("DELETE", f"sales/{SALE}", None),
+        ("POST", f"sales/{SALE}/payments", {"paymentDate": day(), "amount": 1, "paymentMode": "Cash"}),
+        ("DELETE", f"sale-payments/{received}", None),
+        ("PUT", f"quotations/{Q}", quotation), ("PUT", f"quotations/{Q}/status", {"status": "Draft"}),
+        ("POST", f"quotations/{Q}/convert", {}), ("DELETE", f"quotations/{Q}", None),
+        ("POST", "users", a_user), ("PUT", f"users/{made['user']}", a_user), ("DELETE", f"users/{made['user']}", None),
+        ("PUT", f"users/{made['user']}/password", {"newPassword": "Hacked@123"}),
+        ("PUT", f"users/{find(get('/api/users'), role='Builder')['userId']}/password", {"newPassword": "Hacked@123"}),
+    ]:
+        # "not found" (or "your own"), so it is refused for whose it is and not for a wrong field
+        expect(f"{method} {path.split('/')[0]}{'/' + path.split('/')[2] if path.count('/') == 2 else ''} of another builder is refused",
+               method, "/api/" + path, 400, body, C, test=lambda d: "not found" in d["message"] or "your own" in d["message"])
+
+    # Mixing: the second builder's own records can't point at the first builder's
+    own = expect("the same project name is fine for another builder", "POST", "/api/projects", 200,
+                 {**project, "projectName": f"API Test {stamp}"}, C)["id"]
+    mine = get("/api/materials", C)[0]["materialId"]
+    expect("a purchase can't use another builder's material", "POST", "/api/purchases", 400, {**a_purchase, "projectId": own}, C,
+           test=message("Material not found."))
+    bought = expect("a purchase with their own is saved", "POST", "/api/purchases", 200, {**a_purchase, "projectId": own, "materialId": mine}, C)["id"]
+    expect("it can't be moved to another builder's project", "PUT", f"/api/purchases/{bought}", 400, {**a_purchase, "materialId": mine}, C,
+           test=message("Project not found."))
+    expect("another builder's worker can't be marked at their project", "POST", "/api/attendance/sheet", 400,
+           {"projectId": own, "attendanceDate": day(), "rows": [{"workerId": W, "status": "Present"}]}, C,
+           test=lambda d: "Worker not found." in d["message"])
+    sup = expect("they add their own supervisor", "POST", "/api/users", 200, {**a_user, "projectId": own}, C)["id"]
+    expect("who can't be moved to another builder's project", "PUT", f"/api/users/{sup}", 400, a_user, C,
+           test=message("Choose one of your own projects."))
+    S = call("POST", "/api/auth/login", {"phoneNumber": a_user["phoneNumber"], "password": "Third@123"})[1]["token"]
+    expect("their supervisor sees their materials only", "GET", "/api/materials", 200, token=S,
+           test=lambda d: len(d) == 9 and all(m["materialId"] != material for m in d))
+    expect("their supervisor sees no other builder's workers", "GET", "/api/workers", 200, token=S, test=lambda d: d == [])
+    expect("their supervisor can't give another builder's worker an advance", "POST", "/api/worker-payments", 400,
+           {**a_payment, "paymentType": "Advance"}, S, test=message("Worker not found."))
+
+    after = snapshot()
+    check("the first builder's data is exactly as it was", before == after,
+          "changed: " + ", ".join(str(i) for i, (x, y) in enumerate(zip(before, after)) if x != y))
+    for path in [f"users/{sup}", f"purchases/{bought}", f"projects/{own}"]:
+        expect(f"the second builder deletes their own {path.split('/')[0][:-1]}", "DELETE", "/api/" + path, 200, token=C)
 
 
 # ---- quotations (estimates before a project) ---------------------------------------------

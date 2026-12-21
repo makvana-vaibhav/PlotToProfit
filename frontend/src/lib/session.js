@@ -4,7 +4,14 @@
 const TOKEN_KEY = "plottoprofit_token";
 const USER_KEY = "plottoprofit_user";
 
-// Called after a successful login.
+// Called after a successful login or sign-up, with the API's answer.
+export function startSession(r) {
+  saveSession(r.token, {
+    userId: r.userId, fullName: r.fullName, phoneNumber: r.phoneNumber,
+    role: r.role, projectId: r.projectId, projectName: r.projectName
+  });
+}
+
 // user = { userId, fullName, phoneNumber, role, projectId, projectName }
 // projectId / projectName are only set for a supervisor (the one project they work on).
 export function saveSession(token, user) {
