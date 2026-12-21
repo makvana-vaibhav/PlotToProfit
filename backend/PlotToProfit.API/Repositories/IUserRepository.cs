@@ -8,7 +8,11 @@ public interface IUserRepository
 {
     Task<LoginRow?> LoginAsync(string phoneNumber);
     // Makes a new builder's login, with the starting materials.
-    Task<ManageResult?> SignUpAsync(string fullName, string phoneNumber, string passwordHash);
+    Task<ManageResult?> SignUpAsync(string fullName, string phoneNumber, string email, string codeHash, string passwordHash);
+    // Saves a code that is about to be emailed. phoneNumber is for a sign-up, userId for a change of email.
+    Task<EmailCodeResult?> CreateEmailCodeAsync(string email, string purpose, string codeHash, string? phoneNumber, int? userId);
+    Task<ManageResult?> ResetPasswordAsync(string email, string codeHash, string passwordHash);
+    Task<ManageResult?> SetEmailAsync(int userId, string email, string codeHash);
     // One login by id, whoever it works for: only for checking the login token and for "me".
     Task<UserRow?> GetAccountAsync(int userId);
     // The logged-in builder's own users.

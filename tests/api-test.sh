@@ -4,6 +4,7 @@
 #   ./tests/api-test.sh                       # API on http://localhost:5041
 #   API_URL=http://localhost:8080 ./tests/api-test.sh
 #
+# Don't run it at the same time as ui-smoke.mjs: both work in the demo builder's account.
 # Needs Python 3 and nothing else. Exits with 1 if any check fails.
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"

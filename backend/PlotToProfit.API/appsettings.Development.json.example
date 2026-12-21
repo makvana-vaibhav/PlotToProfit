@@ -15,6 +15,15 @@
     "Password": "admin"
   },
 
+  "Email": {
+    "Host": "",
+    "Port": 587,
+    "Username": "",
+    "Password": "",
+    "FromAddress": "",
+    "FromName": "PlotToProfit"
+  },
+
   "Logging": {
     "LogLevel": {
       "Default": "Information",

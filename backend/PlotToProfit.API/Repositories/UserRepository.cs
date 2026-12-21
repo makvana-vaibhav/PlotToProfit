@@ -11,10 +11,23 @@ public class UserRepository(PlotToProfitDbContext context, ICurrentBuilder build
     public Task<LoginRow?> LoginAsync(string phoneNumber) =>
         QueryFirstAsync<LoginRow>($"EXEC dbo.spLogin @PhoneNumber = {phoneNumber}");
 
-    public Task<ManageResult?> SignUpAsync(string fullName, string phoneNumber, string passwordHash) =>
+    public Task<ManageResult?> SignUpAsync(string fullName, string phoneNumber, string email, string codeHash, string passwordHash) =>
         QueryFirstAsync<ManageResult>($"""
-            EXEC dbo.spSignUp @FullName = {fullName}, @PhoneNumber = {phoneNumber}, @PasswordHash = {passwordHash}
+            EXEC dbo.spSignUp @FullName = {fullName}, @PhoneNumber = {phoneNumber}, @Email = {email},
+                 @CodeHash = {codeHash}, @PasswordHash = {passwordHash}
             """);
+
+    public Task<EmailCodeResult?> CreateEmailCodeAsync(string email, string purpose, string codeHash, string? phoneNumber, int? userId) =>
+        QueryFirstAsync<EmailCodeResult>($"""
+            EXEC dbo.spEmailCodeCreate @Email = {email}, @Purpose = {purpose}, @CodeHash = {codeHash},
+                 @PhoneNumber = {phoneNumber}, @UserId = {userId}
+            """);
+
+    public Task<ManageResult?> ResetPasswordAsync(string email, string codeHash, string passwordHash) =>
+        QueryFirstAsync<ManageResult>($"EXEC dbo.spPasswordReset @Email = {email}, @CodeHash = {codeHash}, @PasswordHash = {passwordHash}");
+
+    public Task<ManageResult?> SetEmailAsync(int userId, string email, string codeHash) =>
+        QueryFirstAsync<ManageResult>($"EXEC dbo.spEmailSet @UserId = {userId}, @Email = {email}, @CodeHash = {codeHash}");
 
     public Task<UserRow?> GetAccountAsync(int userId) =>
         QueryFirstAsync<UserRow>($"EXEC dbo.spAccountGet @UserId = {userId}");

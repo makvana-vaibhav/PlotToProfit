@@ -5,7 +5,8 @@
 //   APP_URL=http://localhost:8081 BROWSER=chrome node ui-smoke.mjs
 //
 // It uses a browser that is already installed: Microsoft Edge by default, or BROWSER=chrome.
-// It needs the API running with the demo data (PlotToProfitDB/setup-local.sh).
+// It needs the API running with the demo data (PlotToProfitDB/setup-local.sh) and without Email:Host,
+// so the emailed codes are saved in backend/PlotToProfit.API/dev-mail (or DEV_MAIL), where the test reads them.
 //
 // What it does:
 //  1. Opens every screen as the builder and as the supervisor, at computer and phone sizes,
@@ -16,12 +17,15 @@
 //     Then F6: a quotation typed in, its live estimate, saved, printed, approved and made into a
 //     project, checking that no estimated cost becomes a real one.
 //     PDF_OUT=quote.pdf also saves the printed quotation as a PDF.
-//     And F0: a new builder signs up from the landing page and opens every screen with no data yet.
+//     And F0: a new builder signs up from the landing page with an emailed code and opens every screen with no data yet.
 //  3. Deletes everything it made, through the API, so the demo data is left as it was.
 //     Only F0's login stays (a builder account can't be deleted); no other builder sees it.
 //  Parts that don't touch each other's data run at the same time, so their lines may be mixed.
+// Don't run it at the same time as api-test.sh: both work in the demo builder's account.
 // Prints PASS or FAIL per check and exits with 1 if any check fails.
 
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const APP = (process.env.APP_URL || "http://localhost:5174").replace(/\/$/, "");
@@ -54,6 +58,13 @@ async function api(method, path, token, body) {
 async function apiLogin({ phone, password }) {
   const { data } = await api("POST", "/auth/login", null, { phoneNumber: phone, password });
   return data.token;
+}
+
+// The newest code emailed to this address. Without a mail account the API saves its emails as text files.
+const DEV_MAIL = process.env.DEV_MAIL || fileURLToPath(new URL("../backend/PlotToProfit.API/dev-mail/", import.meta.url));
+function mailedCode(email) {
+  const mail = readdirSync(DEV_MAIL).sort().map((f) => readFileSync(`${DEV_MAIL}/${f}`, "utf8")).filter((t) => t.startsWith(`To: ${email}\n`)).pop();
+  return mail?.match(/Your code is (\d{6})/)[1];
 }
 
 // ---------- Browser helpers ----------
@@ -140,7 +151,7 @@ async function tour(browser, ids, size, role) {
   const context = await browser.newContext(SIZES[size]);
   const page = watch(await context.newPage());
   if (role === "builder") {
-    for (const path of ["/", "/login", "/signup"]) await visit(page, path, `${size}, public`);
+    for (const path of ["/", "/login", "/signup", "/forgot-password"]) await visit(page, path, `${size}, public`);
     await login(page, BUILDER);
     for (const path of builderPages) await visit(page, path, `${size}, builder`);
   } else {
@@ -164,7 +175,9 @@ async function signUpFlow(browser, stamp) {
   await p.locator('.lp-hero a:has-text("Create an account")').click();
   await p.waitForURL(/\/signup$/);
   await p.fill('input[name="fullName"]', `Smoke Builder ${stamp}`);
+  const email = `smoke-${stamp}@example.com`;
   await p.fill('input[name="phone"]', BUILDER.phone);
+  await p.fill('input[name="email"]', email);
   await p.fill('input[name="password"]', "Smoke@1234");
   await p.fill('input[name="again"]', "Smoke@12345");
   const kind = (page, name) => page.getAttribute(`input[name="${name}"]`, "type");
@@ -176,13 +189,23 @@ async function signUpFlow(browser, stamp) {
     && await eye(p, "password").getAttribute("aria-label") === "Hide password" && p.url().endsWith("/signup"));
   await eye(p, "password").press("Enter");   // with the keyboard too, without sending the form
   check("pressing it again hides it", await kind(p, "password") === "password" && await p.locator(".error-text").count() === 0);
-  await p.click('button:has-text("Create account")');
+  await p.click('button:has-text("Send code")');
   check("sign up: two different passwords are refused", await reads(p.locator(".error-text"), "not the same"));
   await p.fill('input[name="again"]', "Smoke@1234");
-  await p.click('button:has-text("Create account")');
+  await p.click('button:has-text("Send code")');
   check("sign up: a number with an account is refused", await reads(p.locator(".error-text"), "already has an account"));
   p.problems.length = 0;   // the browser logs that refusal (HTTP 400) as a console error
   await p.fill('input[name="phone"]', phone);
+  await p.click('button:has-text("Send code")');
+  await p.waitForSelector('input[name="code"]');
+  check("sign up: it asks for the code sent to their email", await reads(p.locator(".login-box"), email, "ask for a new code in")
+    && await p.evaluate(() => document.activeElement.name) === "code");
+  const code = mailedCode(email);
+  await p.fill('input[name="code"]', String((Number(code) + 1) % 1000000).padStart(6, "0"));
+  await p.click('button:has-text("Create account")');
+  check("sign up: a wrong code is refused", await reads(p.locator(".error-text"), "not right"));
+  p.problems.length = 0;
+  await p.fill('input[name="code"]', code);
   await p.click('button:has-text("Create account")');
   await p.waitForURL(/\/builder$/);
   await settle(p);
@@ -192,8 +215,25 @@ async function signUpFlow(browser, stamp) {
     "/builder/purchases", "/builder/expenses", "/builder/workers", "/builder/attendance", "/builder/wages", "/builder/sales",
     "/builder/reports", "/builder/reports?report=unit-cost", "/builder/reports?report=materials", "/builder/reports?report=worker-dues",
     "/builder/reports?report=buyer-dues", "/builder/users", "/profile"]) await visit(p, path, "new builder, no data yet");
-  check("the profile page has an eye on all three password boxes", await p.locator('.password-box button[aria-label="Show password"]').count() === 3);
+  check("the profile page has an eye on all four password boxes", await p.locator('.password-box button[aria-label="Show password"]').count() === 4);
+
+  // Profile: change the email, then use the new one for a forgotten password
+  const second = `smoke-new-${stamp}@example.com`;
+  await p.fill('input[name="email"]', second);
+  await p.fill('input[name="emailPassword"]', "Smoke@1234");
+  await p.click('button:has-text("Send code")');
+  await p.waitForSelector('input[name="code"]');
+  await p.fill('input[name="code"]', mailedCode(second));
+  await p.click('button:has-text("Save email")');
+  check("profile: the new email is saved after its code", await reads(p.locator(".details").first(), second));
+  await settle(p);
   await p.evaluate(() => localStorage.clear());
+  await p.goto(APP + "/login");
+  await p.click('a:has-text("Forgot your password?")');
+  await p.fill('input[name="email"]', email);   // no longer on the account, and a code was asked for just now or not at all
+  await p.click('button:has-text("Send code")');
+  await p.locator('input[name="code"], .error-text').first().waitFor();
+  check("forgot password: it never says whether an email has an account", !(await p.locator(".login-box").innerText()).includes("no account"));
   await login(p, { phone, password: "Smoke@1234" });
   check("sign up: they can log in again", p.url().endsWith("/builder"), p.url());
   await context.close();
@@ -312,7 +352,7 @@ async function flows(browser, stamp, made) {
   await s.click('main button:has-text("Give ₹500")');
   await s.waitForSelector(".toast");
   await settle(s);
-  check("give ₹500: the new balance, ₹300, shows straight away", (await s.locator("main .live-result").first().innerText()).includes("₹300"));
+  check("give ₹500: the new balance, ₹300, shows straight away", await reads(s.locator("main .live-result").first(), "₹300"));
   check("F2 had no console errors or failed API calls", s.problems.length === 0, s.problems.join("; "));
   await site.close();
 

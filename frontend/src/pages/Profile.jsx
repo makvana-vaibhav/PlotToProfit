@@ -1,20 +1,21 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CircleAlert, LogOut, Phone } from "lucide-react";
+import { CircleAlert, LogOut, Mail, Phone } from "lucide-react";
 import { get, post } from "../lib/api.js";
 import { clearSession } from "../lib/session.js";
 import { useLoad } from "../lib/useLoad.js";
 import { useToast } from "../components/Toast.jsx";
+import EmailCard from "../components/EmailCard.jsx";
 import PasswordField from "../components/PasswordField.jsx";
 import Status from "../components/Status.jsx";
 
 const EMPTY = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
-// S25 My profile: name, phone and project, and change password. Same page for both roles.
+// S25 My profile: name, phone, email and project; add or change the email; change password. Same page for both roles.
 export default function Profile() {
   const navigate = useNavigate();
   const toast = useToast();
-  const { data: me, loading, error } = useLoad(() => get("/auth/me"), []);
+  const { data: me, loading, error, reload } = useLoad(() => get("/auth/me"), []);
 
   const [form, setForm] = useState(EMPTY);
   const [formError, setFormError] = useState("");
@@ -61,6 +62,7 @@ export default function Profile() {
           </h3>
           <div className="details">
             <div><span>Mobile</span><span className="nowrap"><Phone size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} />{me.phoneNumber}</span></div>
+            <div><span>Email</span><span className="break"><Mail size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} />{me.email || "Not added yet"}</span></div>
             {me.role === "Supervisor" && <div><span>Project</span>{me.projectName || "—"}</div>}
           </div>
           <button className="btn btn-danger" style={{ marginTop: 20 }} onClick={logout}><LogOut size={16} aria-hidden="true" />Log out</button>
@@ -79,6 +81,8 @@ export default function Profile() {
           {formError && <div className="error-text" role="alert"><CircleAlert size={17} aria-hidden="true" />{formError}</div>}
           <div className="form-actions"><button className="btn" disabled={busy}>{busy ? "Saving…" : "Change password"}</button></div>
         </form>
+
+        <EmailCard email={me.email} onSaved={reload} />
       </div>
     </>
   );

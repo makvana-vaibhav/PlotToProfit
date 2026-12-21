@@ -44,12 +44,13 @@ export default function Login() {
           <input type="tel" name="phone" autoComplete="username" inputMode="numeric" maxLength={15} value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value)} placeholder="10-digit mobile…" spellCheck={false} required />
         </Field>
-        <PasswordField label="Password" hint="Supervisors: if you forgot it, your builder can set a new one."
+        <PasswordField label="Password"
           name="password" autoComplete="current-password" value={password}
           onChange={(e) => setPassword(e.target.value)} required />
         {error && <div className="error-text" role="alert"><CircleAlert size={17} aria-hidden="true" />{error}</div>}
         <button className="btn btn-block" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
       </form>
+      <p className="login-other"><Link to="/forgot-password">Forgot your password?</Link></p>
       <p className="login-other">New builder? <Link to="/signup">Create an account</Link></p>
     </AuthLayout>
   );

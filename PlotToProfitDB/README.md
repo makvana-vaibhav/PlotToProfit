@@ -8,9 +8,9 @@ SQL Server scripts for PlotToProfit. The API only talks to the database through 
 | Folder | What is inside |
 |---|---|
 | `CreateDatabase.sql` | Creates the `PlotToProfitDB` database |
-| `Tables/` | 14 `CREATE TABLE` scripts, numbered in the order they must run (foreign keys). 12 to 14 are the quotations |
+| `Tables/` | 15 `CREATE TABLE` scripts, numbered in the order they must run (foreign keys). 12 to 14 are the quotations, 15 is the emailed codes |
 | `Functions/` | `fnUnitCosts` – what each unit cost, the one place the cost formula is written. `fnQuotationUnitNumbers` and `fnQuotationTotals` – a quotation's unit numbers and its estimate |
-| `Procedures/` | 35 stored procedures, numbered (30 to 33 are the quotations, 34 is sign-up) |
+| `Procedures/` | 39 stored procedures, numbered (30 to 33 are the quotations, 34 is sign-up, 36 to 39 are the emailed codes) |
 | `Upgrades/` | Changes for a database that already has data. Not needed for a new one |
 | `SampleData/` | `1_InsertMasterData.sql`: the starting materials and the first Builder login. `2_DemoProject.sql`: a demo project and `3_DemoQuotation.sql`: a demo quotation, both **local only** |
 | `deploy.sh` | Runs one folder (or one file) against a database using `sqlcmd` |
@@ -50,6 +50,15 @@ dotnet run --launch-profile http
 
 The API is on `http://localhost:5041`, and Swagger is on `http://localhost:5041/swagger` (user `admin`, password `admin` locally).
 In Swagger, call `POST /api/auth/login`, copy the `token`, and paste it into **Authorize**.
+
+**Emailed codes (OTP).** Signing up, a forgotten password and changing an email send a 6-digit code.
+- **Without a mail account** (`Email:Host` empty, the default locally) nothing is sent: each email is saved as a text
+  file in `backend/PlotToProfit.API/dev-mail/` (git-ignored). Open the newest one to read the code. The tests do the same,
+  so run them with `Email:Host` empty.
+- **To send real emails**, fill in `Email` in `appsettings.Development.json` (on the server, the `EMAIL_...` lines of `.env`)
+  and restart the API. For Gmail: turn on 2-Step Verification, make an App Password at
+  https://myaccount.google.com/apppasswords, and use `smtp.gmail.com`, port 587, the Gmail address and that App Password.
+  Never commit it.
 
 **Test the API** (needs Python 3, nothing to install), with the API running:
 
@@ -95,17 +104,21 @@ Tables and SampleData are meant to run once on an empty database.
 `QUOTED_IDENTIFIER` off, and SQL Server then refuses to create the tables with computed columns, or to
 save a purchase or an attendance day through a procedure created that way.
 
-## Upgrading a database from before sign-up
+## Upgrading a database that already has data
 
-`Upgrades/1_BuildersOwnData.sql` adds the `BuilderId` columns and gives everything already there to the first
-builder. Nothing is deleted. Back up the database and stop the API first, then:
+Nothing is deleted. Each script runs once and refuses to run again, so skip the ones you already ran:
+- `1_BuildersOwnData.sql` adds the `BuilderId` columns and gives everything already there to the first builder.
+- `2_EmailCodes.sql` adds emails and the emailed codes. Old logins keep working, and can add an email on their Profile.
+
+Back up the database and stop the API first, then:
 
 ```bash
 ./deploy.sh Upgrades/1_BuildersOwnData.sql -S <server> -d PlotToProfitDB -U <user> -P '<password>'
+./deploy.sh Upgrades/2_EmailCodes.sql      -S <server> -d PlotToProfitDB -U <user> -P '<password>'
 ./deploy.sh Procedures                     -S <server> -d PlotToProfitDB -U <user> -P '<password>'
 ```
 
-Start the new API. Everyone has to log in again.
+Start the new API. After script 1 everyone has to log in again.
 
 ## Stored procedure types
 
@@ -126,7 +139,7 @@ A few Manage procedures have one extra action:
 
 | Area | Procedures |
 |---|---|
-| Projects and users | `spProjectsManage/Get`, `spUsersManage/Get`, `spLogin`, `spSignUp`, `spAccountGet` |
+| Projects and users | `spProjectsManage/Get`, `spUsersManage/Get`, `spLogin`, `spSignUp`, `spAccountGet`, `spEmailCodeCreate/Use`, `spPasswordReset`, `spEmailSet` |
 | Units and costs | `spUnitsManage/Get`, `spMaterialsManage/Get`, `spMaterialPurchasesManage/Get`, `spExpensesManage/Get` |
 | Workers | `spWorkersManage/Get`, `spAttendanceManage/Get`, `spWorkerPaymentsManage/Get` |
 | Sales | `spSalesManage/Get`, `spSalePaymentsManage/Get` |
@@ -137,7 +150,7 @@ A few Manage procedures have one extra action:
 
 Any builder can sign up, so every procedure takes `@BuilderId` and works only on that builder's rows. Another
 builder's record is "not found". `@BuilderId` has no default: a call that forgets it fails instead of returning
-everyone's data. (`spLogin`, `spSignUp` and `spAccountGet` run before the builder is known, so they don't take it.)
+everyone's data. (The login, sign-up and emailed-code procedures run before the builder is known or work on one person's own login, so they don't take it.)
 
 ## Role-based filtering
 

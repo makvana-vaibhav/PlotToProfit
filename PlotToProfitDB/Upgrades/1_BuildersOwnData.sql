@@ -2,8 +2,8 @@
 -- every project, material, worker and quotation already there is given to the first builder.
 -- A new database does not need this: Tables/ already has the columns.
 --
--- Stop the API, run ./deploy.sh Upgrades/1_BuildersOwnData.sql once, then ./deploy.sh Procedures, then start
--- the new API. Everyone has to log in again. Run it with sqlcmd: GO is needed between the steps.
+-- Stop the API, run ./deploy.sh Upgrades/1_BuildersOwnData.sql once, then Upgrades/2_EmailCodes.sql, then
+-- ./deploy.sh Procedures, then start the new API. Everyone has to log in again. Run it with sqlcmd: GO is needed between the steps.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 IF COL_LENGTH('dbo.Projects', 'BuilderId') IS NOT NULL
@@ -44,4 +44,4 @@ EXEC (@Drop);
 ALTER TABLE dbo.Projects ADD CONSTRAINT UQ_Projects_Builder_Name UNIQUE (BuilderId, ProjectName);
 ALTER TABLE dbo.Materials ADD CONSTRAINT UQ_Materials_Builder_Name UNIQUE (BuilderId, MaterialName);
 COMMIT TRANSACTION;
-PRINT 'Done. Now run every procedure again: ./deploy.sh Procedures';
+PRINT 'Done. Now run Upgrades/2_EmailCodes.sql, then every procedure again: ./deploy.sh Procedures';

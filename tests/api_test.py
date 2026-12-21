@@ -8,11 +8,16 @@ so it can be run again and again against the demo database.
 It also signs up a second builder and checks that they can't see or change anything of the first.
 That login (and its starting materials) stays: a builder account can't be deleted, and nobody else sees it.
 
+The emailed codes are read from the text files the API saves when no mail account is set up, so run the API
+without Email:Host (the default of appsettings.Development.json.example). Set DEV_MAIL if they are elsewhere.
+
 Prints PASS or FAIL per check and exits with 1 if anything failed.
 """
 import base64
 import json
 import os
+import pathlib
+import re
 import sys
 import time
 import urllib.error
@@ -24,6 +29,9 @@ BUILDER_PHONE = os.environ.get("BUILDER_PHONE", "9999999999")
 BUILDER_PASSWORD = os.environ.get("BUILDER_PASSWORD", "Builder@123")
 SWAGGER_USER = os.environ.get("SWAGGER_USER", "admin")
 SWAGGER_PASSWORD = os.environ.get("SWAGGER_PASSWORD", "admin")
+
+DEV_MAIL = pathlib.Path(os.environ.get("DEV_MAIL",
+    pathlib.Path(__file__).resolve().parent.parent / "backend" / "PlotToProfit.API" / "dev-mail"))
 
 # The API works in India time (AppClock), so "today" must be India's today too.
 TODAY = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
@@ -53,6 +61,27 @@ def call(method, path, body=None, token=None, raw=None, basic=None):
         return status, json.loads(text) if text else None
     except ValueError:
         return status, text
+
+
+def mails(email):
+    """The emails the API saved for one address, oldest first (the file names start with the time)."""
+    found = []
+    for file in sorted(DEV_MAIL.glob("*.txt")):
+        text = file.read_text(encoding="utf-8")
+        if text.startswith(f"To: {email}\n"):
+            found.append(text)
+    return found
+
+
+def mailed_code(email):
+    found = mails(email)
+    if not found:
+        raise SystemExit(f"No email for {email} in {DEV_MAIL}. Run the API in Development without Email:Host.")
+    return re.search(r"Your code is (\d{6})", found[-1]).group(1)
+
+
+def wrong(code):
+    return f"{(int(code) + 1) % 1000000:06d}"
 
 
 def check(name, passed, detail=""):
@@ -369,11 +398,80 @@ def clean_up(made):
 
 # ---- sign-up, and keeping builders apart ---------------------------------------------------
 
+# Forgot password and changing an email, with the new builder's login (password Second@123 before and after).
+def run_email_codes(phone, email, C):
+    print("\n-- Forgot password")
+    login = lambda password: call("POST", "/api/auth/login", {"phoneNumber": phone, "password": password})[0]
+    nobody = f"nobody-{phone}@example.com"
+    known = expect("ask for a code", "POST", "/api/auth/forgot-password/code", 400, {"email": email},
+                   test=message("A code was just asked for. Wait a minute before asking for another one."))
+    a = call("POST", "/api/auth/forgot-password/code", {"email": nobody})
+    b = call("POST", "/api/auth/forgot-password/code", {"email": nobody})
+    check("an email without an account gets the same answers", (a[0], a[1]["message"], b[0], b[1]["message"])
+          == (200, "Code sent.", 400, known["message"]), (a, b))
+    check("but nothing is sent to it", mails(nobody) == [])
+    expect("guessing a code for it doesn't work", "POST", "/api/auth/forgot-password", 400,
+           {"email": nobody, "code": "123456", "newPassword": "Hacked@123"})
+    expect("a sign-up code can't reset a password", "POST", "/api/auth/forgot-password", 400,
+           {"email": email, "code": mailed_code(email), "newPassword": "Hacked@123"},
+           test=message("This code no longer works. Ask for a new one."))
+
+    print("\n-- Add or change an email (Profile)")
+    second = f"second-{phone}@example.com"
+    ask = {"email": second, "currentPassword": "Second@123"}
+    expect("it needs a login", "POST", "/api/auth/my-email/code", 401, ask)
+    expect("it needs the right password", "POST", "/api/auth/my-email/code", 400, {**ask, "currentPassword": "nope"}, C,
+           test=message("Current password is wrong."))
+    expect("the email they already have is refused", "POST", "/api/auth/my-email/code", 400, {**ask, "email": email}, C,
+           test=message("This is already your email."))
+    expect("a code is sent to the new email", "POST", "/api/auth/my-email/code", 200, ask, C)
+    code = mailed_code(second)
+    A = call("POST", "/api/auth/login", {"phoneNumber": BUILDER_PHONE, "password": BUILDER_PASSWORD})[1]["token"]
+    expect("someone else can't use that code for their own account", "POST", "/api/auth/my-email", 400, {"email": second, "code": code}, A,
+           test=message("This code no longer works. Ask for a new one."))
+    expect("a wrong code is refused", "POST", "/api/auth/my-email", 400, {"email": second, "code": wrong(code)}, C)
+    expect("the email is still the old one", "GET", "/api/auth/me", 200, token=C, test=lambda d: d["email"] == email)
+    expect("the right code saves it", "POST", "/api/auth/my-email", 200, {"email": second, "code": code}, C)
+    expect("the profile shows the new email", "GET", "/api/auth/me", 200, token=C, test=lambda d: d["email"] == second)
+    expect("another account's email is refused", "POST", "/api/auth/my-email/code", 400,
+           {"email": second, "currentPassword": BUILDER_PASSWORD}, A, test=message("This email is already used by another account."))
+
+    # The old address is free again, and its last code was asked for less than a minute ago, so use a third one.
+    third = f"third-{phone}@example.com"
+    call("POST", "/api/auth/my-email/code", {"email": third, "currentPassword": "Second@123"}, C)
+    code = mailed_code(third)
+    tries = [call("POST", "/api/auth/my-email", {"email": third, "code": wrong(code)}, C)[1]["message"] for _ in range(6)]
+    check("after 5 wrong tries the code stops working", tries[4].startswith("That code is not right") and tries[5].startswith("Too many wrong tries"), tries)
+    expect("even the right code is refused then", "POST", "/api/auth/my-email", 400, {"email": third, "code": code}, C,
+           test=message("Too many wrong tries. Ask for a new code."))
+    check("the password is still the same", login("Second@123") == 200 and login("Hacked@123") == 401)
+
+
 def run_second_builder(stamp, made):
     print("\n-- Sign up")
     A = made["builder"]
     phone = "6" + str(int(time.time() * 1000))[-9:]
-    new = {"fullName": f"API Test Builder {stamp}", "phoneNumber": phone, "password": "Second@123"}
+    email = f"api-{phone}@example.com"
+    expect("a code needs a real email address", "POST", "/api/auth/signup/code", 400, {"email": "not an email", "phoneNumber": phone},
+           test=message("Enter a valid email address."))
+    expect("two addresses in one box are refused", "POST", "/api/auth/signup/code", 400,
+           {"email": f"{email},x@example.com", "phoneNumber": phone}, test=message("Enter a valid email address."))
+    expect("a number that already has an account gets no code", "POST", "/api/auth/signup/code", 400,
+           {"email": email, "phoneNumber": BUILDER_PHONE}, test=message("This mobile number already has an account. Log in instead."))
+    expect("a code is sent to the email", "POST", "/api/auth/signup/code", 200, {"email": email.upper(), "phoneNumber": phone},
+           test=lambda d: set(d) == {"success", "message"})   # the code itself is never in the answer
+    expect("a second code within a minute is refused", "POST", "/api/auth/signup/code", 400, {"email": email, "phoneNumber": phone},
+           test=message("A code was just asked for. Wait a minute before asking for another one."))
+    check("so only one email was sent", len(mails(email)) == 1, len(mails(email)))
+    code = mailed_code(email)
+    new = {"fullName": f"API Test Builder {stamp}", "phoneNumber": phone, "email": email, "code": code, "password": "Second@123"}
+    expect("sign up needs an email", "POST", "/api/auth/signup", 400, {k: v for k, v in new.items() if k != "email"})
+    expect("sign up needs a 6-digit code", "POST", "/api/auth/signup", 400, {**new, "code": "12"},
+           test=message("Enter the 6-digit code from the email."))
+    expect("a wrong code is refused", "POST", "/api/auth/signup", 400, {**new, "code": wrong(code)},
+           test=message("That code is not right. Check the email and try again."))
+    expect("a code for one email doesn't work for another", "POST", "/api/auth/signup", 400, {**new, "email": "other-" + email},
+           test=message("This code no longer works. Ask for a new one."))
     expect("sign up needs a name", "POST", "/api/auth/signup", 400, {**new, "fullName": "  "})
     expect("sign up needs a 10-digit mobile number", "POST", "/api/auth/signup", 400, {**new, "phoneNumber": "12345"},
            test=message("Enter a 10-digit mobile number."))
@@ -384,7 +482,11 @@ def run_second_builder(stamp, made):
                 test=lambda d: d["role"] == "Builder" and d["projectId"] is None and d["token"])
     C = me["token"]
     expect("signing up twice with the same number is refused", "POST", "/api/auth/signup", 400, new)
+    expect("a used code can't make a second account", "POST", "/api/auth/signup", 400, {**new, "phoneNumber": "5" + phone[1:]},
+           test=message("This email already has an account. Log in instead."))
     expect("they can log in with their password", "POST", "/api/auth/login", 200, {"phoneNumber": phone, "password": "Second@123"})
+    expect("their email is on their profile", "GET", "/api/auth/me", 200, token=C, test=lambda d: d["email"] == email)
+    run_email_codes(phone, email, C)
     expect("they start with the usual 9 materials", "GET", "/api/materials", 200, token=C, test=lambda d: len(d) == 9)
     expect("they are the only user they see", "GET", "/api/users", 200, token=C,
            test=lambda d: [u["userId"] for u in d] == [me["userId"]])

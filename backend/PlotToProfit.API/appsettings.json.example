@@ -15,6 +15,15 @@
     "Password": "REPLACE_WITH_A_SWAGGER_PASSWORD"
   },
 
+  "Email": {
+    "Host": "smtp.gmail.com",
+    "Port": 587,
+    "Username": "REPLACE_WITH_YOUR_ADDRESS@gmail.com",
+    "Password": "REPLACE_WITH_A_GMAIL_APP_PASSWORD",
+    "FromAddress": "",
+    "FromName": "PlotToProfit"
+  },
+
   "Logging": {
     "LogLevel": {
       "Default": "Information",

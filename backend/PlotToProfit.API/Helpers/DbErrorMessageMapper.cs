@@ -33,6 +33,7 @@ public static class DbErrorMessageMapper
         // SQL Server names the table in the message, e.g. "... duplicate key in object 'dbo.Users'".
         if (message.Contains("duplicate key", StringComparison.OrdinalIgnoreCase))
         {
+            if (Has(message, "UQ_Users_Email")) return "This email is already used by another account.";
             if (Has(message, "dbo.Users'")) return "This mobile number is already used by another user.";
             if (Has(message, "dbo.Projects'")) return "A project with this name already exists.";
             if (Has(message, "dbo.Units'")) return "This unit number already exists in the project.";

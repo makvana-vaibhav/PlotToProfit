@@ -7,7 +7,7 @@ CREATE OR ALTER PROCEDURE dbo.spUsersGet
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT u.UserId, u.FullName, u.PhoneNumber, u.Role, u.ProjectId, p.ProjectName,
+    SELECT u.UserId, u.FullName, u.PhoneNumber, u.Email, u.Role, u.ProjectId, p.ProjectName,
            u.IsActive, u.CreatedAt, @BuilderId AS BuilderId
     FROM dbo.Users u
     LEFT JOIN dbo.Projects p ON p.ProjectId = u.ProjectId

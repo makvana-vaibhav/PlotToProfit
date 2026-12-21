@@ -35,11 +35,11 @@ Each phase ends with a checkpoint: run its checks, commit, push, then stop and w
 
 **One account is seeded at setup:** a Builder login for local testing. Its password is changed on the server.
 
-**Other builders sign up** (S29) with their name, mobile number and a password. Each one starts with an empty account and sees only their own projects, workers, materials, quotations and supervisors. **Supervisors don't sign up:** their builder adds them under Users.
+**Other builders sign up** (S29) with their name, mobile number, email and a password, and type the code we email them. Each one starts with an empty account and sees only their own projects, workers, materials, quotations and supervisors. **Supervisors don't sign up:** their builder adds them under Users.
 
 ---
 
-## 2. Screens (29)
+## 2. Screens (30)
 
 | # | Screen | Route | Role | What it does |
 |---|---|---|---|---|
@@ -67,11 +67,12 @@ Each phase ends with a checkpoint: run its checks, commit, push, then stop and w
 | S22 | Add expense | `/supervisor/expense` | Supervisor | Category, description, amount, paid to, and optionally the unit |
 | S23 | Give advance | `/supervisor/advance` | Supervisor | Pick a worker (shows their balance), enter the amount |
 | S24 | My project | `/supervisor/project` | Supervisor | Read-only: the project's units (number, type, size, status) and workers. No prices. |
-| S25 | Profile | `/profile` | Both | Name and phone; change password |
+| S25 | Profile | `/profile` | Both | Name, phone and email; add or change the email (with a code); change password |
 | S26 | Quotations | `/builder/quotations` | Builder | Estimates made before a project starts: search, filter by status (Draft, Approved, Converted), expected investment and profit |
 | S27 | Quotation form | `/builder/quotations/new`, `/builder/quotations/:id/edit` | Builder | Land, unit groups (type, prefix, count, size, expected price), estimated costs by Material, Labour, Contractor and Other, contingency %. The estimate works itself out while typing. |
 | S28 | Quotation details | `/builder/quotations/:id` | Builder | The full summary: investment, sales, profit or loss, where the money goes, unit-wise cost and profit, every cost line. **Print / PDF**, Approve, **Make it a project**, Edit, Delete |
-| S29 | Sign up | `/signup` | Public | A new builder makes their own account: name, mobile number, password. They go straight to their empty dashboard. |
+| S29 | Sign up | `/signup` | Public | A new builder makes their own account: name, mobile number, email, password; then the 6-digit code from the email. They go straight to their empty dashboard. |
+| S30 | Forgot password | `/forgot-password` | Public | Type your email, then the code sent to it and a new password. It never says whether an email has an account. |
 
 **Also included:**
 - a "page not found" screen;
@@ -225,6 +226,10 @@ This is the same pattern as BuildTrack. See `BuildTrackDB/Procedures/16_spWorker
 | 5 | spLogin | Returns the user, hash, role and builder for one phone number. Used only by AuthController. |
 | 34 | spSignUp | Makes a new builder's login and gives them the starting materials. |
 | 35 | spAccountGet | One login by id, to check the login token on every request. |
+| 36 | spEmailCodeCreate | Saves a new emailed code (its hash) and keeps to the limits: one a minute, 5 an hour. |
+| 37 | spEmailCodeUse | Checks a code and uses it up. Called by 34, 38 and 39. |
+| 38 | spPasswordReset | Sets a new password with a code. |
+| 39 | spEmailSet | Adds or changes your own email with a code. |
 | 6, 7 | spUnitsManage, spUnitsGet | Extra actions: `'BULK'` (@Prefix, @FromNumber, @ToNumber, a WHILE loop) and `'STATUS'`. Get joins `fnUnitCosts` and Sales so it can show cost, price and profit. |
 | 8, 9 | spMaterialsManage, spMaterialsGet | |
 | 10, 11 | spMaterialPurchasesManage, spMaterialPurchasesGet | Filters: project, unit, material, from and to dates |
@@ -303,7 +308,7 @@ backend/
 
 | Controller | Endpoints | Who |
 |---|---|---|
-| Auth | `POST /api/auth/login`, `POST /api/auth/signup` (a new builder; logs them in), `GET /api/auth/me`, `POST /api/auth/change-password` | Everyone |
+| Auth | `POST /api/auth/login`, `POST /api/auth/signup/code` then `POST /api/auth/signup` (a new builder; logs them in), `POST /api/auth/forgot-password/code` then `POST /api/auth/forgot-password`, `POST /api/auth/my-email/code` then `POST /api/auth/my-email`, `GET /api/auth/me`, `POST /api/auth/change-password` | Everyone |
 | Health | `GET /api/health` | Public |
 | Users | `GET/POST/PUT/DELETE /api/users`, `PUT /api/users/{id}/password` | Builder |
 | Projects | `GET /api/projects`, `GET /api/projects/{id}`, `POST`, `PUT`, `DELETE` | Builder. A supervisor can GET their own project only. |
@@ -344,7 +349,7 @@ frontend/
     ├── main.jsx, App.jsx (routes), styles.css
     ├── components/   AppLayout, RequireRole, Field, Modal, Tabs, Badge, Toast, Status, AttendanceSheet, UnitGrid, Money, StatTile, EmptyState
     ├── lib/          api.js, session.js, format.js (₹ and dates), useLoad.js (with BuildTrack's latest-call guard), menus.js, csv.js
-    ├── pages/        Landing.jsx, Login.jsx, SignUp.jsx, Profile.jsx, builder/…, supervisor/…
+    ├── pages/        Landing.jsx, Login.jsx, SignUp.jsx, ForgotPassword.jsx, Profile.jsx, builder/…, supervisor/…
     └── landing/      landing-page parts and landing.css
 ```
 
@@ -417,7 +422,7 @@ Mirror BuildTrack:
 - A root `docker-compose.yml` with two services:
   - `api`, joined to the external SQL Server network;
   - `frontend` on host port **8081**. BuildTrack uses 8080.
-- `.env.example` with `DB_CONNECTION_STRING`, `JWT_SECRET_KEY`, `SWAGGER_USERNAME`, `SWAGGER_PASSWORD` and `SQLSERVER_NETWORK_NAME`.
+- `.env.example` with `DB_CONNECTION_STRING`, `JWT_SECRET_KEY`, `SWAGGER_USERNAME`, `SWAGGER_PASSWORD`, `SQLSERVER_NETWORK_NAME` and the mail account that sends the codes (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USERNAME`, `EMAIL_PASSWORD`, `EMAIL_FROM`).
 
 Check that `docker compose build` works locally. **Do not** set up a GitHub Actions deploy; hosting is done by hand from the developer's Mac.
 

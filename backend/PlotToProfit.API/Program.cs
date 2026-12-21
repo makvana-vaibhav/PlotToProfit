@@ -66,6 +66,10 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 
 builder.Services.Configure<SwaggerSettings>(builder.Configuration.GetSection("Swagger"));
 
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
+builder.Services.AddScoped<IEmailSender, EmailSender>();
+builder.Services.AddScoped<IEmailCodes, EmailCodes>();
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentBuilder, CurrentBuilder>();
 

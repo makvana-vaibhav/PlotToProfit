@@ -30,6 +30,9 @@ backend/PlotToProfit.API/appsettings.json
 backend/PlotToProfit.API/appsettings.*.json
 
 
+# Emails saved on a developer's computer when no mail account is set up (they contain codes)
+dev-mail/
+
 # ===== Logs =====
 *.log
 logs/

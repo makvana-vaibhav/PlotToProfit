@@ -6,7 +6,7 @@ CREATE OR ALTER PROCEDURE dbo.spAccountGet
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT u.UserId, u.FullName, u.PhoneNumber, u.Role, u.ProjectId, p.ProjectName,
+    SELECT u.UserId, u.FullName, u.PhoneNumber, u.Email, u.Role, u.ProjectId, p.ProjectName,
            u.IsActive, u.CreatedAt,
            CASE WHEN u.Role = 'Builder' THEN u.UserId ELSE p.BuilderId END AS BuilderId
     FROM dbo.Users u

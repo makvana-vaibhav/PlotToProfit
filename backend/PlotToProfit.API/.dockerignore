@@ -1,4 +1,5 @@
 bin/
+dev-mail/
 obj/
 appsettings.json
 appsettings.*.json

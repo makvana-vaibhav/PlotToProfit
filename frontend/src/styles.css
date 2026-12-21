@@ -94,6 +94,7 @@ main:focus { outline: none; }
 /* Small text helpers */
 .muted { color: var(--pencil); }
 .small { font-size: 13px; }
+.break { overflow-wrap: anywhere; } /* long emails wrap instead of widening the page */
 .right { text-align: right; }
 .nowrap { white-space: nowrap; }
 .green-text { color: var(--green); }
@@ -223,6 +224,11 @@ input[type="checkbox"] { width: 18px; height: 18px; padding: 0; accent-color: va
 }
 .password-box button:hover { color: var(--ink); }
 .password-box button:focus-visible { outline-offset: -3px; }
+
+/* The 6-digit code from an email (components/CodeField.jsx) */
+.code-field { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.code-field .field { width: 100%; }
+input.code-input { height: 50px; font-size: 22px; font-weight: 600; letter-spacing: 0.3em; }
 
 /* A heading that splits a long form into parts ("Land", "Buyer") */
 .form-section { font-size: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }

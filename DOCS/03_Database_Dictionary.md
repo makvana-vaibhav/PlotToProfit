@@ -2,7 +2,7 @@
 
 *Draft 2, simplified for a college project. 14 December 2026.*
 
-The database has **11 tables** for the project itself, plus **3 for quotations** (section 8), 14 in all.
+The database has **11 tables** for the project itself, plus **3 for quotations** (section 8) and **1 for emailed codes** (section 9), 15 in all.
 The 11 follow the client's story in the recording:
 
 > buy the land → plan the units → spend on materials, workers and other work → sell the units → see the cost and profit of each unit.
@@ -86,6 +86,7 @@ One project, with the land it is built on (V 00:15: "whose land, how much it was
 | UserId | INT | No | PK |
 | FullName | NVARCHAR(100) | No | |
 | PhoneNumber | NVARCHAR(15) | No | Unique. Used to log in |
+| Email | NVARCHAR(254) | Yes | Unique when filled in. Saved only after the person types the code sent to it. Needed to reset a forgotten password. Builders give it when they sign up; supervisors and older logins can add it on their Profile |
 | PasswordHash | NVARCHAR(255) | No | Never the plain password |
 | Role | NVARCHAR(20) | No | `Builder` (signs up; sees everything of their own) or `Supervisor` (marks attendance, enters purchases and expenses) |
 | ProjectId | INT | Yes | FK → Projects. The supervisor's project; empty for the builder |
@@ -270,7 +271,7 @@ Draft 1 had 30 tables. This is where each removed part went:
 
 Before buying the land or starting work, the builder makes a **quotation**: what the project should
 cost, what it should sell for and the expected profit. Three more tables hold it, so the database
-now has **14 tables**.
+then had **14 tables**.
 
 **Estimates never mix with real costs.** Nothing in these tables is read by `fnUnitCosts`, the
 dashboard or the reports. When an approved quotation is made into a project, only the project's
@@ -351,3 +352,22 @@ construction ₹1,52,00,000; other ₹8,00,000; contingency 5% = ₹8,00,000; to
 Nine flats of 1,000 sq ft at ₹30,00,000 and two shops of 500 sq ft at ₹25,00,000 sell for ₹3,20,00,000,
 so the expected profit is ₹1,02,00,000. Each flat costs ₹21,80,000 (profit ₹8,20,000); each shop
 ₹10,90,000 (profit ₹14,10,000).
+
+## 9. Emailed codes (OTP)
+
+### 15. EmailCodes
+The 6-digit codes sent by email to sign up, to reset a forgotten password, and to add or change an email.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| EmailCodeId | INT | No | PK |
+| Email | NVARCHAR(254) | No | Where the code was sent |
+| Purpose | NVARCHAR(20) | No | `SignUp`, `ResetPassword` or `ChangeEmail`. A code works only for its own purpose |
+| UserId | INT | Yes | FK → Users. Only for `ChangeEmail`: whose email it will be |
+| CodeHash | CHAR(64) | No | A keyed hash; the code itself is never stored |
+| WrongTries | INT | No | Default 0. After 5 the code stops working |
+| ExpiresAt | DATETIME2 | No | 10 minutes after it was made |
+| UsedAt | DATETIME2 | Yes | A code works once |
+
+Only the newest code for an email and purpose works. An address gets at most one code a minute and 5 an hour.
+Codes older than a day are deleted when the next one is made.
