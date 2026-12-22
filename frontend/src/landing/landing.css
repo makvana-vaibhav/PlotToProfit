@@ -432,7 +432,10 @@
 /* ---------- Last call and footer ---------- */
 .lp-final { padding: clamp(72px, 10vw, 120px) 0; background: var(--ink); color: #fff; }
 .lp-final .lp-lead { color: #c9cdd6; }
-.lp-final .lp-btn { margin-top: 30px; }
+.lp-final-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
+/* Log in beside Create an account, on the dark closing band */
+.lp-btn-outline { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, 0.55); }
+.lp-btn-outline:hover { background: rgba(255, 255, 255, 0.1); border-color: #fff; }
 /* the ink focus ring would vanish on the ink background */
 .lp-final :focus-visible { outline-color: #fff; }
 .lp-foot { padding: 40px 0 48px; border-top: 1px solid var(--rule); }

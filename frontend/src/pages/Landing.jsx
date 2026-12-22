@@ -9,7 +9,7 @@ import "../landing/landing.css";
 
 // S1 Landing page ("/"). Everyone sees it, logged in or not (DOCS/04_Build_Plan.md section 9).
 // The main button opens the app for someone who is already logged in, otherwise it goes to Sign up
-// (and the top bar and the footer have Log in).
+// with Log in beside it (and in the top bar and the footer).
 export default function Landing() {
   const user = getUser();
   const start = user
@@ -43,6 +43,7 @@ export default function Landing() {
             </p>
             <div className="lp-actions">
               <Link to={start.to} className="btn lp-btn">{start.label}</Link>
+              {!user && <Link to="/login" className="btn btn-light lp-btn">Log in</Link>}
               <a href="#how" className="lp-link">See how it works</a>
             </div>
           </div>
@@ -207,7 +208,10 @@ function FinalCall({ start, user }) {
             give each site supervisor their own login.
           </p>
         )}
-        <Link to={start.to} className="btn lp-btn">{start.label}</Link>
+        <div className="lp-final-actions">
+          <Link to={start.to} className="btn lp-btn">{start.label}</Link>
+          {!user && <Link to="/login" className="btn lp-btn lp-btn-outline">Log in</Link>}
+        </div>
       </div>
     </section>
   );
