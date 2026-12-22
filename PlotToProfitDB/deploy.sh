@@ -3,7 +3,7 @@
 # in numeric filename order.
 # Run the folders in this order on a new database:
 #   ./deploy.sh Tables  ->  ./deploy.sh Functions  ->  ./deploy.sh Procedures  ->  ./deploy.sh SampleData/1_InsertMasterData.sql
-# On the server, run only SampleData/1: SampleData/2 and 3 are the demo project and quotation, for local testing.
+# On the server, run only SampleData/1: SampleData/2 is the demo project, for local testing.
 # Re-run ./deploy.sh Procedures (and Functions) any time - they use CREATE OR ALTER.
 # Tables and SampleData are meant to run only once on an empty database.
 # For the local Docker database, setup-local.sh does all of this in one go.

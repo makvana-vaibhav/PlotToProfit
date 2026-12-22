@@ -5,7 +5,7 @@ import { inWords, money } from "../../lib/format.js";
 import { useToast } from "../../components/Toast.jsx";
 import Field from "../../components/Field.jsx";
 
-export const PROJECT_TYPES = ["Row Houses", "Apartments", "Mixed"];
+export const PROJECT_TYPES = ["Row Houses", "Apartments", "Commercial Building"];
 export const PROJECT_STATUSES = ["Planning", "Under Construction", "Completed"];
 
 // Add or edit a project together with its land (S4). project = null to add a new one.

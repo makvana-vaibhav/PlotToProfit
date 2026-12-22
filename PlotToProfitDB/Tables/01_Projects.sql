@@ -7,7 +7,7 @@ CREATE TABLE dbo.Projects (
     ProjectId INT IDENTITY(1,1) PRIMARY KEY,
     BuilderId INT NOT NULL,   -- foreign key to Users: added in 02_Users.sql, once that table exists
     ProjectName NVARCHAR(150) NOT NULL,
-    ProjectType NVARCHAR(20) NOT NULL CHECK (ProjectType IN ('Row Houses', 'Apartments', 'Mixed')),
+    ProjectType NVARCHAR(20) NOT NULL CHECK (ProjectType IN ('Row Houses', 'Apartments', 'Commercial Building')),
     Location NVARCHAR(300) NULL,
     LandOwnerName NVARCHAR(150) NULL,
     LandAreaSqYd DECIMAL(12,2) NULL CHECK (LandAreaSqYd > 0),

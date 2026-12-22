@@ -6,11 +6,12 @@ import { num, plural, sqft } from "../../lib/format.js";
 import { useToast } from "../../components/Toast.jsx";
 import Field from "../../components/Field.jsx";
 
-// Adds a whole building in one go: wings, floors and the flats on each floor, numbered like A-101 ... D-1502.
+// Adds a whole building in one go: wings, floors and the flats (or shops, or offices) on each floor,
+// numbered like A-101 ... D-1502. A commercial building starts on shops, anything else on flats.
 // The flats of a floor can be of different sizes (one row per size). What will be added shows while typing.
-export default function BuildingUnitsForm({ projectId, existing, onSaved }) {
+export default function BuildingUnitsForm({ projectId, projectType, existing, onSaved }) {
   const toast = useToast();
-  const [form, setForm] = useState({ unitType: "Flat", wings: "A", fromFloor: "1", toFloor: "10" });
+  const [form, setForm] = useState({ unitType: projectType === "Commercial Building" ? "Shop" : "Flat", wings: "A", fromFloor: "1", toFloor: "10" });
   const [rows, setRows] = useState([{ count: "2", areaSqFt: "1000" }]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,7 +21,7 @@ export default function BuildingUnitsForm({ projectId, existing, onSaved }) {
 
   const { units, problem } = buildingUnits({ ...form, rows });
   const taken = units ? units.filter((u) => existing.some((x) => x.unitNumber === u.unitNumber)).map((u) => u.unitNumber) : [];
-  const word = form.unitType === "Shop" ? "shop" : "flat";
+  const word = form.unitType.toLowerCase();
   const wings = wingNames(form.wings);
   const firstFloor = units ? units.filter((u) => u.wing === units[0].wing && u.floorNumber === units[0].floorNumber) : [];
 
@@ -48,7 +49,7 @@ export default function BuildingUnitsForm({ projectId, existing, onSaved }) {
     <form className="m-form" onSubmit={handleSubmit}>
       <Field label="Type" group>
         <div className="choice">
-          {["Flat", "Shop"].map((t) => (
+          {["Flat", "Shop", "Office"].map((t) => (
             <button key={t} type="button" aria-pressed={form.unitType === t} onClick={() => setForm({ ...form, unitType: t })}>{t}</button>
           ))}
         </div>

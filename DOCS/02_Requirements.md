@@ -58,7 +58,7 @@ Buyers do not log in to the first version.
 | P-1 | Create a project with name, address or location, start date and status (planning, under construction, completed). | Must | V (00:00), N |
 | P-2 | Record the land: seller or owner name, survey or plot number, total area, purchase price and purchase date. | Must | V (00:15) "whose land, how much it was bought for" |
 | P-3 | Record other land costs separately: stamp duty, registration, brokerage, legal fees, NA conversion. They add to the land cost. | Should | S |
-| P-4 | Store the project type: row houses, apartments, or mixed (apartments with shops below). | Must | V (00:19, 00:50) |
+| P-4 | Store the project type: row houses, apartments, or a commercial building (shops and offices). Mixed was replaced by commercial building at the developer's request. | Must | V (00:19, 00:50), N |
 | P-5 | Upload land documents: sale deed, 7/12 extract, approved plan. | Could | S |
 
 ## 6. Module 2: Buildings and units (what will be built)
@@ -66,7 +66,7 @@ Buyers do not log in to the first version.
 | ID | Requirement | Priority | Source |
 |---|---|---|---|
 | U-1 | Add buildings or blocks to a project. For an apartment building, add floors. | Must | V (00:19, 00:50) |
-| U-2 | Add units: a number (for example A-101, RH-07, Shop-3), a kind (row house, flat or shop), a size, and a floor or position. | Must | V (00:22) "what size, how many" |
+| U-2 | Add units: a number (for example A-101, RH-07, Shop-3), a kind (row house, flat, shop or office), a size, and a floor or position. | Must | V (00:22) "what size, how many" |
 | U-3 | Record size in square yards (*vaar*) for plots and row houses, and in square feet for flats and shops. Show both. | Must | V (00:22) |
 | U-4 | Create many units at once from a unit type. For example: "make 24 row houses of type 3 BHK, 100 sq yd, numbered RH-01 to RH-24." | Should | S |
 | U-5 | Each unit has a status: available, booked or sold. | Must | V (00:45) |
@@ -131,7 +131,7 @@ This answers the main question in the recording: "per row house, how much does i
 | S-1 | Record the sale of a unit: buyer name, phone, address, sale date and agreed price. The unit becomes booked or sold. | Must | V (00:45) "who you sell to, what you sell" |
 | S-2 | Record money received from the buyer (date, amount, mode, reference) and show the balance still to be received. | Must | V (00:56), S |
 | S-3 | Show the profit for each unit: sale price minus cost per unit. | Must | V (00:56) "what it cost and what it was sold for" |
-| S-4 | Treat shops in a mixed building as units with their own cost and sale, so shops and flats can be compared. | Must | V (00:50) |
+| S-4 | Treat shops and offices as units with their own cost and sale, so they can be compared with flats. | Must | V (00:50) |
 | S-5 | Print a receipt for each payment received from a buyer. | Should | S |
 | S-6 | A payment plan for a buyer: amounts due at booking, at slab, at possession. Remind when a payment is overdue. | Could | S |
 
@@ -206,4 +206,4 @@ These are real needs for a commercial product, but too large for this project:
 7. **Buyers:** do they pay in instalments tied to construction stages? Are there home loans?
 8. **Data entry:** who will enter data on site, and do they use a smartphone?
 9. **Current records:** can we get a sample of his current paper or Excel sheets, so the screens match how he already works?
-10. **Mixed projects:** can one project have row houses and an apartment building together?
+10. **Mixed projects:** can one project have row houses and an apartment building together? *(Decided: no Mixed type; a commercial building is its own project type.)*

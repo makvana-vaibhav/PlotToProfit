@@ -20,7 +20,7 @@ public class NewUnit
     [Required, MaxLength(20)]
     public string UnitNumber { get; set; } = string.Empty;
 
-    [AllowedValues("Row House", "Flat", "Shop", ErrorMessage = "Unit type must be Row House, Flat or Shop.")]
+    [AllowedValues("Row House", "Flat", "Shop", "Office", ErrorMessage = "Unit type must be Row House, Flat, Shop or Office.")]
     public string UnitType { get; set; } = "Flat";
 
     [MaxLength(20)]
@@ -42,7 +42,7 @@ public class UnitEditManyRequest : IValidatableObject
     [Required, MinLength(1, ErrorMessage = "Choose the units to change."), MaxLength(5000, ErrorMessage = "Choose fewer units.")]
     public List<int> UnitIds { get; set; } = [];
 
-    [AllowedValues(null, "Row House", "Flat", "Shop", ErrorMessage = "Unit type must be Row House, Flat or Shop.")]
+    [AllowedValues(null, "Row House", "Flat", "Shop", "Office", ErrorMessage = "Unit type must be Row House, Flat, Shop or Office.")]
     public string? UnitType { get; set; }
 
     [MaxLength(20)]

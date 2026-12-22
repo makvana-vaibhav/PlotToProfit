@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { Building2, HandCoins, HardHat, IndianRupee, MapPin, Plus, Receipt, TrendingUp, Wallet } from "lucide-react";
-import { quotationNumber } from "../../lib/estimate.js";
 import { get } from "../../lib/api.js";
 import { getUser } from "../../lib/session.js";
 import { greeting, inWords, longDate, money, plural } from "../../lib/format.js";
@@ -19,21 +18,18 @@ export default function Dashboard() {
   // Everything the dashboard shows, loaded at the same time.
   // Each project card also draws its unit wall, so the units of every project are loaded too.
   const { data, loading, error } = useLoad(async () => {
-    const [dashboard, buyerDues, workerDues, quotations] = await Promise.all([
+    const [dashboard, buyerDues, workerDues] = await Promise.all([
       get("/reports/dashboard"),
       get("/reports/buyer-dues", { onlyDue: true }),
-      get("/reports/worker-dues"),
-      get("/quotations")
+      get("/reports/worker-dues")
     ]);
     const units = await Promise.all(dashboard.projects.map((p) => get("/units", { projectId: p.projectId })));
     const projects = dashboard.projects.map((p, i) => ({ ...p, units: units[i] }));
-    return { projects, buyerDues, workerDues, quotations };
+    return { projects, buyerDues, workerDues };
   }, []);
 
   if (!data) return <Status loading={loading} error={error} />;
-  const { projects, buyerDues, workerDues, quotations } = data;
-  // Quotations still being planned: not yet made into a project. Estimates only, never added to the figures above.
-  const openQuotes = quotations.filter((q) => q.status !== "Converted");
+  const { projects, buyerDues, workerDues } = data;
 
   const sum = (list, pick) => list.reduce((total, row) => total + pick(row), 0);
   const spent = sum(projects, (p) => p.spent);
@@ -127,27 +123,6 @@ export default function Dashboard() {
               <Link key={w.workerId} to={"/builder/workers/" + w.workerId} className="list-item">
                 <div><b>{w.fullName}</b><div className="muted small">{w.skill}</div></div>
                 <b className="num">{money(w.balance)}</b>
-              </Link>
-            ))}
-          </div>
-
-          {/* Planned projects: quotations not yet made into a project, with the profit each expects */}
-          <div className="card">
-            <h3>Planned projects <Link to="/builder/quotations">Quotations</Link></h3>
-            <div className="panel-total"><span className="muted">{plural(openQuotes.length, "open quotation")}</span>
-              <b>{plural(openQuotes.filter((q) => q.status === "Approved").length, "approved", "approved")}</b></div>
-            {openQuotes.length === 0 && (
-              <p className="muted" style={{ marginTop: 12 }}>
-                No open quotations. <Link to="/builder/quotations/new">Estimate a new project</Link> before you buy the land.
-              </p>
-            )}
-            {openQuotes.slice(0, 4).map((q) => (
-              <Link key={q.quotationId} to={"/builder/quotations/" + q.quotationId} className="list-item">
-                <div><b>{q.quotationName}</b><div className="muted small">{quotationNumber(q.quotationId)}, {q.status.toLowerCase()}, {plural(q.unitCount, "unit")}</div></div>
-                <div className="right">
-                  <b className={"num " + (q.expectedProfit < 0 ? "red-text" : "green-text")}>{money(q.expectedProfit)}</b>
-                  <div className="muted small">expected {q.expectedProfit < 0 ? "loss" : "profit"}</div>
-                </div>
               </Link>
             ))}
           </div>

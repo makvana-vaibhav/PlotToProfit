@@ -235,14 +235,6 @@ input.code-input { height: 50px; font-size: 22px; font-weight: 600; letter-spaci
 .floor-row input { width: 92px; flex: none; }
 .floor-row span { color: var(--pencil); white-space: nowrap; }
 
-/* Add project: start from an approved quotation (pages/builder/Projects.jsx) */
-.start-plan { padding: 16px; margin-bottom: 20px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet-2); }
-.start-plan h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 0 0 4px; }
-.start-plan p { margin: 0; }
-.start-plan ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.start-plan li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.start-plan a { color: var(--brick); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-
 /* Ticking units to change many at once (Project details, Units tab) */
 .select-bar { display: flex; align-items: center; gap: 12px; min-height: 40px; margin-bottom: 8px; flex-wrap: wrap; }
 th.tick, td.tick { width: 40px; padding-right: 0; }
@@ -600,72 +592,6 @@ a.brick:focus-visible { outline-offset: 1px; }
 .other { --split: #6b5ca5; }
 .split-bar span, .split-key { background: var(--split); }
 .split-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; }
-/* A quotation's bar: Land and Other keep their colours; Construction takes the brick of
-   materials and Contingency the ochre of labour (the same four colours, so the set stays readable). */
-.est-construction { --split: #b8532e; }
-.est-contingency { --split: #d49a1f; }
-
-/* ---------- Quotations (estimates before a project) ---------- */
-
-/* The form, with the live estimate beside it (below it on tablets and phones) */
-.q-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
-.q-summary { position: sticky; top: 20px; }
-.sum-list div.sub-line { padding: 5px 0 5px 18px; font-size: 14px; color: var(--pencil); border-bottom: none; }
-
-/* Rows of boxes: unit groups and cost lines. On a computer the box names are a heading row;
-   on a phone each row becomes a small block and every box shows its own name. */
-.line-head, .line-row { display: grid; gap: 8px; align-items: center; }
-.unit-line { grid-template-columns: 1.15fr 0.8fr 0.6fr 0.75fr 0.95fr 1.25fr 36px; }
-.cost-line { grid-template-columns: minmax(0, 2.2fr) 0.8fr 0.85fr 1fr 1.1fr 36px; }
-.line-head { font-size: 13px; font-weight: 600; color: var(--pencil); margin-bottom: 6px; }
-.line-head .right { text-align: right; }
-.line-row { margin-bottom: 8px; }
-.line-row label { display: block; min-width: 0; }
-.line-row input, .line-row select { width: 100%; }
-.line-label, .line-title { display: none; }
-.line-amount { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.line-block { margin-bottom: 6px; }
-.line-note { margin: -2px 0 12px; font-size: 14px; color: var(--pencil); }
-.line-note b { color: var(--ink); }
-.cost-group { margin-bottom: 18px; }
-.cost-group:last-child { margin-bottom: 0; }
-.cost-group .form-section { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 2px; }
-.cost-group:first-of-type .form-section { padding-top: 0; border-top: none; }
-.cost-group > p { margin: 0 0 10px; }
-
-/* Category rows inside the cost table */
-tr.group-row td { background: var(--sheet-2); font-size: 13px; font-weight: 600; color: var(--pencil); padding-top: 8px; padding-bottom: 8px; }
-
-.q-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 12px 16px; border-radius: var(--radius-lg); background: var(--blue-soft); color: var(--blue); }
-.q-banner a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.q-convert-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
-.q-disclaimer { margin: 4px 0 0; }
-
-/* When a card is too narrow for a row of six boxes (a tablet, a phone, or beside the estimate),
-   each row becomes a small block and every box shows its own name. */
-.q-editor { container-type: inline-size; }
-@container (max-width: 720px) {
-  .line-head { display: none; }
-  .line-label { display: block; font-size: 12px; font-weight: 500; color: var(--pencil); margin-bottom: 3px; }
-  .line-row { padding: 12px; border: 1px solid var(--rule); border-radius: var(--radius-lg); background: var(--sheet-2); align-items: end; }
-  .unit-line { grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; padding-top: 40px; }
-  .unit-line .line-title { display: block; position: absolute; top: 12px; left: 12px; font-size: 14px; font-weight: 600; }
-  .unit-line > :last-child { position: absolute; top: 4px; right: 4px; }
-  .cost-line { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .cost-line > label:first-child { grid-column: 1 / -1; }
-  .cost-line .line-amount { grid-column: 1 / 3; text-align: left; }
-  .cost-line > :last-child { justify-self: end; }
-}
-
-/* The estimate in one line, kept in view at the bottom while typing, when the full estimate
-   is below the form (smaller screens) */
-.q-strip { display: none; }
-
-/* The letterhead of a printed (or PDF) quotation */
-.q-print-head { justify-content: space-between; align-items: flex-end; gap: 20px; padding-bottom: 12px; margin-bottom: 18px; border-bottom: 3px double var(--ink); }
-.q-print-brand { font-size: 24px; font-weight: 700; font-stretch: var(--condensed); color: var(--brick); }
-.q-print-meta { display: flex; gap: 22px; text-align: right; }
-.q-print-meta span { display: block; font-size: 11px; color: var(--pencil); }
 
 /* ---------- Dashboard project cards ---------- */
 
@@ -911,18 +837,12 @@ tr.just-added, .list-item.just-added { animation: row-in 0.3s var(--ease-out); b
   .page { padding: 0; max-width: none; }
   .card, .table-wrap, .kpis { border-color: #999; break-inside: avoid; }
   .print-only { display: block; margin-bottom: 12px; }
-  .q-print-head.print-only { display: flex; }
   .page-head .meta { margin-top: 4px; }
-  .q-banner, .q-summary { display: none; }
   .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
   .kpi { padding: 10px 12px; }
   .kpi .value { font-size: 22px; }
   .two-col { grid-template-columns: 1fr 1fr; }
   .two-col > .card { break-inside: avoid; }
-  /* Long tables may run onto the next page (row by row) instead of leaving half a page empty */
-  .card.q-section, .q-section .table-wrap { break-inside: auto; }
-  tr.group-row td { font-size: 11px; }
-  .q-section h3 { break-after: avoid; }
   tr { break-inside: avoid; }
   /* On paper nothing scrolls: the whole table must fit the page width */
   .table-wrap { overflow: visible; }
@@ -943,15 +863,6 @@ tr.just-added, .list-item.just-added { animation: row-in 0.3s var(--ease-out); b
    - up to 640px:  phones, one column, bigger inputs for thumbs */
 
 @media (max-width: 1100px) {
-  .q-layout { grid-template-columns: minmax(0, 1fr); }
-  .q-summary { position: static; }
-  .q-strip {
-    position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px;
-    margin-top: 16px; padding: 12px 16px; border-radius: var(--radius-lg); background: var(--ink); color: #fff; box-shadow: var(--shadow);
-  }
-  .q-strip b { font-variant-numeric: tabular-nums; }
-  .q-strip .green-text { color: #8fd8ac; }
-  .q-strip .red-text { color: #ffa0a4; }
   .kpis, .kpis:has(> .kpi:nth-child(6):last-child) { grid-template-columns: 1fr 1fr; }
   /* With an odd number of figures, the last one takes the whole row (no empty box) */
   .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -978,7 +889,6 @@ tr.just-added, .list-item.just-added { animation: row-in 0.3s var(--ease-out); b
   /* The buttons of a page title go together on their own row under the title */
   .page-head .spacer { flex-basis: 100%; height: 0; }
   .toasts { left: 16px; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); }
-  .q-strip { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .toast { min-width: 0; max-width: none; }
 }
 
@@ -1009,7 +919,8 @@ tr.just-added, .list-item.just-added { animation: row-in 0.3s var(--ease-out); b
   .form-grid.unit-range > :first-child { grid-column: 1 / -1; }
   input, select { height: 48px; font-size: 16px; }
   textarea { font-size: 16px; }
-  .choice button { min-height: 44px; }
+  /* A long name ("Commercial Building") goes onto two lines instead of out of its box */
+  .choice button { min-height: 44px; padding: 4px 6px; white-space: normal; line-height: 1.15; }
   .att-buttons { width: 100%; }
   .att-buttons button { flex: 1; min-width: 0; height: 48px; font-size: 15px; }
   /* The main (brick) button of a form stretches across */

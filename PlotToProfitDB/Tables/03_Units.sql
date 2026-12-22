@@ -5,7 +5,7 @@ CREATE TABLE dbo.Units (
     UnitId INT IDENTITY(1,1) PRIMARY KEY,
     ProjectId INT NOT NULL REFERENCES dbo.Projects(ProjectId),
     UnitNumber NVARCHAR(20) NOT NULL,
-    UnitType NVARCHAR(10) NOT NULL CHECK (UnitType IN ('Row House', 'Flat', 'Shop')),
+    UnitType NVARCHAR(10) NOT NULL CHECK (UnitType IN ('Row House', 'Flat', 'Shop', 'Office')),
     Wing NVARCHAR(20) NULL,
     FloorNumber INT NULL CHECK (FloorNumber >= 0),
     AreaSqFt DECIMAL(10,2) NOT NULL CHECK (AreaSqFt > 0),

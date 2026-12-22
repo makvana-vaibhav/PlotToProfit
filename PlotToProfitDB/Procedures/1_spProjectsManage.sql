@@ -1,6 +1,5 @@
 -- A project is saved with its land details in one go (one form on the screen).
 -- A project that has units, costs or a supervisor cannot be deleted: the database refuses.
--- A quotation the project was made from goes back to Approved (and loses its link) when the project is deleted.
 CREATE OR ALTER PROCEDURE dbo.spProjectsManage
     @Action NVARCHAR(10),
     @BuilderId INT,
@@ -47,11 +46,7 @@ BEGIN
         END
         ELSE IF @Action = 'DELETE'
         BEGIN
-            BEGIN TRANSACTION;
-            UPDATE dbo.Quotations SET Status = 'Approved', ProjectId = NULL, UpdatedAt = SYSUTCDATETIME()
-            WHERE ProjectId = @ProjectId;
             DELETE FROM dbo.Projects WHERE ProjectId = @ProjectId;
-            COMMIT TRANSACTION;
             SELECT 1 AS Success, 'Deleted.' AS Message, NULL AS Id;
         END
         ELSE

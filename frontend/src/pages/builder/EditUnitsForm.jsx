@@ -3,7 +3,7 @@ import { CircleAlert } from "lucide-react";
 import { put } from "../../lib/api.js";
 import Field from "../../components/Field.jsx";
 
-const TYPES = ["Row House", "Flat", "Shop"];
+const TYPES = ["Row House", "Flat", "Shop", "Office"];
 
 // Changes many units at once, e.g. the area of 40 flats or the wing of a whole row.
 // Only what is filled in changes; everything left empty stays as each unit has it.

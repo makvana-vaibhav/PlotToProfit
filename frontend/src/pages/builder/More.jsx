@@ -5,7 +5,6 @@ import { clearSession } from "../../lib/session.js";
 
 // What each page is for, shown under its name.
 const TEXT = {
-  "/builder/quotations": "Estimate cost and profit before a project starts",
   "/builder/purchases": "Material bought, with quantity and rate",
   "/builder/expenses": "Land charges, transport, contracts, bills",
   "/builder/materials": "Cement, bricks, sand… and how each is measured",

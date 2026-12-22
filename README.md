@@ -10,12 +10,12 @@ This is a college project.
 
 ## What it does
 
-- **Projects and units:** the land, its price, and every row house, flat or shop, shown as Available, Booked or Sold.
+- **Projects and units:** row houses, apartments or a commercial building, with the land, its price, and every row house,
+  flat, shop or office (a whole building can be added at once), shown as Available, Booked or Sold.
 - **Costs:** material purchases and other expenses, for the whole project or for one unit.
 - **Workers:** daily attendance, wages, advances and what each worker is still owed.
 - **Sales:** buyers, their payments and what is still due.
 - **Unit cost and profit:** worked out for every unit, never typed in.
-- **Quotations:** an estimate before a project starts, which can be printed and turned into a project.
 - **Reports:** project cost, unit cost, materials, worker dues and buyer dues.
 - **Accounts:** builders sign up with a code sent to their email, and can reset a forgotten password the same way.
 

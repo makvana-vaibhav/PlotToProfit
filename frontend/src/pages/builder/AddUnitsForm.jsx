@@ -5,7 +5,7 @@ import { plural, sqft } from "../../lib/format.js";
 import { useToast } from "../../components/Toast.jsx";
 import Field from "../../components/Field.jsx";
 
-const TYPES = ["Row House", "Flat", "Shop"];
+const TYPES = ["Row House", "Flat", "Shop", "Office"];
 
 // Unit numbers the way the database makes them (spUnitsManage BULK): the prefix, then the
 // number padded to at least 2 digits, e.g. "RH-" 1..20 -> RH-01 ... RH-20.

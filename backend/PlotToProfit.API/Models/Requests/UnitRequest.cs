@@ -11,7 +11,7 @@ public class UnitRequest
     [Required, MaxLength(20)]
     public string UnitNumber { get; set; } = string.Empty;
 
-    [AllowedValues("Row House", "Flat", "Shop", ErrorMessage = "Unit type must be Row House, Flat or Shop.")]
+    [AllowedValues("Row House", "Flat", "Shop", "Office", ErrorMessage = "Unit type must be Row House, Flat, Shop or Office.")]
     public string UnitType { get; set; } = "Row House";
 
     // Only for apartments and shops

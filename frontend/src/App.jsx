@@ -18,9 +18,6 @@ import More from "./pages/builder/More.jsx";
 import ProjectDetails from "./pages/builder/ProjectDetails.jsx";
 import Projects from "./pages/builder/Projects.jsx";
 import Purchases from "./pages/builder/Purchases.jsx";
-import QuotationDetails from "./pages/builder/QuotationDetails.jsx";
-import QuotationForm from "./pages/builder/QuotationForm.jsx";
-import Quotations from "./pages/builder/Quotations.jsx";
 import Reports from "./pages/builder/Reports.jsx";
 import SaleDetails from "./pages/builder/SaleDetails.jsx";
 import Sales from "./pages/builder/Sales.jsx";
@@ -80,10 +77,6 @@ export default function App() {
         <Route path="sales/:id" element={<SaleDetails />} />             {/* S16 */}
         <Route path="reports" element={<Reports />} />                   {/* S17 */}
         <Route path="users" element={<Users />} />                       {/* S18 */}
-        <Route path="quotations" element={<Quotations />} />             {/* S26 */}
-        <Route path="quotations/new" element={<QuotationForm />} />      {/* S27 */}
-        <Route path="quotations/:id" element={<QuotationDetails />} />   {/* S28 */}
-        <Route path="quotations/:id/edit" element={<QuotationForm />} /> {/* S27 */}
         <Route path="more" element={<More />} />                         {/* phone "More" tab */}
         <Route path="*" element={<Navigate to="/builder" replace />} />
       </Route>

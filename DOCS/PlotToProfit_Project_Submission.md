@@ -55,7 +55,7 @@ The system is developed as a web application using ASP.NET Core and SQL Server. 
 |---|---|---|---|
 | 1 | ProjectId | INT | PK, Identity |
 | 2 | ProjectName | NVARCHAR(150) | NOT NULL, UNIQUE |
-| 3 | ProjectType | NVARCHAR(20) | CHECK (Row Houses / Apartments / Mixed) |
+| 3 | ProjectType | NVARCHAR(20) | CHECK (Row Houses / Apartments / Commercial Building) |
 | 4 | Location | NVARCHAR(300) | NULL |
 | 5 | LandOwnerName | NVARCHAR(150) | NULL |
 | 6 | LandAreaSqYd | DECIMAL(12,2) | NULL |
@@ -85,7 +85,7 @@ The system is developed as a web application using ASP.NET Core and SQL Server. 
 | 1 | UnitId | INT | PK, Identity |
 | 2 | ProjectId | INT | FK → Projects.ProjectId |
 | 3 | UnitNumber | NVARCHAR(20) | NOT NULL, UNIQUE (ProjectId, UnitNumber) |
-| 4 | UnitType | NVARCHAR(10) | CHECK (Row House / Flat / Shop) |
+| 4 | UnitType | NVARCHAR(10) | CHECK (Row House / Flat / Shop / Office) |
 | 5 | Wing | NVARCHAR(20) | NULL |
 | 6 | FloorNumber | INT | NULL |
 | 7 | AreaSqFt | DECIMAL(10,2) | NOT NULL |

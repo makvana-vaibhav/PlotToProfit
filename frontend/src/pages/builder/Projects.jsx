@@ -1,9 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Building2, FileText, Plus, Search } from "lucide-react";
+import { Building2, Plus, Search } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { useAddParam, useFilters } from "../../lib/filters.js";
-import { money, num, plural } from "../../lib/format.js";
-import { quotationNumber } from "../../lib/estimate.js";
+import { num, plural } from "../../lib/format.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { clickableRow } from "../../lib/rows.js";
 import Badge from "../../components/Badge.jsx";
@@ -19,14 +18,12 @@ export default function Projects() {
   const [adding, setAdding] = useAddParam();
 
   // The list itself, and the cost report for the money columns (one row per project).
-  // Approved quotations are the quickest start: making one a project also makes its units.
-  const { data: all, loading, error } = useLoad(async () => {
-    const [projects, costs, approved] = await Promise.all([get("/projects"), get("/reports/project-cost"), get("/quotations", { status: "Approved" })]);
-    return { approved, projects: projects.map((p) => ({ ...p, cost: costs.find((c) => c.projectId === p.projectId) })) };
+  const { data, loading, error } = useLoad(async () => {
+    const [projects, costs] = await Promise.all([get("/projects"), get("/reports/project-cost")]);
+    return projects.map((p) => ({ ...p, cost: costs.find((c) => c.projectId === p.projectId) }));
   }, []);
 
-  if (!all) return <Status loading={loading} error={error} />;
-  const data = all.projects;
+  if (!data) return <Status loading={loading} error={error} />;
 
   // Filter as you type: by name or location, and by status
   const words = filters.search.trim().toLowerCase();
@@ -48,7 +45,7 @@ export default function Projects() {
 
       {data.length === 0 ? (
         <div className="card">
-          <EmptyState icon={Building2} title="No projects yet" text="Start from a quotation and its units are made for you, or add a project with its land and then its units."
+          <EmptyState icon={Building2} title="No projects yet" text="Add your first project with its land. Then add its units."
             action={<button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add project</button>} />
         </div>
       ) : (
@@ -112,8 +109,6 @@ export default function Projects() {
 
       {adding && (
         <Modal title="Add project" wide onClose={() => setAdding(false)}>
-          <StartFromQuotation approved={all.approved} />
-          <h3 className="form-section" style={{ marginBottom: 16 }}>Or add a project with its land</h3>
           <ProjectForm onCancel={() => setAdding(false)} onSaved={(id) => navigate("/builder/projects/" + id + "?tab=units")} />
         </Modal>
       )}
@@ -121,30 +116,3 @@ export default function Projects() {
   );
 }
 
-// The first choice when adding a project: an approved quotation already has the land and every unit,
-// so making it a project needs no separate step for the units.
-function StartFromQuotation({ approved }) {
-  return (
-    <div className="start-plan">
-      <h3><FileText size={18} aria-hidden="true" />Start from a quotation</h3>
-      {approved.length > 0 ? (
-        <>
-          <p className="muted small">Its land and units are copied in one step. The estimated costs are not.</p>
-          <ul>
-            {approved.map((q) => (
-              <li key={q.quotationId}>
-                <Link to={`/builder/quotations/${q.quotationId}?convert=1`}>{quotationNumber(q.quotationId)} {q.quotationName}</Link>
-                <span className="muted small">{plural(q.unitCount, "unit")}, expected profit {money(q.expectedProfit)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p className="muted small">
-          No approved quotation yet. <Link to="/builder/quotations/new">Make a quotation</Link> to see the expected profit first;
-          once it is approved, its units are made for you when it becomes a project.
-        </p>
-      )}
-    </div>
-  );
-}

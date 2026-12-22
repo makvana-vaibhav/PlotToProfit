@@ -4,7 +4,7 @@ import { del, post, put } from "../../lib/api.js";
 import { useToast } from "../../components/Toast.jsx";
 import Field from "../../components/Field.jsx";
 
-export const UNIT_TYPES = ["Row House", "Flat", "Shop"];
+export const UNIT_TYPES = ["Row House", "Flat", "Shop", "Office"];
 
 // Add one unit, or edit / delete one (unit = null to add). Many units at once: AddUnitsForm.
 export default function UnitForm({ projectId, unit, onSaved, onDeleted, onCancel }) {
