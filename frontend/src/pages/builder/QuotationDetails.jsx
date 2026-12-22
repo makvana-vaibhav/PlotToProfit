@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Building2, CalendarDays, CircleAlert, CircleCheck, FileText, LandPlot, MapPin, Pencil, Printer, Trash2, Undo2
 } from "lucide-react";
@@ -23,7 +23,10 @@ export default function QuotationDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const [converting, setConverting] = useState(false);
+  // ?convert=1 (from Add project) opens "Make it a project" straight away
+  const [params, setParams] = useSearchParams();
+  const [converting, setConverting] = useState(params.get("convert") === "1");
+  const closeConvert = () => { setConverting(false); setParams({}, { replace: true }); };
   const [error, setError] = useState("");
   const { data, loading, error: loadError, reload } = useLoad(() => get("/quotations/" + id), [id]);
 
@@ -242,9 +245,9 @@ export default function QuotationDetails() {
         This is an estimate made before construction. It is kept apart from the project’s real costs, and the real costs and prices may differ.
       </p>
 
-      {converting && (
-        <Modal title="Make it a project" onClose={() => setConverting(false)}>
-          <ConvertForm q={q} units={units} onCancel={() => setConverting(false)}
+      {converting && q.status === "Approved" && (
+        <Modal title="Make it a project" onClose={closeConvert}>
+          <ConvertForm q={q} units={units} onCancel={closeConvert}
             onDone={(projectId) => { toast("Project created from the quotation."); navigate("/builder/projects/" + projectId); }} />
         </Modal>
       )}

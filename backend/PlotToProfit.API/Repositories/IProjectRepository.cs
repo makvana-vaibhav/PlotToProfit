@@ -13,5 +13,7 @@ public interface IProjectRepository
     Task<List<UnitRow>> GetUnitsAsync(int? unitId = null, int? projectId = null, string? status = null, bool showMoney = true);
     Task<ManageResult?> ManageUnitAsync(string action, int? unitId, UnitRequest? r = null);
     Task<ManageResult?> AddUnitsAsync(UnitBulkRequest r);
+    Task<ManageResult?> AddUnitListAsync(UnitManyRequest r);
+    Task<ManageResult?> EditUnitsAsync(UnitEditManyRequest r);
     Task<ManageResult?> SetUnitStatusAsync(int unitId, string status);
 }

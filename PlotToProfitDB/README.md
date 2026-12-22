@@ -133,7 +133,7 @@ A few Manage procedures have one extra action:
 | Procedure | Extra action |
 |---|---|
 | `spUsersManage` | `'PASSWORD'` sets a new hash (change or reset password) |
-| `spUnitsManage` | `'BULK'` adds RH-01 … RH-20 in one go; `'STATUS'` moves a sold unit between Booked and Sold |
+| `spUnitsManage` | `'BULK'` adds RH-01 … RH-20 in one go; `'MANY'` adds a listed set such as a whole building (A-101 … D-1502, up to 500, all or none); `'EDITMANY'` changes the area, wing, floor or type of many units of a project at once; `'STATUS'` moves a sold unit between Booked and Sold |
 | `spAttendanceManage` | `'SAVE'` (instead of INSERT/UPDATE) saves one worker's day: it adds the day or updates it |
 | `spQuotationsManage` | INSERT/UPDATE save the quotation with its units and cost lines (sent as JSON) in one go; `'STATUS'` moves it between Draft and Approved; `'CONVERT'` makes an approved quotation into a project with its units |
 

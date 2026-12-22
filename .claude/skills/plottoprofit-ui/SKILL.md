@@ -108,6 +108,9 @@ really need different things. Nothing may make the page wider than the screen.
   pending, `.done` green when done), `.quick-actions` tiles, then panels.
 - **Live results**: anything worked out from what is typed (quantity × rate, balance after a payment,
   "Adds RH-01 to RH-20") shows in a `.live-result` box under the fields, with `aria-live="polite"`.
+- **Changing many rows at once** (Units tab): a first column of checkboxes (`th.tick` / `td.tick`, each with an
+  `aria-label` such as "Tick A-101", the cell stops the row click), ticked rows get `tr.ticked`, and a `.select-bar`
+  above the table says how many are ticked with the action button. A form for many leaves a box empty to keep each value.
 
 ## Building blocks
 

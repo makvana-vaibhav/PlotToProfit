@@ -230,7 +230,7 @@ This is the same pattern as BuildTrack. See `BuildTrackDB/Procedures/16_spWorker
 | 37 | spEmailCodeUse | Checks a code and uses it up. Called by 34, 38 and 39. |
 | 38 | spPasswordReset | Sets a new password with a code. |
 | 39 | spEmailSet | Adds or changes your own email with a code. |
-| 6, 7 | spUnitsManage, spUnitsGet | Extra actions: `'BULK'` (@Prefix, @FromNumber, @ToNumber, a WHILE loop) and `'STATUS'`. Get joins `fnUnitCosts` and Sales so it can show cost, price and profit. |
+| 6, 7 | spUnitsManage, spUnitsGet | Extra actions: `'BULK'` (@Prefix, @FromNumber, @ToNumber, a WHILE loop), `'MANY'` (a JSON list of units, each with its own number, wing, floor and area: a whole building), `'EDITMANY'` (a JSON list of unit ids; only the values sent change) and `'STATUS'`. Get joins `fnUnitCosts` and Sales so it can show cost, price and profit. |
 | 8, 9 | spMaterialsManage, spMaterialsGet | |
 | 10, 11 | spMaterialPurchasesManage, spMaterialPurchasesGet | Filters: project, unit, material, from and to dates |
 | 12, 13 | spExpensesManage, spExpensesGet | Filters: project, unit, category, dates |
@@ -312,7 +312,7 @@ backend/
 | Health | `GET /api/health` | Public |
 | Users | `GET/POST/PUT/DELETE /api/users`, `PUT /api/users/{id}/password` | Builder |
 | Projects | `GET /api/projects`, `GET /api/projects/{id}`, `POST`, `PUT`, `DELETE` | Builder. A supervisor can GET their own project only. |
-| Units | `GET /api/units?projectId=`, `GET /api/units/{id}`, `POST`, `POST /api/units/bulk`, `PUT`, `PUT /api/units/{id}/status`, `DELETE` | Builder. A supervisor can GET without prices. |
+| Units | `GET /api/units?projectId=`, `GET /api/units/{id}`, `POST`, `POST /api/units/bulk`, `POST /api/units/many`, `PUT /api/units/many`, `PUT`, `PUT /api/units/{id}/status`, `DELETE` | Builder. A supervisor can GET without prices. |
 | Materials | `GET/POST/PUT/DELETE /api/materials` | Builder; a supervisor can GET |
 | Purchases | `GET /api/purchases?projectId=&unitId=&materialId=&from=&to=`, `POST`, `PUT`, `DELETE` | A supervisor can GET and POST for their own project only |
 | Expenses | same shape as Purchases | same |

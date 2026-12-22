@@ -230,6 +230,25 @@ input[type="checkbox"] { width: 18px; height: 18px; padding: 0; accent-color: va
 .code-field .field { width: 100%; }
 input.code-input { height: 50px; font-size: 22px; font-weight: 600; letter-spacing: 0.3em; }
 
+/* Add a whole building: "2 flats of 1,050 sq ft" per row (pages/builder/BuildingUnitsForm.jsx) */
+.floor-row { display: flex; align-items: center; gap: 8px; }
+.floor-row input { width: 92px; flex: none; }
+.floor-row span { color: var(--pencil); white-space: nowrap; }
+
+/* Add project: start from an approved quotation (pages/builder/Projects.jsx) */
+.start-plan { padding: 16px; margin-bottom: 20px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--sheet-2); }
+.start-plan h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 0 0 4px; }
+.start-plan p { margin: 0; }
+.start-plan ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.start-plan li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.start-plan a { color: var(--brick); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Ticking units to change many at once (Project details, Units tab) */
+.select-bar { display: flex; align-items: center; gap: 12px; min-height: 40px; margin-bottom: 8px; flex-wrap: wrap; }
+th.tick, td.tick { width: 40px; padding-right: 0; }
+td.tick input, th.tick input { display: block; }
+tr.ticked td { background: var(--sheet-2); }
+
 /* A heading that splits a long form into parts ("Land", "Buyer") */
 .form-section { font-size: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
 

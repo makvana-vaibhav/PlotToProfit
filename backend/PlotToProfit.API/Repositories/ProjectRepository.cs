@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PlotToProfit.API.Data;
 using PlotToProfit.API.Models.Requests;
 using PlotToProfit.API.Models.Responses;
@@ -37,6 +38,21 @@ public class ProjectRepository(PlotToProfitDbContext context, ICurrentBuilder bu
                  @FromNumber = {r.FromNumber}, @ToNumber = {r.ToNumber}, @UnitType = {r.UnitType},
                  @Wing = {r.Wing}, @FloorNumber = {r.FloorNumber}, @AreaSqFt = {r.AreaSqFt}
             """);
+
+    public Task<ManageResult?> AddUnitListAsync(UnitManyRequest r)
+    {
+        var units = JsonSerializer.Serialize(r.Units);
+        return QueryFirstAsync<ManageResult>($"EXEC dbo.spUnitsManage @BuilderId = {BuilderId}, @Action = {"MANY"}, @ProjectId = {r.ProjectId}, @UnitsJson = {units}");
+    }
+
+    public Task<ManageResult?> EditUnitsAsync(UnitEditManyRequest r)
+    {
+        var ids = JsonSerializer.Serialize(r.UnitIds);
+        return QueryFirstAsync<ManageResult>($"""
+            EXEC dbo.spUnitsManage @BuilderId = {BuilderId}, @Action = {"EDITMANY"}, @ProjectId = {r.ProjectId}, @UnitIds = {ids},
+                 @UnitType = {r.UnitType}, @Wing = {r.Wing}, @FloorNumber = {r.FloorNumber}, @AreaSqFt = {r.AreaSqFt}
+            """);
+    }
 
     public Task<ManageResult?> SetUnitStatusAsync(int unitId, string status) =>
         QueryFirstAsync<ManageResult>($"EXEC dbo.spUnitsManage @BuilderId = {BuilderId}, @Action = {"STATUS"}, @UnitId = {unitId}, @Status = {status}");

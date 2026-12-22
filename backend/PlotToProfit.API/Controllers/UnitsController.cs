@@ -37,6 +37,18 @@ public class UnitsController(IProjectRepository projects) : ApiControllerBase
     public async Task<IActionResult> CreateMany(UnitBulkRequest request) =>
         FromResult(await projects.AddUnitsAsync(request));
 
+    // Units listed one by one, such as a whole building: A-101 ... D-1502. All are added, or none.
+    [Authorize(Roles = "Builder")]
+    [HttpPost("many")]
+    public async Task<IActionResult> CreateList(UnitManyRequest request) =>
+        FromResult(await projects.AddUnitListAsync(request));
+
+    // Change many units of one project at once; only what is filled in changes.
+    [Authorize(Roles = "Builder")]
+    [HttpPut("many")]
+    public async Task<IActionResult> UpdateMany(UnitEditManyRequest request) =>
+        FromResult(await projects.EditUnitsAsync(request));
+
     [Authorize(Roles = "Builder")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, UnitRequest request) =>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Building2, CalendarDays, FileText, LandPlot, MapPin, Pencil, Plus } from "lucide-react";
 import { get } from "../../lib/api.js";
+import { useToast } from "../../components/Toast.jsx";
 import { inWords, money, num, plural, showDate, sqft } from "../../lib/format.js";
 import { attendanceByDay } from "../../lib/attendance.js";
 import { quotationNumber } from "../../lib/estimate.js";
@@ -16,6 +17,8 @@ import Tabs from "../../components/Tabs.jsx";
 import UnitGrid from "../../components/UnitGrid.jsx";
 import CostSplit from "../../components/CostSplit.jsx";
 import AddUnitsForm from "./AddUnitsForm.jsx";
+import BuildingUnitsForm from "./BuildingUnitsForm.jsx";
+import EditUnitsForm from "./EditUnitsForm.jsx";
 import ProjectForm from "./ProjectForm.jsx";
 import UnitForm from "./UnitForm.jsx";
 
@@ -32,7 +35,10 @@ export default function ProjectDetails() {
   const setTab = (name) => setParams(name === "Overview" ? {} : { tab: name.toLowerCase() }, { replace: true });
   const [addingUnits, setAddingUnits] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [oneUnit, setOneUnit] = useState(false);
+  const [addMode, setAddMode] = useState(null);       // "building", "range" or "one"; null = what suits the project
+  const [chosen, setChosen] = useState([]);           // unit ids ticked in the Units table
+  const [editingUnits, setEditingUnits] = useState(false);
+  const toast = useToast();
 
   // Everything about this one project, loaded together.
   const { data, loading, error, reload } = useLoad(async () => {
@@ -54,6 +60,11 @@ export default function ProjectDetails() {
   const { project, cost, units, purchases, expenses, attendance, sales, quote } = data;
   const sum = (list, pick) => list.reduce((total, row) => total + pick(row), 0);
   const openUnit = (u) => "/builder/units/" + u.unitId;
+  // Apartments are added a building at a time; row houses as a numbered row.
+  const mode = addMode || (project.projectType === "Row Houses" ? "range" : "building");
+  const ticked = units.filter((u) => chosen.includes(u.unitId));
+  const tick = (id) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  const allTicked = units.length > 0 && ticked.length === units.length;
 
   return (
     <>
@@ -138,25 +149,41 @@ export default function ProjectDetails() {
         <>
           {units.length === 0 ? (
             <div className="card">
-              <EmptyState icon={Building2} title="No units yet" text="Add many at once, e.g. “RH-01 to RH-20, 1,000 sq ft”."
+              <EmptyState icon={Building2} title="No units yet" text="Add a whole building at once (A-101 to D-1502), or a row like RH-01 to RH-20."
                 action={<button className="btn" onClick={() => setAddingUnits(true)}><Plus size={16} aria-hidden="true" />Add units</button>} />
             </div>
           ) : (
             <>
               <div className="card"><UnitGrid units={units} linkTo={openUnit} /></div>
+              {/* Tick units to change many at once */}
+              <div className="select-bar" aria-live="polite">
+                {ticked.length === 0
+                  ? <span className="muted small">Tick units to change their area, wing or floor all at once.</span>
+                  : <>
+                      <b>{plural(ticked.length, "unit")} ticked</b>
+                      <button className="btn btn-sm" onClick={() => setEditingUnits(true)}><Pencil size={14} aria-hidden="true" />Change them</button>
+                      <button className="btn-link small" onClick={() => setChosen([])}>Clear</button>
+                    </>}
+              </div>
               <div className="table-wrap">
                 <table>
                   <thead><tr>
+                    <th className="tick"><input type="checkbox" aria-label="Tick every unit" checked={allTicked}
+                      onChange={() => setChosen(allTicked ? [] : units.map((u) => u.unitId))} /></th>
                     <th>Unit</th><th>Type</th><th className="right">Area</th><th>Status</th><th>Buyer</th>
                     <th className="right">Total cost (₹)</th><th className="right">Sale price (₹)</th><th className="right">Profit (₹)</th>
                   </tr></thead>
                   <tbody>
                     {units.map((u) => (
-                      <tr key={u.unitId} {...clickableRow(() => navigate(openUnit(u)))} tabIndex={-1}>
+                      <tr key={u.unitId} {...clickableRow(() => navigate(openUnit(u)))} tabIndex={-1}
+                        className={chosen.includes(u.unitId) ? "ticked" : undefined}>
+                        <td className="tick" onClick={(e) => e.stopPropagation()}>
+                          <input type="checkbox" aria-label={"Tick " + u.unitNumber} checked={chosen.includes(u.unitId)} onChange={() => tick(u.unitId)} />
+                        </td>
                         {/* A real link too, so the unit can be opened in a new tab */}
-                        <td><Link className="row-link" to={openUnit(u)} onClick={(e) => e.stopPropagation()}>{u.unitNumber}</Link></td>
-                        <td>{u.unitType}{u.wing ? `, wing ${u.wing}` : ""}</td>
-                        <td className="right">{sqft(u.areaSqFt)}</td>
+                        <td className="nowrap"><Link className="row-link" to={openUnit(u)} onClick={(e) => e.stopPropagation()}>{u.unitNumber}</Link></td>
+                        <td className="nowrap">{u.unitType}{u.wing ? `, wing ${u.wing}` : ""}{u.floorNumber !== null ? `, floor ${u.floorNumber}` : ""}</td>
+                        <td className="right nowrap">{sqft(u.areaSqFt)}</td>
                         <td><Badge text={u.status} /></td>
                         <td>{u.buyerName || <span className="muted">—</span>}</td>
                         <td className="right">{num(u.totalCost)}</td>
@@ -167,7 +194,7 @@ export default function ProjectDetails() {
                       </tr>
                     ))}
                     <tr className="total">
-                      <td colSpan="2">{plural(units.length, "unit")}</td>
+                      <td colSpan="3">{plural(units.length, "unit")}</td>
                       <td className="right">{sqft(sum(units, (u) => u.areaSqFt))}</td>
                       <td colSpan="2" />
                       <td className="right">{num(sum(units, (u) => u.totalCost))}</td>
@@ -253,14 +280,22 @@ export default function ProjectDetails() {
 
       {addingUnits && (
         <Modal title="Add units" onClose={() => setAddingUnits(false)}>
-          {/* Most projects add a whole row at once; a shop or a corner flat is added alone */}
-          <div className="choice" role="group" aria-label="How many" style={{ marginBottom: 16 }}>
-            <button type="button" aria-pressed={!oneUnit} onClick={() => setOneUnit(false)}>Many at once</button>
-            <button type="button" aria-pressed={oneUnit} onClick={() => setOneUnit(true)}>One unit</button>
+          {/* A building of flats (A-101 ... D-1502), a numbered row (RH-01 ... RH-20), or one unit alone */}
+          <div className="choice" role="group" aria-label="How to add" style={{ marginBottom: 16 }}>
+            <button type="button" aria-pressed={mode === "building"} onClick={() => setAddMode("building")}>Whole building</button>
+            <button type="button" aria-pressed={mode === "range"} onClick={() => setAddMode("range")}>Number range</button>
+            <button type="button" aria-pressed={mode === "one"} onClick={() => setAddMode("one")}>One unit</button>
           </div>
-          {oneUnit
-            ? <UnitForm projectId={project.projectId} onCancel={() => setAddingUnits(false)} onSaved={unitsAdded} />
-            : <AddUnitsForm projectId={project.projectId} existing={units} onSaved={unitsAdded} />}
+          {mode === "one" && <UnitForm projectId={project.projectId} onCancel={() => setAddingUnits(false)} onSaved={unitsAdded} />}
+          {mode === "range" && <AddUnitsForm projectId={project.projectId} existing={units} onSaved={unitsAdded} />}
+          {mode === "building" && <BuildingUnitsForm projectId={project.projectId} existing={units} onSaved={unitsAdded} />}
+        </Modal>
+      )}
+
+      {editingUnits && (
+        <Modal title="Change many units" onClose={() => setEditingUnits(false)}>
+          <EditUnitsForm projectId={project.projectId} units={ticked} onCancel={() => setEditingUnits(false)}
+            onSaved={(message) => { toast(message); setEditingUnits(false); setChosen([]); reload(); }} />
         </Modal>
       )}
     </>

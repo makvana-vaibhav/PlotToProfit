@@ -366,6 +366,8 @@ async function flows(browser, stamp, made) {
   await b.click('.modal button:has-text("Pay ₹300")');
   await b.waitForSelector(".modal", { state: "detached" });
   await settle(b);
+  // The list reloads after the popup closes: wait up to 5s for the worker to leave it
+  await b.locator(`main button[aria-label="Pay ${workerName}"]`).waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check("after paying, the worker is no longer in Still owed", await b.locator(`main button[aria-label="Pay ${workerName}"]`).count() === 0);
 
   // F4: the builder sells RH-07
@@ -500,6 +502,78 @@ async function quotationFlow(browser, stamp, made) {
 
 // ---------- 3. Clean up through the API, newest first ----------
 
+async function buildingFlow(browser, stamp, made) {
+  console.log("\n-- F7 A whole building of flats, then changing many at once (builder, computer)");
+  const office = await browser.newContext(SIZES.computer);
+  const b = watch(await office.newPage());
+  await login(b, BUILDER);
+
+  // Add project starts with the quotations that are ready to become a project
+  await b.goto(APP + "/builder/projects");
+  await settle(b);
+  await b.click('main button:has-text("Add project")');
+  await b.waitForSelector(".modal .start-plan", { timeout: 5000 }).catch(() => {});
+  check("Add project offers to start from a quotation first", await b.locator(".modal .start-plan").isVisible());
+  // Not the quotation F6 is making into a project at the same time
+  const fromQuote = b.locator('.modal .start-plan a[href*="convert=1"]:not(:has-text("Smoke Quote"))').first();
+  if (await fromQuote.count()) {
+    await fromQuote.click();
+    await b.waitForSelector('.modal-head h3:has-text("Make it a project")', { timeout: 5000 }).catch(() => {});
+    check("an approved quotation there opens straight on “Make it a project”", await b.locator('.modal-head h3:has-text("Make it a project")').isVisible());
+    await b.click('.modal button:has-text("Cancel")');
+    await b.waitForSelector(".modal", { state: "detached" });
+    check("closing it takes ?convert=1 out of the address", !b.url().includes("convert"));
+  }
+
+  const project = await api("POST", "/projects", made.builderToken,
+    { projectName: `Smoke Apartments ${stamp}`, projectType: "Apartments", landPrice: 1000000, status: "Planning" });
+  made.building = project.data.id;
+  await b.goto(APP + `/builder/projects/${made.building}?tab=units`);
+  await settle(b);
+  await b.click('main button:has-text("Add units")');
+  check("an apartment project adds a whole building by default",
+    (await b.getAttribute('.modal button:has-text("Whole building")', "aria-pressed")) === "true");
+  await b.fill('.modal input[name="wings"]', "A, B, C, D");
+  await b.fill('.modal input[name="fromFloor"]', "1");
+  await b.fill('.modal input[name="toFloor"]', "15");
+  await b.fill('.modal input[name="count0"]', "1");
+  await b.fill('.modal input[name="area0"]', "1050");
+  await b.click('.modal button:has-text("Another size of flat")');
+  await b.fill('.modal input[name="count1"]', "1");
+  await b.fill('.modal input[name="area1"]', "1350");
+  const preview = await b.locator(".modal .live-result").innerText();
+  check("the preview reads A-101 to D-1502, 120 flats", preview.includes("A-101") && preview.includes("D-1502") && preview.includes("120 flats"), preview.replace(/\s+/g, " "));
+  check("each floor shows its flats and sizes", preview.includes("A-101 (1,050 sq ft), A-102 (1,350 sq ft)"), preview.replace(/\s+/g, " "));
+  await b.click('.modal button:has-text("Add 120 flats")');
+  await b.waitForSelector(".modal", { state: "detached" });
+  await b.waitForFunction(() => document.querySelectorAll("main tbody tr:not(.total)").length === 120, null, { timeout: 8000 }).catch(() => {});
+  check("add 4 wings × 15 floors × 2 flats in one go", (await b.locator("main tbody tr:not(.total)").count()) === 120);
+
+  // The same numbers again are refused before anything is sent
+  await b.click('main button:has-text("Add units")');
+  await b.fill('.modal input[name="wings"]', "D");
+  await b.fill('.modal input[name="toFloor"]', "1");
+  check("numbers that exist are pointed out while typing", await b.locator('.modal .error-text:has-text("already exist")').isVisible());
+  await b.click('.modal [aria-label="Close"]');
+  await b.waitForSelector(".modal", { state: "detached" });
+
+  // Tick two flats and change their area together
+  await b.check('input[aria-label="Tick A-101"]');
+  await b.check('input[aria-label="Tick A-102"]');
+  check("ticking shows how many are ticked", await shows(b, "2 units ticked"));
+  await b.click('main button:has-text("Change them")');
+  await b.fill('.modal input[name="areaSqFt"]', "1200");
+  await b.click('.modal button:has-text("Change 2 units")');
+  await b.waitForSelector(".modal", { state: "detached" });
+  const units = (await api("GET", `/units?projectId=${made.building}`, made.builderToken)).data;
+  const area = (n) => units.find((u) => u.unitNumber === n).areaSqFt;
+  check("both ticked flats are now 1,200 sq ft, the others unchanged",
+    area("A-101") === 1200 && area("A-102") === 1200 && area("A-201") === 1050 && area("B-102") === 1350,
+    `A-101 ${area("A-101")}, A-102 ${area("A-102")}, A-201 ${area("A-201")}`);
+  check("the ticks clear after saving", (await b.locator('main tbody input[type="checkbox"]:checked').count()) === 0);
+  await office.close();
+}
+
 async function cleanUp(made) {
   console.log("\n-- Clean up");
   const B = made.builderToken;
@@ -511,6 +585,10 @@ async function cleanUp(made) {
     await del(`/projects/${made.quotationProject}`);
   }
   if (made.quotation) await del(`/quotations/${made.quotation}`);
+  if (made.building) {
+    for (const u of (await api("GET", `/units?projectId=${made.building}`, B)).data) await del(`/units/${u.unitId}`);
+    await del(`/projects/${made.building}`);
+  }
 
   if (made.sale) {
     for (const p of (await api("GET", `/sales/${made.sale}/payments`, B)).data) await del(`/sale-payments/${p.salePaymentId}`);
@@ -568,7 +646,8 @@ async function main() {
     await together(
       tour(browser, ids, "computer", "builder"), tour(browser, ids, "phone", "builder"),
       tour(browser, ids, "computer", "supervisor"), tour(browser, ids, "phone", "supervisor"),
-      signUpFlow(browser, stamp), flows(browser, stamp, made), quotationFlow(browser, stamp, made));
+      signUpFlow(browser, stamp), flows(browser, stamp, made), quotationFlow(browser, stamp, made),
+      buildingFlow(browser, stamp, made));
   } finally {
     await browser.close();
     await cleanUp(made);

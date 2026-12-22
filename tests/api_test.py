@@ -126,6 +126,7 @@ def main():
     made = {}   # what this run created, for the clean-up at the end
     try:
         run_flows(stamp, made)
+        run_building(stamp, made)
         run_quotations(stamp, made)
         run_second_builder(stamp, made)
     except Exception as e:          # report and still clean up
@@ -354,6 +355,54 @@ def run_flows(stamp, made):
     made["builder"] = B
 
 
+def run_building(stamp, made):
+    """A whole building at once (4 wings x 15 floors x 2 flats), then changing many units together."""
+    B = made["builder"]
+    print("\n-- A whole building, and changing many units at once")
+    p = expect("add an apartment project", "POST", "/api/projects", 200,
+               {"projectName": f"API Test Apartments {stamp}", "projectType": "Apartments", "landPrice": 1000000, "status": "Planning"}, B)
+    A = p["id"]
+    try:
+        flats = [{"unitNumber": f"{w}-{f}{n:02d}", "unitType": "Flat", "wing": w, "floorNumber": f, "areaSqFt": 1050 if n == 1 else 1350}
+                 for w in "ABCD" for f in range(1, 16) for n in (1, 2)]
+        expect("add A-101 ... D-1502, 120 flats in one go", "POST", "/api/units/many", 200, {"projectId": A, "units": flats}, B,
+               test=message("120 units added."))
+        units = expect("each flat has its own wing, floor and size", "GET", f"/api/units?projectId={A}", 200, token=B,
+                       test=lambda d: len(d) == 120 and find(d, unitNumber="C-702")["wing"] == "C"
+                       and find(d, unitNumber="C-702")["floorNumber"] == 7 and find(d, unitNumber="C-702")["areaSqFt"] == 1350
+                       and find(d, unitNumber="A-1501")["areaSqFt"] == 1050)
+        expect("a number already in the project: none are added", "POST", "/api/units/many", 400,
+               {"projectId": A, "units": [{"unitNumber": "E-101", "unitType": "Flat", "areaSqFt": 900},
+                                          {"unitNumber": "A-101", "unitType": "Flat", "areaSqFt": 900}]}, B,
+               test=message("Unit A-101 already exists in this project. No units were added."))
+        expect("the same number twice in the list: none are added", "POST", "/api/units/many", 400,
+               {"projectId": A, "units": [{"unitNumber": "E-101", "unitType": "Flat", "areaSqFt": 900}] * 2}, B,
+               test=message("Unit E-101 is in the list twice. No units were added."))
+        expect("a flat without an area is refused", "POST", "/api/units/many", 400,
+               {"projectId": A, "units": [{"unitNumber": "E-101", "unitType": "Flat", "areaSqFt": 0}]}, B)
+        expect("more than 500 at a time is refused", "POST", "/api/units/many", 400,
+               {"projectId": A, "units": [{"unitNumber": f"Z-{i}", "unitType": "Flat", "areaSqFt": 900} for i in range(501)]}, B)
+        expect("still 120 flats", "GET", f"/api/units?projectId={A}", 200, token=B, test=lambda d: len(d) == 120)
+
+        wing_a = [u["unitId"] for u in units if u["wing"] == "A"]
+        expect("change the area of wing A's 30 flats at once", "PUT", "/api/units/many", 200,
+               {"projectId": A, "unitIds": wing_a, "areaSqFt": 1100}, B, test=message("30 units updated."))
+        expect("wing A is 1,100 sq ft; the floors and wing B stay", "GET", f"/api/units?projectId={A}", 200, token=B,
+               test=lambda d: all(u["areaSqFt"] == 1100 for u in d if u["wing"] == "A")
+               and find(d, unitNumber="A-702")["floorNumber"] == 7 and find(d, unitNumber="B-101")["areaSqFt"] == 1050)
+        expect("nothing filled in is refused", "PUT", "/api/units/many", 400, {"projectId": A, "unitIds": wing_a}, B,
+               test=message("Fill in what to change: the type, wing, floor or area."))
+        row_house = call("GET", f"/api/units?projectId={made['project']}", token=B)[1][0]["unitId"]
+        expect("a unit of another project is refused, and nothing changes", "PUT", "/api/units/many", 400,
+               {"projectId": A, "unitIds": [wing_a[0], row_house], "floorNumber": 3}, B, test=message("Unit not found."))
+        expect("the row house and A-101 are as they were", "GET", f"/api/units?projectId={A}", 200, token=B,
+               test=lambda d: find(d, unitNumber="A-101")["floorNumber"] == 1)
+    finally:
+        for u in call("GET", f"/api/units?projectId={A}", token=B)[1] or []:
+            call("DELETE", f"/api/units/{u['unitId']}", token=B)
+        expect("delete the apartment project and its flats", "DELETE", f"/api/projects/{A}", 200, token=B)
+
+
 def clean_up(made):
     """Deletes what this run created, newest first; this also tests the delete rules."""
     B = made.get("builder")
@@ -539,6 +588,8 @@ def run_second_builder(stamp, made):
         ("POST", "units", a_unit), ("PUT", f"units/{unit}", a_unit), ("DELETE", f"units/{free}", None),
         ("POST", "units/bulk", {"projectId": P, "prefix": "X-", "fromNumber": 1, "toNumber": 2, "unitType": "Shop", "areaSqFt": 10}),
         ("PUT", f"units/{unit}/status", {"status": "Sold"}),
+        ("POST", "units/many", {"projectId": P, "units": [{"unitNumber": "X-1", "unitType": "Shop", "areaSqFt": 10}]}),
+        ("PUT", "units/many", {"projectId": P, "unitIds": [unit], "areaSqFt": 10}),
         ("PUT", f"materials/{material}", {"materialName": "x", "measureUnit": "Bag"}), ("DELETE", f"materials/{material}", None),
         ("POST", "purchases", a_purchase), ("PUT", f"purchases/{purchase}", a_purchase), ("DELETE", f"purchases/{purchase}", None),
         ("POST", "expenses", an_expense), ("PUT", f"expenses/{expense}", an_expense), ("DELETE", f"expenses/{expense}", None),
