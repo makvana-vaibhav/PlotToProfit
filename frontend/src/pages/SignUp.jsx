@@ -10,7 +10,7 @@ import PasswordField from "../components/PasswordField.jsx";
 
 // S29 Sign up, in two steps: the details, then the code sent to their email. A new builder goes straight
 // to an empty dashboard and sees only their own projects.
-// Supervisors don't sign up: their builder adds them under Users.
+// Accountants and supervisors don't sign up: their builder adds them under Users.
 export default function SignUp() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ fullName: "", phoneNumber: "", email: "", password: "", again: "" });
@@ -105,7 +105,7 @@ export default function SignUp() {
         <button className="btn btn-block" disabled={busy}>{busy ? "Sending the code…" : "Send code"}</button>
       </form>
       <p className="login-other">Have an account? <Link to="/login">Log in</Link></p>
-      <p className="login-other muted small">Supervisor? You don't need to sign up. Ask your builder for your login.</p>
+      <p className="login-other muted small">Accountant or supervisor? You don't need to sign up. Ask your builder for your login.</p>
     </AuthLayout>
   );
 }

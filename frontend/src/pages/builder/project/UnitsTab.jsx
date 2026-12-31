@@ -1,0 +1,153 @@
+import { Fragment, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Building2, Pencil, Plus } from "lucide-react";
+import { groupByFloor } from "../../../lib/building.js";
+import { profitName } from "../../../lib/costs.js";
+import { useFilters } from "../../../lib/filters.js";
+import { floorName, num, plural, sqft, tidy, unitKind } from "../../../lib/format.js";
+import { clickableRow } from "../../../lib/rows.js";
+import { inArea, isBuilder } from "../../../lib/session.js";
+import { useToast } from "../../../components/Toast.jsx";
+import Badge from "../../../components/Badge.jsx";
+import EmptyState from "../../../components/EmptyState.jsx";
+import Modal from "../../../components/Modal.jsx";
+import UnitGrid, { UnitLegend } from "../../../components/UnitGrid.jsx";
+import EditUnitsForm from "./EditUnitsForm.jsx";
+
+// Every unit, under its building and floor: the brick wall first, then the table with cost and price.
+// The builder can tick units (or a whole floor) and change them together.
+export default function UnitsTab({ project, buildings, units, reload }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [{ building }, setFilter] = useFilters({ building: "" }); // one building, or "" for all
+  const [chosen, setChosen] = useState([]);                       // unit ids ticked
+  const [changing, setChanging] = useState(false);
+  const builder = isBuilder();
+
+  if (units.length === 0) {
+    return (
+      <div className="card">
+        <EmptyState icon={Building2} title="No units yet" text="Units are made together with their building: how many floors, and what is on each."
+          action={builder && <Link className="btn" to={`/builder/projects/${project.projectId}/buildings/new`}><Plus size={16} aria-hidden="true" />Add a building</Link>} />
+      </div>
+    );
+  }
+
+  const openUnit = (u) => inArea("/units/" + u.unitId);
+  const shownBuildings = buildings.filter((b) => b.unitCount > 0 && (!building || String(b.buildingId) === building));
+  const shown = units.filter((u) => shownBuildings.some((b) => b.buildingId === u.buildingId));
+  const isHouses = (u) => buildings.find((b) => b.buildingId === u.buildingId).buildingType === "Row Houses";
+  const ticked = shown.filter((u) => chosen.includes(u.unitId));
+  const sum = (pick) => shown.reduce((t, u) => t + (pick(u) || 0), 0);
+  const columns = builder ? 9 : 7;
+
+  // Ticks all of these units, or takes the ticks off when they are all ticked already
+  const allTicked = (list) => list.every((u) => chosen.includes(u.unitId));
+  function tick(list) {
+    const ids = list.map((u) => u.unitId);
+    setChosen(allTicked(list) ? chosen.filter((id) => !ids.includes(id)) : [...new Set([...chosen, ...ids])]);
+  }
+
+  return (
+    <>
+      {buildings.length > 1 && (
+        <div className="toolbar">
+          <div className="choice" role="group" aria-label="Building">
+            <button type="button" aria-pressed={!building} onClick={() => setFilter("building", "")}>All</button>
+            {buildings.map((b) => (
+              <button key={b.buildingId} type="button" aria-pressed={building === String(b.buildingId)} onClick={() => setFilter("building", String(b.buildingId))}>{b.buildingName}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        {shownBuildings.map((b) => (
+          <div key={b.buildingId} className="wall-block">
+            {buildings.length > 1 && <h4>{b.buildingName}</h4>}
+            <UnitGrid units={units.filter((u) => u.buildingId === b.buildingId)} linkTo={openUnit} legend={shownBuildings.length === 1} />
+          </div>
+        ))}
+        {shownBuildings.length > 1 && <UnitLegend units={shown} />}
+      </div>
+
+      {/* Tick units to change many at once */}
+      {builder && (
+        <div className="select-bar" aria-live="polite">
+          {ticked.length === 0
+            ? <span className="muted small">Tick units, or a whole floor, to change their size or price together.</span>
+            : <>
+                <b>{plural(ticked.length, "unit")} ticked</b>
+                <button type="button" className="btn btn-sm" onClick={() => setChanging(true)}><Pencil size={14} aria-hidden="true" />Change them</button>
+                <button type="button" className="btn-link small" onClick={() => setChosen([])}>Clear</button>
+              </>}
+        </div>
+      )}
+
+      <div className="table-wrap">
+        <table>
+          <thead><tr>
+            {builder && <th className="tick"><input type="checkbox" aria-label="Tick every unit" checked={allTicked(shown)} onChange={() => tick(shown)} /></th>}
+            <th>Unit</th><th>Kind</th><th className="right">Area</th><th>Status</th>
+            <th className="right">Cost (₹)</th><th className="right">Asking (₹)</th><th className="right">Sold for (₹)</th>
+            {builder && <th className="right">{profitName([project])} (₹)</th>}
+          </tr></thead>
+          <tbody>
+            {shownBuildings.map((b) => groupByFloor(units.filter((u) => u.buildingId === b.buildingId)).map((group) => {
+              // A row house has no floor. A flat without one comes from before version 2: say so, so it gets one
+              const floor = group.floor != null ? floorName(group.floor) : b.buildingType !== "Row Houses" && "floor not set";
+              const name = [b.buildingName, floor].filter(Boolean).join(", ");
+              return (
+                <Fragment key={b.buildingId + "-" + group.floor}>
+                  <tr className="group">
+                    {builder && <td className="tick"><input type="checkbox" aria-label={"Tick " + name} checked={allTicked(group.units)} onChange={() => tick(group.units)} /></td>}
+                    <th colSpan={columns - (builder ? 1 : 0)} scope="rowgroup">{name}</th>
+                  </tr>
+                  {group.units.map((u) => (
+                    <tr key={u.unitId} {...clickableRow(() => navigate(openUnit(u)))} tabIndex={-1} className={"clickable" + (chosen.includes(u.unitId) ? " ticked" : "")}>
+                      {builder && (
+                        <td className="tick" onClick={(e) => e.stopPropagation()}>
+                          <input type="checkbox" aria-label={"Tick " + u.unitNumber} checked={chosen.includes(u.unitId)} onChange={() => tick([u])} />
+                        </td>
+                      )}
+                      {/* A real link too, so the unit can be opened in a new tab */}
+                      <td className="nowrap"><Link className="row-link" to={openUnit(u)} onClick={(e) => e.stopPropagation()}>{u.unitNumber}</Link></td>
+                      <td>{unitKind(u)}</td>
+                      <td className="right nowrap">{sqft(u.areaSqFt)}</td>
+                      <td><Badge text={u.status} />{u.buyerName && <div className="muted small">{u.buyerName}</div>}</td>
+                      <td className="right">{num(tidy(u.totalCost))}</td>
+                      <td className="right">{u.askingPrice ? num(u.askingPrice) : <span className="muted">—</span>}</td>
+                      <td className="right">{u.salePrice ? num(u.salePrice) : <span className="muted">—</span>}</td>
+                      {builder && (
+                        <td className={"right " + (u.profit < 0 ? "red-text" : u.profit > 0 ? "green-text" : "")}>
+                          {u.profit == null ? <span className="muted">—</span> : num(tidy(u.profit))}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </Fragment>
+              );
+            }))}
+            <tr className="total">
+              <td colSpan={builder ? 3 : 2}>{plural(shown.length, "unit")}</td>
+              <td className="right nowrap">{sqft(sum((u) => u.areaSqFt))}</td>
+              <td />
+              <td className="right">{num(tidy(sum((u) => u.totalCost)))}</td>
+              <td className="right">{num(sum((u) => u.askingPrice))}</td>
+              <td className="right">{num(sum((u) => u.salePrice))}</td>
+              {builder && <td className="right">{num(tidy(sum((u) => u.profit)))}</td>}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {changing && (
+        <Modal title="Change many units" onClose={() => setChanging(false)}>
+          <EditUnitsForm projectId={project.projectId} units={ticked} hasFloors={ticked.every((u) => !isHouses(u))}
+            onCancel={() => setChanging(false)}
+            onSaved={(message) => { toast(message); setChanging(false); setChosen([]); reload(); }} />
+        </Modal>
+      )}
+    </>
+  );
+}

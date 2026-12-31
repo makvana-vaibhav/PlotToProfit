@@ -3,13 +3,12 @@
 // Units use the colours of the unit wall: Booked is ochre, Sold is brick.
 
 const COLOURS = {
-  Sold: "brick", Booked: "ochre", Available: "grey",
-  Planning: "grey", "Under Construction": "ochre", Completed: "green",
+  Sold: "sold", Booked: "ochre", Available: "grey",
+  Planning: "grey", Planned: "grey", "Under Construction": "ochre", Completed: "green",
+  "Not Applied": "grey", Applied: "blue", Approved: "green", Rejected: "red",
   Present: "green", "Half Day": "ochre", Absent: "red",
   Advance: "ochre", Wage: "blue",
-  Active: "green", Inactive: "grey",
-  Paid: "green", Due: "red",
-  Draft: "grey", Approved: "green", Converted: "blue"
+  Active: "green", Inactive: "grey"
 };
 
 export default function Badge({ text, colour }) {

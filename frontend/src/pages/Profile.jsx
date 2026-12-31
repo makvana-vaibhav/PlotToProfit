@@ -11,7 +11,7 @@ import Status from "../components/Status.jsx";
 
 const EMPTY = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
-// S25 My profile: name, phone, email and project; add or change the email; change password. Same page for both roles.
+// My profile: name, phone, email and project; add or change the email; change password. Same page for every role.
 export default function Profile() {
   const navigate = useNavigate();
   const toast = useToast();

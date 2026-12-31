@@ -1,3 +1,4 @@
+import { tidy } from "../lib/format.js";
 import Money from "./Money.jsx";
 
 // One figure in a .kpis strip: a label, the amount, and a short note under it.
@@ -11,7 +12,7 @@ export default function StatTile({ label, icon: Icon, value, count, note, tone, 
     <div className={"kpi" + (closing ? " closing" : "")}>
       <div className="label">{Icon && <Icon size={16} aria-hidden="true" />}{label}</div>
       <div className={"value" + (tone ? ` ${tone}-text` : "")}>
-        {count !== undefined ? count : <Money value={value} countUp={countUp} />}
+        {count !== undefined ? count : <Money value={tidy(value)} countUp={countUp} />}
       </div>
       {note && <div className="note">{note}</div>}
     </div>

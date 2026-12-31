@@ -10,7 +10,7 @@ function isInside(path, to, end) {
 }
 const isActive = (path, link) => isInside(path, link.to, link.end) || link.also?.some((to) => isInside(path, to));
 
-// The frame around every page, for both roles. "menu" comes from lib/menus.js.
+// The frame around every page, for every role. "menu" comes from lib/menus.js.
 //
 // - Computers: a menu down the left side, in groups, with the user and "Log out" at the bottom.
 // - Phones and tablets: a top bar with the logo and the avatar, and the menu as tab buttons
@@ -21,8 +21,8 @@ export default function AppLayout({ menu }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const user = getUser();
-  // A supervisor's project goes under their name; the builder's role does.
-  const subtitle = user.role === "Supervisor" ? user.projectName : "Builder";
+  // Under the name: a supervisor's project, or the role of the others
+  const subtitle = user.role === "Supervisor" ? user.projectName : user.role;
 
   function logout() {
     clearSession();

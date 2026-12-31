@@ -49,14 +49,20 @@ export default function UnitGrid({ units, linkTo, compact, legend = true }) {
         ))}
       </div>
 
-      {legend && (
-        <div className="wall-legend">
-          <span><i aria-hidden="true" /><b>{count("Available")}</b> available</span>
-          <span><i className="Booked" aria-hidden="true" /><b>{count("Booked")}</b> booked</span>
-          <span><i className="Sold" aria-hidden="true" /><b>{count("Sold")}</b> sold</span>
-          <span className="muted">of {plural(units.length, "unit")}</span>
-        </div>
-      )}
+      {legend && <UnitLegend units={units} />}
+    </div>
+  );
+}
+
+// What the colours mean, with how many units have each one
+export function UnitLegend({ units }) {
+  const count = (status) => units.filter((u) => u.status === status).length;
+  return (
+    <div className="wall-legend">
+      <span><i aria-hidden="true" /><b>{count("Available")}</b> available</span>
+      <span><i className="Booked" aria-hidden="true" /><b>{count("Booked")}</b> booked</span>
+      <span><i className="Sold" aria-hidden="true" /><b>{count("Sold")}</b> sold</span>
+      <span className="muted">of {plural(units.length, "unit")}</span>
     </div>
   );
 }

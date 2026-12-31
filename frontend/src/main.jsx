@@ -1,20 +1,23 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import App from "./App.jsx";
 import { ToastProvider } from "./components/Toast.jsx";
 // Anek Latin (with its narrow widths, and the ₹ sign), stored with the app instead of loaded from Google.
 import "@fontsource-variable/anek-latin/wdth.css";
 import "./styles.css";
 
-// Starting point of the app: React draws <App /> inside <div id="root"> in index.html.
-// BrowserRouter gives us page URLs, ToastProvider gives every page the small pop-up messages.
+// The router gives us page URLs. All the pages are listed in App.jsx, so it has just this one entry.
+// (createBrowserRouter instead of <BrowserRouter>, because only it can ask before leaving a page
+// with unsaved work: see lib/useLeaveWarning.js.)
+const router = createBrowserRouter([{ path: "*", element: <App /> }]);
+
+// Starting point of the app: React draws it inside <div id="root"> in index.html.
+// ToastProvider gives every page the small pop-up messages.
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <BrowserRouter>
-      <ToastProvider>
-        <App />
-      </ToastProvider>
-    </BrowserRouter>
+    <ToastProvider>
+      <RouterProvider router={router} />
+    </ToastProvider>
   </StrictMode>
 );

@@ -1,22 +1,26 @@
 import { Link } from "react-router-dom";
 import { BarChart3, Download, Printer } from "lucide-react";
 import { get } from "../../lib/api.js";
+import { profitName, SO_FAR_NOTE } from "../../lib/costs.js";
 import { downloadCsv } from "../../lib/csv.js";
 import { useFilters } from "../../lib/filters.js";
-import { num, plural, showDate, today } from "../../lib/format.js";
+import { num, plural, showDate, tidy, today } from "../../lib/format.js";
+import { isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
+import CashStatement, { CASH_LINES } from "../../components/CashStatement.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Status from "../../components/Status.jsx";
 import Tabs from "../../components/Tabs.jsx";
 
-// The five reports (DOCS/04_Build_Plan.md section 5.4). Each one says:
+// The reports. Each one says:
 //   path     - which API to call
+//   builderOnly - has the profit in it, so an accountant doesn't get it
 //   filters  - which filters it uses: "project" (needProject = one project must be picked), "dates"
 //   columns  - label, value(row), and type: "money" (₹ in the heading, added up in the total row),
 //              "count" (added up), "date", or plain text. A column with keep: true is never added up.
 const REPORTS = [
   {
-    key: "project-cost", name: "Project cost", path: "/reports/project-cost", filters: ["project"],
+    key: "project-cost", name: "Project cost", builderOnly: true, path: "/reports/project-cost", filters: ["project"],
     text: "What each project cost, split into land, materials, labour and other, and what it sold for.",
     columns: [
       { label: "Project", value: (r) => r.projectName },
@@ -33,10 +37,11 @@ const REPORTS = [
     ]
   },
   {
-    key: "unit-cost", name: "Unit cost & profit", path: "/reports/unit-cost", filters: ["project"], needProject: true,
-    text: "Every unit: its own costs, its share of the common costs, its total cost, sale price and profit.",
+    key: "unit-cost", name: "Unit cost & profit", builderOnly: true, path: "/reports/unit-cost", filters: ["project"], needProject: true,
+    text: "Every unit: its own costs, its share of its building and of the project, its total cost, sale price and profit.",
     columns: [
       { label: "Unit", value: (r) => r.unitNumber },
+      { label: "Building", value: (r) => r.buildingName },
       { label: "Status", value: (r) => r.status },
       { label: "Area (sq ft)", value: (r) => r.areaSqFt, type: "count" },
       { label: "Land", value: (r) => r.landCost, type: "money" },
@@ -44,7 +49,8 @@ const REPORTS = [
       { label: "Labour", value: (r) => r.labourCost, type: "money" },
       { label: "Other", value: (r) => r.otherCost, type: "money" },
       { label: "Own costs", value: (r) => r.ownCost, type: "money" },
-      { label: "Common share", value: (r) => r.commonShare, type: "money" },
+      { label: "Building share", value: (r) => r.buildingShare, type: "money" },
+      { label: "Project share", value: (r) => r.commonShare, type: "money" },
       { label: "Total cost", value: (r) => r.totalCost, type: "money" },
       { label: "Sale price", value: (r) => r.salePrice, type: "money" },
       { label: "Profit", value: (r) => r.profit, type: "money" }
@@ -93,18 +99,31 @@ const REPORTS = [
       { label: "Balance", value: (r) => r.balance, type: "money" },
       { label: "Last payment", value: (r) => r.lastPaymentDate, type: "date" }
     ]
+  },
+  {
+    // One statement instead of a table: the page draws it with CashStatement
+    key: "cash", name: "Cash", path: "/reports/cash", filters: [], statement: true,
+    text: "All the money that came in and went out, and the cash that should be in hand now.",
+    columns: [{ label: "Line", value: (r) => r.label }, { label: "Amount", value: (r) => r.amount, type: "money" }]
   }
 ];
 
-const isNumber = (c) => c.type === "money" || c.type === "count";
-const heading = (c) => c.label + (c.type === "money" ? " (₹)" : "");
-const show = (c, value) => (value == null ? "—" : c.type === "date" ? showDate(value) : isNumber(c) ? num(value) : value);
+// The cash statement as rows, for the CSV file: money that went out is written with a minus
+const cashRows = (cash) => [
+  ...CASH_LINES.map((l) => ({ label: l.label, amount: l.sign * cash[l.field] })),
+  { label: "Cash in hand", amount: cash.cashInHand },
+  { label: "Loans still to repay", amount: cash.loanBalance }
+];
 
-// S17 Reports: pick a report and its filters; print it or export it to CSV (opens in Excel).
+const isNumber = (c) => c.type === "money" || c.type === "count";
+const show = (c, value) => (value == null ? "—" : c.type === "date" ? showDate(value) : isNumber(c) ? num(tidy(value)) : value);
+
+// Reports: pick a report and its filters; print it or export it to CSV (opens in Excel).
 // The report and the filters are in the address, so a report can be linked (the dashboard links Buyer dues).
 export default function Reports() {
-  const [filters, setFilter] = useFilters({ report: "project-cost", projectId: "", from: "", to: "" });
-  const report = REPORTS.find((r) => r.key === filters.report) || REPORTS[0];
+  const mine = REPORTS.filter((r) => isBuilder() || !r.builderOnly);
+  const [filters, setFilter] = useFilters({ report: mine[0].key, projectId: "", from: "", to: "" });
+  const report = mine.find((r) => r.key === filters.report) || mine[0];
 
   const { data: projects, error: projectsError } = useLoad(() => get("/projects"), []);
   // Unit cost needs one project: the one picked, or the first
@@ -118,14 +137,19 @@ export default function Reports() {
       projectId: report.filters.includes("project") ? projectId : "",
       from: report.filters.includes("dates") ? filters.from : "",
       to: report.filters.includes("dates") ? filters.to : ""
-    }).then((list) => ({ key: report.key, rows: list })) : Promise.resolve(null)),
+    }).then((answer) => ({ key: report.key, cash: answer, rows: report.statement ? cashRows(answer) : answer })) : Promise.resolve(null)),
     [report.key, projectId, filters.from, filters.to, ready]
   );
   const rows = data?.key === report.key ? data.rows : null;
   const noProjects = report.needProject && projects?.length === 0;
 
+  // The profit of a project still being built is only "so far": the heading says it, and the line under the title why
+  const profitHeading = profitName((projects || []).filter((p) => !projectId || String(p.projectId) === String(projectId)));
+  const heading = (c) => (c.label === "Profit" ? profitHeading : c.label) + (c.type === "money" ? " (₹)" : "");
+  const soFar = report.builderOnly && profitHeading !== "Profit";
+
   const projectName = projects?.find((p) => String(p.projectId) === String(projectId))?.projectName;
-  const subtitle = [
+  const subtitle = report.statement ? `As on ${showDate(today())}` : [
     report.filters.includes("project") && (projectName || "All projects"),
     report.filters.includes("dates") && (filters.from || filters.to
       ? `${filters.from ? showDate(filters.from) : "the start"} to ${filters.to ? showDate(filters.to) : showDate(today())}`
@@ -150,11 +174,13 @@ export default function Reports() {
         <button className="btn btn-light no-print" onClick={() => window.print()} disabled={!rows?.length}><Printer size={16} aria-hidden="true" />Print</button>
       </div>
 
-      <Tabs tabs={REPORTS.map((r) => r.name)} value={report.name}
-        onChange={(name) => setFilter("report", REPORTS.find((r) => r.name === name).key)} />
-      <p className="muted no-print" style={{ marginTop: -6 }}>{report.text}</p>
+      <Tabs tabs={mine.map((r) => r.name)} value={report.name}
+        onChange={(name) => setFilter("report", mine.find((r) => r.name === name).key)} />
+      <p className="muted" style={{ marginTop: -6 }}>
+        <span className="no-print">{report.text} </span>{soFar && `Profit so far is ${SO_FAR_NOTE}.`}
+      </p>
 
-      <div className="toolbar">
+      {report.filters.length > 0 && <div className="toolbar">
         {report.filters.includes("project") && (
           <label>Project
             <select name="projectId" value={projectId} onChange={(e) => setFilter("projectId", e.target.value)}>
@@ -173,15 +199,17 @@ export default function Reports() {
             </label>
           </>
         )}
-      </div>
+      </div>}
 
       {noProjects ? (
         <div className="card">
           <EmptyState icon={BarChart3} title="No projects yet" text="This report needs a project with units."
             action={<Link to="/builder/projects?add=1" className="btn">Add project</Link>} />
         </div>
-      ) : !rows ? <Status loading={(loading || !projects) && !projectsError} error={error || projectsError} /> : (
-        <div className="table-wrap">
+      ) : !rows ? <Status loading={(loading || !projects) && !projectsError} error={error || projectsError} /> : report.statement ? (
+        <div className="card narrow"><CashStatement cash={data.cash} /></div>
+      ) : (
+        <div className="table-wrap report-table">
           <table>
             <thead><tr>{report.columns.map((c) => <th key={c.label} className={isNumber(c) ? "right" : ""}>{heading(c)}</th>)}</tr></thead>
             <tbody>
@@ -199,7 +227,7 @@ export default function Reports() {
                 <tr className="total">
                   {report.columns.map((c, j) => (
                     <td key={c.label} className={isNumber(c) ? "right" : ""}>
-                      {j === 0 ? `Total, ${plural(rows.length, "row")}` : isNumber(c) && !c.keep ? num(rows.reduce((t, r) => t + (c.value(r) || 0), 0)) : ""}
+                      {j === 0 ? `Total, ${plural(rows.length, "row")}` : isNumber(c) && !c.keep ? num(tidy(rows.reduce((t, r) => t + (c.value(r) || 0), 0))) : ""}
                     </td>
                   ))}
                 </tr>

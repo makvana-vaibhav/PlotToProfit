@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CalendarDays, CircleAlert, HandCoins, House, MapPin, Pencil, Phone, Plus, Printer, Stamp, Trash2 } from "lucide-react";
 import { del, get, post, put } from "../../lib/api.js";
-import { money, num, plural, showDate, today } from "../../lib/format.js";
+import { profitName, SO_FAR_NOTE, stillBuilding } from "../../lib/costs.js";
+import { money, num, plural, showDate, tidy, today } from "../../lib/format.js";
+import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { useToast } from "../../components/Toast.jsx";
 import Badge from "../../components/Badge.jsx";
@@ -15,8 +17,9 @@ import SaleForm from "./SaleForm.jsx";
 
 const MODES = ["Cash", "UPI", "Bank", "Cheque", "Loan"];
 
-// S16 Sale details: the buyer, the price, every payment received and the balance.
+// Sale details: the buyer, the price, every payment received and the balance.
 // Add payment as money comes in; Mark as sold when the sale deed is registered.
+// An accountant adds payments, but does not change the sale, delete a payment or see the profit.
 export default function SaleDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -27,12 +30,17 @@ export default function SaleDetails() {
 
   const { data, loading, error, reload } = useLoad(async () => {
     const sale = await get("/sales/" + id);
-    const [payments, unit] = await Promise.all([get(`/sales/${id}/payments`), get("/units/" + sale.unitId)]);
-    return { sale, payments, unit };
+    const [payments, unit, project] = await Promise.all([
+      get(`/sales/${id}/payments`),
+      get("/units/" + sale.unitId),
+      get("/projects/" + sale.projectId)
+    ]);
+    return { sale, payments, unit, project };
   }, [id]);
 
   if (!data) return <Status loading={loading} error={error} />;
-  const { sale, payments, unit } = data;
+  const { sale, payments, unit, project } = data;
+  const builder = isBuilder();
 
   async function markSold() {
     if (!window.confirm(`Mark ${sale.unitNumber} as sold? Do this when the sale deed is registered.`)) return;
@@ -64,7 +72,7 @@ export default function SaleDetails() {
         <div>
           <h1>{sale.unitNumber}, {sale.buyerName}<Badge text={sale.unitStatus} /></h1>
           <div className="meta">
-            <span><House size={16} aria-hidden="true" /><span><Link to={"/builder/units/" + sale.unitId}>{sale.unitNumber}</Link>, {sale.projectName}</span></span>
+            <span><House size={16} aria-hidden="true" /><span><Link to={inArea("/units/" + sale.unitId)}>{sale.unitNumber}</Link>, {sale.projectName}</span></span>
             <span><Phone size={16} aria-hidden="true" /><a href={"tel:" + sale.buyerPhone}>{sale.buyerPhone}</a></span>
             {sale.buyerAddress && <span><MapPin size={16} aria-hidden="true" />{sale.buyerAddress}</span>}
             <span><CalendarDays size={16} aria-hidden="true" />Booked {showDate(sale.saleDate)}</span>
@@ -74,8 +82,8 @@ export default function SaleDetails() {
         {/* The buttons wrap together, never one left alone on a row */}
         <div className="head-actions no-print">
           <button className="btn btn-light" onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Print</button>
-          <button className="btn btn-light" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" />Edit</button>
-          {sale.unitStatus === "Booked" && <button className="btn btn-light" onClick={markSold}><Stamp size={16} aria-hidden="true" />Mark as sold</button>}
+          {builder && <button className="btn btn-light" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" />Edit</button>}
+          {builder && sale.unitStatus === "Booked" && <button className="btn btn-light" onClick={markSold}><Stamp size={16} aria-hidden="true" />Mark as sold</button>}
           <button className="btn" onClick={() => setPaying(true)} disabled={sale.balance <= 0}><Plus size={16} aria-hidden="true" />Add payment</button>
         </div>
       </div>
@@ -84,9 +92,9 @@ export default function SaleDetails() {
         <StatTile label="Sale price" value={sale.salePrice} note={`${unit.unitType}, ${num(sale.areaSqFt)} sq ft`} />
         <StatTile label="Received" value={sale.received} tone="green" note={plural(payments.length, "payment")} />
         <StatTile label="Balance" value={sale.balance} tone={sale.balance > 0 ? "red" : undefined}
-          note={sale.balance > 0 ? "the buyer still owes" : "paid in full"} />
-        <StatTile label="Profit on this unit" value={unit.profit} tone={unit.profit < 0 ? "red" : "green"} closing
-          note={`price − cost (${money(unit.totalCost)})`} />
+          closing={!builder} note={sale.balance > 0 ? "the buyer still owes" : "paid in full"} />
+        {builder && <StatTile label={profitName([project], "Profit on this unit")} value={unit.profit} tone={unit.profit < 0 ? "red" : "green"} closing
+          note={stillBuilding(project) ? SO_FAR_NOTE : `price − cost (${money(tidy(unit.totalCost))})`} />}
       </div>
 
       <h2 className="section-title">Payments received</h2>
@@ -107,7 +115,7 @@ export default function SaleDetails() {
                 <td className="right green-text">{num(p.amount)}</td>
                 <td className={"right " + (p.balanceAfter > 0 ? "" : "green-text")}>{num(p.balanceAfter)}</td>
                 <td className="right no-print">
-                  <button className="icon-btn" onClick={() => deletePayment(p)} aria-label={`Delete the payment of ${money(p.amount)}`}><Trash2 size={16} aria-hidden="true" /></button>
+                  {builder && <button className="icon-btn" onClick={() => deletePayment(p)} aria-label={`Delete the payment of ${money(p.amount)}`}><Trash2 size={16} aria-hidden="true" /></button>}
                 </td>
               </tr>
             ))}
@@ -130,8 +138,8 @@ export default function SaleDetails() {
       )}
       {editing && (
         <Modal title="Edit sale" wide onClose={() => setEditing(false)}>
-          <SaleForm sale={sale} onCancel={() => setEditing(false)}
-            onSaved={() => { setEditing(false); reload(); }} onDeleted={() => navigate("/builder/sales")} />
+          <SaleForm sale={sale} projects={[project]} onCancel={() => setEditing(false)}
+            onSaved={() => { setEditing(false); reload(); }} onDeleted={() => navigate(inArea("/sales"))} />
         </Modal>
       )}
     </>

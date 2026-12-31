@@ -7,7 +7,8 @@ import AuthLayout from "../components/AuthLayout.jsx";
 import Field from "../components/Field.jsx";
 import PasswordField from "../components/PasswordField.jsx";
 
-// S2 Login. A builder without an account goes to Sign up (S29); a supervisor's login is made by their builder.
+// S2 Login. A builder without an account goes to Sign up (S29); the logins of accountants
+// and supervisors are made by their builder.
 export default function Login() {
   const navigate = useNavigate();
   const [phoneNumber, setPhoneNumber] = useState("");

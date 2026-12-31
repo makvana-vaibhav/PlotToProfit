@@ -120,8 +120,9 @@ node ui-smoke.mjs
 
 - `api-test.sh` checks the API: the cost calculation, the security rules, and that builders can't see each other's data.
   It needs Python 3.8 or newer.
-- `ui-smoke.mjs` opens every screen at computer and phone sizes and works through the main tasks. It uses Microsoft Edge;
-  for Chrome, run `BROWSER=chrome node ui-smoke.mjs`.
+- `ui-smoke.mjs` opens every screen as each role at computer and phone sizes, and works through the main tasks, from
+  buying a land to the profit on a flat. It uses Google Chrome, or Microsoft Edge on Windows; `BROWSER=chrome` or
+  `BROWSER=msedge` picks one.
 
 Run them one after the other, not at the same time: both use the demo builder's account.
 

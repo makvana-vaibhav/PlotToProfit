@@ -28,17 +28,12 @@ function emptyToNull(key, value) {
   return value === "" ? null : value;
 }
 
-// Sends one request and returns the JSON answer.
-async function request(method, path, body) {
-  const headers = { Authorization: "Bearer " + getToken() };
-  if (body) headers["Content-Type"] = "application/json";
-
+// Sends one request and returns the raw answer. Handles "no server" and "login expired" for every call.
+async function send(method, path, headers, body) {
   let response;
   try {
     response = await fetch("/api" + path, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body, emptyToNull) : undefined
+      method, body, headers: { ...headers, Authorization: "Bearer " + getToken() }
     });
   } catch {
     throw new Error("Cannot reach the server. Is the API running?");
@@ -50,10 +45,20 @@ async function request(method, path, body) {
     window.location.href = "/login";
     throw new Error("Session expired. Please log in again.");
   }
+  return response;
+}
 
+// Reads the JSON answer, or throws the API's message when the call failed.
+async function readJson(response) {
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(errorMessage(data, response.status));
   return data;
+}
+
+async function request(method, path, body) {
+  return readJson(body
+    ? await send(method, path, { "Content-Type": "application/json" }, JSON.stringify(body, emptyToNull))
+    : await send(method, path));
 }
 
 // Short helpers used by the pages, e.g. get("/units", { projectId: 1 })
@@ -61,3 +66,18 @@ export const get = (path, params) => request("GET", path + toQueryString(params)
 export const post = (path, body) => request("POST", path, body);
 export const put = (path, body) => request("PUT", path, body);
 export const del = (path) => request("DELETE", path);
+
+// Sends one file as a form (multipart). The browser writes the Content-Type itself.
+export async function uploadFile(path, file) {
+  const form = new FormData();
+  form.append("file", file);
+  return readJson(await send("POST", path, {}, form));
+}
+
+// Downloads a file. A plain link can't be used, because it would not carry the login token,
+// so the file is fetched here and the page shows it from memory (see components/Papers.jsx).
+export async function getFile(path) {
+  const response = await send("GET", path);
+  if (!response.ok) return readJson(response); // throws the API's message
+  return response.blob();
+}

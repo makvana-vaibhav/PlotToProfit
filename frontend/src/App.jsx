@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { getUser, homePath } from "./lib/session.js";
-import { BUILDER_MENU, SUPERVISOR_MENU, menuFor } from "./lib/menus.js";
+import { menuFor } from "./lib/menus.js";
 import AppLayout from "./components/AppLayout.jsx";
 import RequireRole from "./components/RequireRole.jsx";
 import ForgotPassword from "./pages/ForgotPassword.jsx";
@@ -9,10 +9,15 @@ import Login from "./pages/Login.jsx";
 import Profile from "./pages/Profile.jsx";
 import SignUp from "./pages/SignUp.jsx";
 
-// Builder pages
+// Builder pages. The accountant uses most of them too (see sharedPages below).
+import Approvals from "./pages/builder/Approvals.jsx";
 import Attendance from "./pages/builder/Attendance.jsx";
 import Dashboard from "./pages/builder/Dashboard.jsx";
 import Expenses from "./pages/builder/Expenses.jsx";
+import Funds from "./pages/builder/Funds.jsx";
+import LandDetails from "./pages/builder/LandDetails.jsx";
+import Lands from "./pages/builder/Lands.jsx";
+import LayoutBuilder from "./pages/builder/LayoutBuilder.jsx";
 import Materials from "./pages/builder/Materials.jsx";
 import More from "./pages/builder/More.jsx";
 import ProjectDetails from "./pages/builder/ProjectDetails.jsx";
@@ -27,12 +32,11 @@ import Wages from "./pages/builder/Wages.jsx";
 import WorkerDetails from "./pages/builder/WorkerDetails.jsx";
 import Workers from "./pages/builder/Workers.jsx";
 
-// Supervisor pages
-import AddExpense from "./pages/supervisor/AddExpense.jsx";
-import AddPurchase from "./pages/supervisor/AddPurchase.jsx";
-import GiveAdvance from "./pages/supervisor/GiveAdvance.jsx";
+// Accountant and supervisor pages
+import AccountantHome from "./pages/accountant/Home.jsx";
 import SupervisorHome from "./pages/supervisor/Home.jsx";
 import MarkAttendance from "./pages/supervisor/MarkAttendance.jsx";
+import MaterialReceived from "./pages/supervisor/MaterialReceived.jsx";
 import MyProject from "./pages/supervisor/MyProject.jsx";
 
 // The landing page loads on its own, only when "/" is opened, so the app stays small.
@@ -44,55 +48,73 @@ function Start() {
   return <Navigate to={user ? homePath(user.role) : "/login"} replace />;
 }
 
-// The profile page is shared: it gets the menu of whoever is logged in.
-function ProfileLayout() {
-  const user = getUser();
-  return <AppLayout menu={menuFor(user?.role)} />;
+// A role's pages: only that role may enter, with that role's menu around them.
+// Without a role (the profile page) any logged-in user may enter, with their own menu.
+function Area({ role }) {
+  return <RequireRole role={role}><AppLayout menu={menuFor(role || getUser()?.role)} /></RequireRole>;
 }
 
-// Every page of the app and its URL (DOCS/04_Build_Plan.md section 2).
-// Each role's pages are wrapped in RequireRole, so a supervisor can't open a builder page.
-// The S-numbers are the screen numbers in the build plan.
+// Pages the builder and the accountant both use, at /builder/... and at /accountant/...
+// The pages themselves hide what an accountant may not do or see (isBuilder() in lib/session.js),
+// and their links stay in the same part of the app (inArea()).
+const sharedPages = (
+  <>
+    <Route path="lands" element={<Lands />} />
+    <Route path="lands/:id" element={<LandDetails />} />
+    <Route path="projects" element={<Projects />} />
+    <Route path="projects/:id" element={<ProjectDetails />} />
+    <Route path="units/:id" element={<UnitDetails />} />
+    <Route path="approvals" element={<Approvals />} />
+    <Route path="materials" element={<Materials />} />
+    <Route path="purchases" element={<Purchases />} />
+    <Route path="expenses" element={<Expenses />} />
+    <Route path="workers" element={<Workers />} />
+    <Route path="workers/:id" element={<WorkerDetails />} />
+    <Route path="attendance" element={<Attendance />} />
+    <Route path="wages" element={<Wages />} />
+    <Route path="sales" element={<Sales />} />
+    <Route path="sales/:id" element={<SaleDetails />} />
+    <Route path="funds" element={<Funds />} />
+    <Route path="reports" element={<Reports />} />
+    <Route path="more" element={<More />} />                              {/* phone "More" tab */}
+  </>
+);
+
+// Every page of the app and its URL (DOCS/06_Rebuild_Plan.md).
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Suspense fallback={null}><Landing /></Suspense>} />            {/* S1 */}
-      <Route path="/login" element={<Login />} />                                             {/* S2 */}
-      <Route path="/signup" element={<SignUp />} />                                           {/* S29 */}
-      <Route path="/forgot-password" element={<ForgotPassword />} />                          {/* S30 */}
+      <Route path="/" element={<Suspense fallback={null}><Landing /></Suspense>} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<SignUp />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
 
-      <Route path="/builder" element={<RequireRole role="Builder"><AppLayout menu={BUILDER_MENU} /></RequireRole>}>
-        <Route index element={<Dashboard />} />                          {/* S3 */}
-        <Route path="projects" element={<Projects />} />                 {/* S4 */}
-        <Route path="projects/:id" element={<ProjectDetails />} />       {/* S5, S6 */}
-        <Route path="units/:id" element={<UnitDetails />} />             {/* S7 */}
-        <Route path="materials" element={<Materials />} />               {/* S8 */}
-        <Route path="purchases" element={<Purchases />} />               {/* S9 */}
-        <Route path="expenses" element={<Expenses />} />                 {/* S10 */}
-        <Route path="workers" element={<Workers />} />                   {/* S11 */}
-        <Route path="workers/:id" element={<WorkerDetails />} />         {/* S12 */}
-        <Route path="attendance" element={<Attendance />} />             {/* S13 */}
-        <Route path="wages" element={<Wages />} />                       {/* S14 */}
-        <Route path="sales" element={<Sales />} />                       {/* S15 */}
-        <Route path="sales/:id" element={<SaleDetails />} />             {/* S16 */}
-        <Route path="reports" element={<Reports />} />                   {/* S17 */}
-        <Route path="users" element={<Users />} />                       {/* S18 */}
-        <Route path="more" element={<More />} />                         {/* phone "More" tab */}
+      <Route path="/builder" element={<Area role="Builder" />}>
+        <Route index element={<Dashboard />} />
+        {sharedPages}
+        {/* Only the builder makes buildings and units, and gives out logins */}
+        <Route path="projects/:id/buildings/new" element={<LayoutBuilder />} />
+        <Route path="projects/:id/buildings/:buildingId/units" element={<LayoutBuilder />} />
+        <Route path="users" element={<Users />} />
         <Route path="*" element={<Navigate to="/builder" replace />} />
       </Route>
 
-      <Route path="/supervisor" element={<RequireRole role="Supervisor"><AppLayout menu={SUPERVISOR_MENU} /></RequireRole>}>
-        <Route index element={<SupervisorHome />} />                     {/* S19 */}
-        <Route path="attendance" element={<MarkAttendance />} />         {/* S20 */}
-        <Route path="purchase" element={<AddPurchase />} />              {/* S21 */}
-        <Route path="expense" element={<AddExpense />} />                {/* S22 */}
-        <Route path="advance" element={<GiveAdvance />} />               {/* S23 */}
-        <Route path="project" element={<MyProject />} />                 {/* S24 */}
+      <Route path="/accountant" element={<Area role="Accountant" />}>
+        <Route index element={<AccountantHome />} />
+        {sharedPages}
+        <Route path="*" element={<Navigate to="/accountant" replace />} />
+      </Route>
+
+      <Route path="/supervisor" element={<Area role="Supervisor" />}>
+        <Route index element={<SupervisorHome />} />
+        <Route path="attendance" element={<MarkAttendance />} />
+        <Route path="material" element={<MaterialReceived />} />
+        <Route path="project" element={<MyProject />} />
         <Route path="*" element={<Navigate to="/supervisor" replace />} />
       </Route>
 
-      <Route path="/profile" element={<RequireRole><ProfileLayout /></RequireRole>}>
-        <Route index element={<Profile />} />                            {/* S25 */}
+      <Route path="/profile" element={<Area />}>
+        <Route index element={<Profile />} />
       </Route>
 
       {/* Any unknown URL goes back to the start */}

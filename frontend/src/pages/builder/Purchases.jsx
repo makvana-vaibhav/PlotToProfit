@@ -1,21 +1,29 @@
 import { useState } from "react";
-import { PackageOpen, Plus } from "lucide-react";
-import { get } from "../../lib/api.js";
+import { FileClock, PackageOpen, Plus } from "lucide-react";
+import { get, put } from "../../lib/api.js";
 import { useAddParam, useFilters } from "../../lib/filters.js";
 import { money, num, plural, showDate, today } from "../../lib/format.js";
-import { useLoad } from "../../lib/useLoad.js";
 import { clickableRow } from "../../lib/rows.js";
+import { isBuilder } from "../../lib/session.js";
+import { useLoad } from "../../lib/useLoad.js";
+import { useToast } from "../../components/Toast.jsx";
+import { costFor } from "../../components/CostFor.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
+import Field from "../../components/Field.jsx";
+import FormError from "../../components/FormError.jsx";
 import Modal from "../../components/Modal.jsx";
+import NeedProject from "../../components/NeedProject.jsx";
 import PurchaseForm from "../../components/PurchaseForm.jsx";
 import Status from "../../components/Status.jsx";
 
-// S9 Purchases: every material bought, filtered by project, material and dates.
-// Click a row to edit it. Add opens the same form; the amount works itself out from quantity × rate.
+// Purchases: every material bought, filtered by project, material and dates. Click a row to edit it.
+// What a supervisor received has no rate yet: those rows are marked, and "Add rate" fills one in
+// from the bill with a single box. Until then the purchase counts as ₹0.
 export default function Purchases() {
-  const [filters, setFilter] = useFilters({ projectId: "", materialId: "", from: "", to: "" });
+  const [filters, setFilter] = useFilters({ projectId: "", materialId: "", from: "", to: "", needsRate: "" });
   const [adding, setAdding] = useAddParam();
   const [editing, setEditing] = useState(null);
+  const [rating, setRating] = useState(null);     // the purchase getting its rate
   const [justAdded, setJustAdded] = useState(null);
 
   // The lists for the filters load once; the purchases again whenever a filter changes
@@ -23,15 +31,18 @@ export default function Purchases() {
     const [projects, materials] = await Promise.all([get("/projects"), get("/materials")]);
     return { projects, materials };
   }, []);
-  const { data: purchases, loading, error, reload } = useLoad(
-    () => get("/purchases", filters),
-    [filters.projectId, filters.materialId, filters.from, filters.to]
-  );
+  const { data, loading, error, reload } = useLoad(async () => {
+    const [purchases, waiting] = await Promise.all([get("/purchases", filters), get("/purchases", { needsRate: true })]);
+    return { purchases, waiting };
+  }, [filters.projectId, filters.materialId, filters.from, filters.to, filters.needsRate]);
 
-  if (!lists || !purchases) return <Status loading={(loading || !lists) && !listsError} error={error || listsError} />;
+  if (!lists || !data) return <Status loading={(loading || !lists) && !listsError} error={error || listsError} />;
   const { projects, materials } = lists;
-  const total = purchases.reduce((t, p) => t + p.amount, 0);
-  const saved = (id) => { setAdding(false); setEditing(null); setJustAdded(id); reload(); };
+  const { purchases, waiting } = data;
+  const total = purchases.reduce((t, p) => t + (p.amount || 0), 0);
+  const filtered = Object.values(filters).some((v) => v !== "");
+  const saved = (id) => { setAdding(false); setEditing(null); setRating(null); setJustAdded(id); reload(); };
+  const addButton = <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add purchase</button>;
 
   return (
     <>
@@ -41,8 +52,16 @@ export default function Purchases() {
           <span className="sub">{plural(purchases.length, "purchase")}, {money(total)}</span>
         </div>
         <span className="spacer" />
-        <button className="btn" onClick={() => setAdding(true)} disabled={projects.length === 0}><Plus size={16} aria-hidden="true" />Add purchase</button>
+        {addButton}
       </div>
+
+      {waiting.length > 0 && (
+        <div className="notice">
+          <FileClock size={18} aria-hidden="true" />
+          <span><b>{plural(waiting.length, "purchase")} waiting for a rate.</b> {waiting.length === 1 ? "It counts" : "They count"} as ₹0 until the bill's rate is filled in.</span>
+          <button type="button" className="btn btn-light btn-sm" onClick={() => setFilter("needsRate", filters.needsRate ? "" : "true")}>{filters.needsRate ? "Show all purchases" : "Show them"}</button>
+        </div>
+      )}
 
       <div className="toolbar">
         <label>Project
@@ -65,10 +84,9 @@ export default function Purchases() {
         </label>
       </div>
 
-      {purchases.length === 0 && !filters.projectId && !filters.materialId && !filters.from && !filters.to ? (
+      {purchases.length === 0 && !filtered ? (
         <div className="card">
-          <EmptyState icon={PackageOpen} title="No purchases yet" text="Add the cement, steel and bricks bought for a project."
-            action={projects.length > 0 && <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add purchase</button>} />
+          <EmptyState icon={PackageOpen} title="No purchases yet" text="Add the cement, steel and bricks bought for a project." action={addButton} />
         </div>
       ) : (
         <div className="table-wrap">
@@ -78,16 +96,19 @@ export default function Purchases() {
               <th>Supplier</th><th className="right">Amount (₹)</th>
             </tr></thead>
             <tbody>
-              {purchases.length === 0 && <tr><td colSpan="7" className="empty">No purchase matches these filters.</td></tr>}
+              {purchases.length === 0 && <tr><td colSpan="7" className="empty">{filters.needsRate ? "Every purchase has its rate." : "No purchase matches these filters."}</td></tr>}
               {purchases.map((p) => (
                 <tr key={p.purchaseId} {...clickableRow(() => setEditing(p))} tabIndex={-1} className={"clickable" + (p.purchaseId === justAdded ? " just-added" : "")}>
                   <td className="nowrap">{showDate(p.purchaseDate)}</td>
                   <td><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(p); }}><span className="visually-hidden">Edit </span>{p.materialName}</button></td>
-                  <td>{p.unitNumber || "Whole project"}<div className="muted small">{p.projectName}</div></td>
+                  <td>{costFor(p)}<div className="muted small">{p.projectName}</div></td>
                   <td className="right nowrap">{num(p.quantity)} {p.measureUnit}</td>
-                  <td className="right">{num(p.rate)}</td>
+                  {p.rate == null ? (
+                    // The rate is still to come: one button over both columns that depend on it
+                    <td className="right"><button type="button" className="btn-rate" onClick={(ev) => { ev.stopPropagation(); setRating(p); }} aria-label={`Add the rate of ${p.materialName}, ${showDate(p.purchaseDate)}`}>Add rate</button></td>
+                  ) : <td className="right">{num(p.rate)}</td>}
                   <td>{p.supplierName || <span className="muted">—</span>}</td>
-                  <td className="right">{num(p.amount)}</td>
+                  <td className="right">{p.amount == null ? <span className="muted">—</span> : num(p.amount)}</td>
                 </tr>
               ))}
               {purchases.length > 0 && (
@@ -100,16 +121,69 @@ export default function Purchases() {
 
       {adding && (
         <Modal title="Add purchase" wide onClose={() => setAdding(false)}>
-          <PurchaseForm projects={projects} materials={materials} projectId={filters.projectId || undefined}
-            onCancel={() => setAdding(false)} onSaved={saved} />
+          {projects.length === 0 ? <NeedProject /> : (
+            <PurchaseForm projects={projects} materials={materials} projectId={filters.projectId || undefined}
+              onCancel={() => setAdding(false)} onSaved={saved} />
+          )}
         </Modal>
       )}
       {editing && (
         <Modal title="Edit purchase" wide onClose={() => setEditing(null)}>
           <PurchaseForm projects={projects} materials={materials} purchase={editing}
-            onCancel={() => setEditing(null)} onSaved={saved} onDeleted={() => { setEditing(null); reload(); }} />
+            onCancel={() => setEditing(null)} onSaved={saved} onDeleted={isBuilder() && (() => { setEditing(null); reload(); })} />
+        </Modal>
+      )}
+      {rating && (
+        <Modal title={"Rate of " + rating.materialName} onClose={() => setRating(null)}>
+          <RateForm purchase={rating} onCancel={() => setRating(null)} onSaved={saved} />
         </Modal>
       )}
     </>
+  );
+}
+
+// Fills in the rate of one purchase from its bill. Everything else about it stays as it is.
+function RateForm({ purchase: p, onSaved, onCancel }) {
+  const toast = useToast();
+  const [rate, setRate] = useState("");
+  const [supplierName, setSupplierName] = useState(p.supplierName || "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const amount = p.quantity * Number(rate);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await put("/purchases/" + p.purchaseId, {
+        projectId: p.projectId, buildingId: p.unitId ? null : p.buildingId, unitId: p.unitId, materialId: p.materialId,
+        purchaseDate: p.purchaseDate, quantity: p.quantity, rate, supplierName, notes: p.notes
+      });
+      toast(`${p.materialName}: ${money(amount)} saved.`);
+      onSaved(p.purchaseId);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="m-form" onSubmit={handleSubmit}>
+      <p className="muted" style={{ margin: 0 }}>{num(p.quantity)} {p.measureUnit} came to {p.projectName} on {showDate(p.purchaseDate)}{p.supplierName ? ` from ${p.supplierName}` : ""}.{p.notes ? ` Note: ${p.notes}` : ""}</p>
+      <div className="form-grid">
+        <Field label={`Rate (₹ per ${p.measureUnit})`} required hint="From the bill">
+          <input name="rate" inputMode="decimal" value={rate} onChange={(e) => { setRate(e.target.value); setError(""); }} required autoComplete="off" />
+        </Field>
+        <Field label="Supplier">
+          <input name="supplierName" value={supplierName} onChange={(e) => setSupplierName(e.target.value)} maxLength={150} autoComplete="off" />
+        </Field>
+      </div>
+      <div className="live-result" aria-live="polite"><span className="muted">Amount</span><b>{amount > 0 ? money(amount) : "—"}</b></div>
+      <FormError>{error}</FormError>
+      <div className="form-actions">
+        <button type="button" className="btn btn-light" onClick={onCancel}>Cancel</button>
+        <button className="btn" disabled={busy}>{busy ? "Saving…" : "Save rate"}</button>
+      </div>
+    </form>
   );
 }

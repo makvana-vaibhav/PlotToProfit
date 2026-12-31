@@ -28,15 +28,17 @@ export function useFilters(defaults) {
 }
 
 // "?add=1" opens a page's add form (the dashboard's "+ Purchase" button links to it).
-// Returns [open, setOpen]; closing the form takes ?add=1 out of the address.
-export function useAddParam() {
+// Returns [open, setOpen]; closing the form takes ?add=1 out of the address, and with it the
+// starting values that only that form used:
+//   const [adding, setAdding] = useAddParam("landId");   for /projects?add=1&landId=3
+export function useAddParam(...startingValues) {
   const [params, setParams] = useSearchParams();
   const open = params.get("add") === "1";
   function setOpen(value) {
     setParams((current) => {
       const next = new URLSearchParams(current);
       if (value) next.set("add", "1");
-      else next.delete("add");
+      else ["add", ...startingValues].forEach((key) => next.delete(key));
       return next;
     }, { replace: true });
   }

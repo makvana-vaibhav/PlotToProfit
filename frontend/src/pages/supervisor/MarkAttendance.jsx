@@ -5,7 +5,7 @@ import { useFilters } from "../../lib/filters.js";
 import { addDays, showDate, today } from "../../lib/format.js";
 import AttendanceSheet, { confirmLeave } from "../../components/AttendanceSheet.jsx";
 
-// S20 Mark attendance: today's sheet for the supervisor's project. Every worker gets
+// Mark attendance: today's sheet for the supervisor's project. Every worker gets
 // Present, Half Day or Absent; one Save at the bottom. Yesterday can be fixed too.
 export default function MarkAttendance() {
   const user = getUser();

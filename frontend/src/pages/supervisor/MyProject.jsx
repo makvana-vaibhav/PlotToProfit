@@ -1,28 +1,36 @@
-import { MapPin } from "lucide-react";
-import { useFilters } from "../../lib/filters.js";
+import { Fragment } from "react";
+import { Box, Building2, MapPin } from "lucide-react";
 import { get } from "../../lib/api.js";
-import { plural, sqft } from "../../lib/format.js";
+import { groupByFloor } from "../../lib/building.js";
+import { useFilters } from "../../lib/filters.js";
+import { floorName, plural, sqft, unitKind } from "../../lib/format.js";
 import { useLoad } from "../../lib/useLoad.js";
 import Badge from "../../components/Badge.jsx";
+import EmptyState from "../../components/EmptyState.jsx";
+import Papers from "../../components/Papers.jsx";
 import Status from "../../components/Status.jsx";
 import Tabs from "../../components/Tabs.jsx";
 import UnitGrid from "../../components/UnitGrid.jsx";
+import { ProjectExplorer } from "../../components/Views3D.jsx";
 
-const TABS = ["Units", "Workers"];
+// The word in the address (?tab=3d) and the name on the tab, as on the builder's project page
+const TABS = { units: "Units", "3d": "3D view", papers: "Drawings", workers: "Workers" };
 
-// S24 My project: read-only. The project's units (number, type, size, status) and the workers.
-// No prices, costs or buyers: the API leaves them out for a supervisor anyway.
+// My project: what a supervisor may look at. The units, the building in 3D, the drawings to work
+// from, and the workers. No prices, costs or buyers: the API leaves them out for this login anyway.
 export default function MyProject() {
   // The open tab is in the address (?tab=), so Back and links keep it
-  const [{ tab }, setFilter] = useFilters({ tab: "Units" });
-  const setTab = (value) => setFilter("tab", value);
+  const [filters, setFilter] = useFilters({ tab: "units" });
+  const tab = TABS[filters.tab] ? filters.tab : "units";
   const { data, loading, error } = useLoad(async () => {
-    const [projects, units, workers] = await Promise.all([get("/projects"), get("/units"), get("/workers", { isActive: true })]);
-    return { project: projects[0], units, workers };
+    const [projects, workers] = await Promise.all([get("/projects"), get("/workers", { isActive: true })]);
+    const project = projects[0];
+    const [buildings, units] = await Promise.all([get("/buildings", { projectId: project.projectId }), get("/units", { projectId: project.projectId })]);
+    return { project, buildings, units, workers };
   }, []);
 
   if (!data) return <Status loading={loading} error={error} />;
-  const { project, units, workers } = data;
+  const { project, buildings, units, workers } = data;
 
   return (
     <>
@@ -33,33 +41,54 @@ export default function MyProject() {
         </div>
       </div>
 
-      <Tabs tabs={TABS} value={tab} onChange={setTab} counts={{ Units: units.length, Workers: workers.length }} />
+      <Tabs tabs={Object.values(TABS)} value={TABS[tab]} onChange={(name) => setFilter("tab", Object.keys(TABS).find((key) => TABS[key] === name))}
+        counts={{ Units: units.length, Workers: workers.length }} />
 
-      {tab === "Units" && (
+      {tab === "units" && (units.length === 0 ? (
+        <div className="card"><EmptyState icon={Building2} title="No units yet" text="The builder adds the buildings and their units." /></div>
+      ) : (
         <>
-          <div className="card"><UnitGrid units={units} /></div>
+          <div className="card">
+            {buildings.filter((b) => b.unitCount > 0).map((b) => (
+              <div key={b.buildingId} className="wall-block">
+                {buildings.length > 1 && <h4>{b.buildingName}</h4>}
+                <UnitGrid units={units.filter((u) => u.buildingId === b.buildingId)} />
+              </div>
+            ))}
+          </div>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Unit</th><th>Type</th><th>Wing / floor</th><th className="right">Area</th><th>Status</th></tr></thead>
+              <thead><tr><th>Unit</th><th>Kind</th><th className="right">Area</th><th>Status</th></tr></thead>
               <tbody>
-                {units.map((u) => (
-                  <tr key={u.unitId}>
-                    <td><b>{u.unitNumber}</b></td><td>{u.unitType}</td>
-                    <td>{[u.wing, u.floorNumber != null && `Floor ${u.floorNumber}`].filter(Boolean).join(", ") || <span className="muted">—</span>}</td>
-                    <td className="right">{sqft(u.areaSqFt)}</td><td><Badge text={u.status} /></td>
-                  </tr>
-                ))}
-                <tr className="total">
-                  <td colSpan="3">{plural(units.length, "unit")}</td>
-                  <td className="right">{sqft(units.reduce((t, u) => t + u.areaSqFt, 0))}</td><td />
-                </tr>
+                {buildings.map((b) => groupByFloor(units.filter((u) => u.buildingId === b.buildingId)).map((group) => (
+                  <Fragment key={b.buildingId + "-" + group.floor}>
+                    <tr className="group"><th colSpan="4" scope="rowgroup">{[b.buildingName, group.floor != null && floorName(group.floor)].filter(Boolean).join(", ")}</th></tr>
+                    {group.units.map((u) => (
+                      <tr key={u.unitId}>
+                        <td><b>{u.unitNumber}</b></td><td>{unitKind(u)}</td><td className="right">{sqft(u.areaSqFt)}</td><td><Badge text={u.status} /></td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                )))}
+                <tr className="total"><td colSpan="2">{plural(units.length, "unit")}</td><td className="right">{sqft(units.reduce((t, u) => t + u.areaSqFt, 0))}</td><td /></tr>
               </tbody>
             </table>
           </div>
         </>
+      ))}
+
+      {tab === "3d" && (buildings.length > 0
+        ? <ProjectExplorer project={project} buildings={buildings} units={units} />
+        : <div className="card"><EmptyState icon={Box} title="Nothing to draw yet" text="The builder adds the buildings. They are drawn here at once." /></div>)}
+
+      {tab === "papers" && (
+        <div className="card narrow">
+          <h3>Drawings and plans</h3>
+          <Papers projectId={project.projectId} viewOnly empty="No drawings yet. The builder or the accountant uploads them." />
+        </div>
       )}
 
-      {tab === "Workers" && (
+      {tab === "workers" && (
         <div className="table-wrap">
           <table>
             <thead><tr><th>Worker</th><th>Skill</th><th>Mobile</th></tr></thead>

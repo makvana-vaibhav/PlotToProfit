@@ -4,6 +4,7 @@ import { Boxes, CircleAlert, Plus, Search, Trash2 } from "lucide-react";
 import { del, get, post, put } from "../../lib/api.js";
 import { useFilters } from "../../lib/filters.js";
 import { plural } from "../../lib/format.js";
+import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { clickableRow } from "../../lib/rows.js";
 import { useToast } from "../../components/Toast.jsx";
@@ -15,13 +16,15 @@ import Status from "../../components/Status.jsx";
 // Common ways a material is counted, offered while typing (any other word is fine too).
 const MEASURES = ["Bag", "Kg", "Tonne", "Brass", "Truck", "Piece", "Box", "Litre", "Sq Ft", "Running Ft", "Cu Ft"];
 
-// S8 Materials: the list a purchase picks from, and how each one is measured.
+// Materials: the list a purchase picks from, and how each one is measured.
+// Only the builder changes the list; the accountant can look at it.
 export default function Materials() {
   const [filters, setFilter] = useFilters({ search: "" });
   const [editing, setEditing] = useState(null); // a material, or {} to add a new one
   const { data, loading, error, reload } = useLoad(() => get("/materials"), []);
 
   if (!data) return <Status loading={loading} error={error} />;
+  const builder = isBuilder();
   const words = filters.search.trim().toLowerCase();
   const rows = data.filter((m) => !words || m.materialName.toLowerCase().includes(words));
 
@@ -33,13 +36,13 @@ export default function Materials() {
           <span className="sub">{plural(data.length, "material")}</span>
         </div>
         <span className="spacer" />
-        <button className="btn" onClick={() => setEditing({})}><Plus size={16} aria-hidden="true" />Add material</button>
+        {builder && <button className="btn" onClick={() => setEditing({})}><Plus size={16} aria-hidden="true" />Add material</button>}
       </div>
 
       {data.length === 0 ? (
         <div className="card">
-          <EmptyState icon={Boxes} title="No materials yet" text="Add cement, bricks, sand and the rest, each with how it is counted."
-            action={<button className="btn" onClick={() => setEditing({})}><Plus size={16} aria-hidden="true" />Add material</button>} />
+          <EmptyState icon={Boxes} title="No materials yet" text={builder ? "Add cement, bricks, sand and the rest, each with how it is counted." : "The builder adds the materials."}
+            action={builder && <button className="btn" onClick={() => setEditing({})}><Plus size={16} aria-hidden="true" />Add material</button>} />
         </div>
       ) : (
         <>
@@ -55,12 +58,14 @@ export default function Materials() {
               <tbody>
                 {rows.length === 0 && <tr><td colSpan="4" className="empty">No material matches. Clear the search.</td></tr>}
                 {rows.map((m) => (
-                  <tr key={m.materialId} {...clickableRow(() => setEditing(m))} tabIndex={-1}>
-                    <td><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(m); }}><span className="visually-hidden">Edit </span>{m.materialName}</button></td>
+                  <tr key={m.materialId} {...(builder ? { ...clickableRow(() => setEditing(m)), tabIndex: -1 } : {})}>
+                    <td>{builder
+                      ? <button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(m); }}><span className="visually-hidden">Edit </span>{m.materialName}</button>
+                      : <b>{m.materialName}</b>}</td>
                     <td>{m.measureUnit}</td>
                     <td className="right">{m.purchaseCount}</td>
                     <td className="right">
-                      {m.purchaseCount > 0 && <Link className="btn-link" to={"/builder/purchases?materialId=" + m.materialId} onClick={(e) => e.stopPropagation()}>Purchases</Link>}
+                      {m.purchaseCount > 0 && <Link className="btn-link" to={inArea("/purchases?materialId=" + m.materialId)} onClick={(e) => e.stopPropagation()}>Purchases</Link>}
                     </td>
                   </tr>
                 ))}

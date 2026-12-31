@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Building2, Layers, Pencil, Ruler, Tag } from "lucide-react";
 import { get } from "../../lib/api.js";
-import { money, num, percent, plural, showDate, sqft } from "../../lib/format.js";
+import { profitName, SO_FAR_NOTE, stillBuilding } from "../../lib/costs.js";
+import { floorName, money, num, percent, plural, showDate, sqft, unitKind } from "../../lib/format.js";
+import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import Badge from "../../components/Badge.jsx";
 import CostSplit from "../../components/CostSplit.jsx";
@@ -12,8 +14,8 @@ import StatTile from "../../components/StatTile.jsx";
 import Status from "../../components/Status.jsx";
 import UnitForm from "./UnitForm.jsx";
 
-// S7 Unit details: what this one unit cost (its own costs + its share of the common ones),
-// what it sold for, and the profit.
+// Unit details: what this one unit cost, in three steps (its own costs, its share of its building's
+// and its share of the project's), what it sold for and, for the builder, the profit.
 export default function UnitDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -22,22 +24,25 @@ export default function UnitDetails() {
   const { data, loading, error, reload } = useLoad(async () => {
     const unit = await get("/units/" + id);
     // Its own costs are the purchases and expenses tagged with this unit
-    const [project, purchases, expenses] = await Promise.all([
+    const [project, building, purchases, expenses] = await Promise.all([
       get("/projects/" + unit.projectId),
+      get("/buildings/" + unit.buildingId),
       get("/purchases", { unitId: id }),
       get("/expenses", { unitId: id })
     ]);
-    return { unit, project, purchases, expenses };
+    return { unit, project, building, purchases, expenses };
   }, [id]);
 
   if (!data) return <Status loading={loading} error={error} />;
-  const { unit, project, purchases, expenses } = data;
+  const { unit, project, building, purchases, expenses } = data;
+  const builder = isBuilder();
+  const listPage = inArea(`/projects/${unit.projectId}?tab=units`);
   const sold = unit.saleId != null;
   const balance = sold ? unit.salePrice - unit.received : 0;
 
   // Its own costs, purchases and expenses together, newest first
   const ownCosts = [
-    ...purchases.map((p) => ({ key: "p" + p.purchaseId, date: p.purchaseDate, what: `${p.materialName}, ${num(p.quantity)} ${p.measureUnit} at ${money(p.rate)}`, kind: "Purchase", amount: p.amount })),
+    ...purchases.map((p) => ({ key: "p" + p.purchaseId, date: p.purchaseDate, what: `${p.materialName}, ${num(p.quantity)} ${p.measureUnit} ${p.rate == null ? "rate missing" : `at ${money(p.rate)}`}`, kind: "Purchase", amount: p.amount })),
     ...expenses.map((e) => ({ key: "e" + e.expenseId, date: e.expenseDate, what: e.description, kind: e.category, amount: e.amount }))
   ].sort((a, b) => b.date.localeCompare(a.date));
 
@@ -47,28 +52,31 @@ export default function UnitDetails() {
         <div>
           <h1>{unit.unitNumber}<Badge text={unit.status} /></h1>
           <div className="meta">
-            <span><Building2 size={16} aria-hidden="true" /><Link to={`/builder/projects/${unit.projectId}?tab=units`}>{unit.projectName}</Link></span>
-            <span><Tag size={16} aria-hidden="true" />{unit.unitType}</span>
+            <span><Building2 size={16} aria-hidden="true" /><Link to={listPage}>{unit.projectName}</Link></span>
+            <span><Tag size={16} aria-hidden="true" />{unitKind(unit)}</span>
             <span><Ruler size={16} aria-hidden="true" />{sqft(unit.areaSqFt)}</span>
-            {(unit.wing || unit.floorNumber != null) && (
-              <span><Layers size={16} aria-hidden="true" />{[unit.wing && `Wing ${unit.wing}`, unit.floorNumber != null && `Floor ${unit.floorNumber}`].filter(Boolean).join(", ")}</span>
-            )}
+            <span><Layers size={16} aria-hidden="true" />{[unit.buildingName, unit.floorNumber != null && floorName(unit.floorNumber)].filter(Boolean).join(", ")}</span>
           </div>
         </div>
         <span className="spacer" />
-        <button className="btn btn-light" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" />Edit</button>
+        {builder && <button className="btn btn-light" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" />Edit</button>}
         {sold
-          ? <Link className="btn" to={"/builder/sales/" + unit.saleId}>Open sale</Link>
-          : <Link className="btn" to={`/builder/sales?add=1&projectId=${unit.projectId}&unitId=${unit.unitId}`}>Sell this unit</Link>}
+          ? <Link className="btn" to={inArea("/sales/" + unit.saleId)}>Open sale</Link>
+          : builder && <Link className="btn" to={`/builder/sales?add=1&projectId=${unit.projectId}&unitId=${unit.unitId}`}>Sell this unit</Link>}
       </div>
 
       <div className="kpis">
         <StatTile label="Total cost" value={unit.totalCost} note={`${money(unit.totalCost / unit.areaSqFt)} per sq ft`} />
-        <StatTile label="Sale price" value={unit.salePrice || 0} note={sold ? `to ${unit.buyerName}, ${showDate(unit.saleDate)}` : "not sold yet"} />
+        {sold
+          ? <StatTile label="Sold for" value={unit.salePrice} note={`to ${unit.buyerName}, ${showDate(unit.saleDate)}`} />
+          : <StatTile label="Asking price" value={unit.askingPrice || undefined} count={unit.askingPrice ? undefined : "Not set"}
+              note={unit.askingPrice ? "not sold yet" : "a new sale starts at this price"} />}
         <StatTile label="Received" value={unit.received || 0} tone={sold ? "green" : undefined}
-          note={sold ? (balance > 0 ? `${money(balance)} still to come` : "paid in full") : "—"} />
-        <StatTile label="Profit" value={unit.profit || 0} tone={!sold ? undefined : unit.profit < 0 ? "red" : "green"} closing
-          note={sold ? "sale price − total cost" : "shows once the unit is booked"} />
+          note={sold ? (balance > 0 ? `${money(balance)} still to come` : "paid in full") : "nothing yet"} />
+        {builder && (sold
+          ? <StatTile label={profitName([project])} value={unit.profit} tone={unit.profit < 0 ? "red" : "green"} closing note={stillBuilding(project) ? SO_FAR_NOTE : "sale price − total cost"} />
+          : <StatTile label="Profit at the asking price" value={unit.askingPrice ? unit.askingPrice - unit.totalCost : undefined} count={unit.askingPrice ? undefined : "—"} closing
+              note={!unit.askingPrice ? "shows once a price is set" : stillBuilding(project) ? "price − cost so far; it falls as you build" : "if it sells at that price"} />)}
       </div>
 
       <div className="two-col">
@@ -79,18 +87,24 @@ export default function UnitDetails() {
 
         <div className="card">
           <h3>How it adds up</h3>
-          {/* Own costs + its share of the common ones = total. The share is by area. */}
-          <div className="sum-list">
-            <div><span>Its own costs <span className="muted small">{plural(ownCosts.length, "entry", "entries")} tagged {unit.unitNumber}</span></span><b>{money(unit.ownCost)}</b></div>
+          {/* Three steps, from the unit outwards. A share is by size: the unit's area ÷ the area of all units there. */}
+          <div className="sum-list cost-steps">
             <div>
-              <span>Share of the common costs <span className="muted small">{percent(unit.areaSqFt, project.totalAreaSqFt)} of the built area</span></span>
+              <span><b>1. Its own costs</b><span className="muted small">{ownCosts.length ? `${plural(ownCosts.length, "entry", "entries")} for ${unit.unitNumber} alone` : "nothing bought for it alone"}</span></span>
+              <b>{money(unit.ownCost)}</b>
+            </div>
+            <div>
+              <span><b>2. Share of {unit.buildingName}</b><span className="muted small">{percent(unit.areaSqFt, building.totalAreaSqFt)} of what was spent on this building alone, like its lift</span></span>
+              <b>{money(unit.buildingShare)}</b>
+            </div>
+            <div>
+              <span><b>3. Share of the project</b><span className="muted small">{percent(unit.areaSqFt, project.totalAreaSqFt)} of the land, the common purchases and expenses, and all wages</span></span>
               <b>{money(unit.commonShare)}</b>
             </div>
             <div className="total"><span>Total cost</span><b>{money(unit.totalCost)}</b></div>
           </div>
           <p className="muted small" style={{ marginTop: 12, marginBottom: 0 }}>
-            The common costs are the land, purchases and expenses for the whole project, and all wages.
-            Each unit carries them by its size: {sqft(unit.areaSqFt)} of {sqft(project.totalAreaSqFt)}.
+            Shares go by size: this unit is {sqft(unit.areaSqFt)} of {sqft(building.totalAreaSqFt)} in {unit.buildingName} and {sqft(project.totalAreaSqFt)} in the project.
           </p>
         </div>
       </div>
@@ -98,7 +112,7 @@ export default function UnitDetails() {
       <h2 className="section-title">Its own costs</h2>
       {ownCosts.length === 0 ? (
         <div className="card">
-          <EmptyState title="No costs for this unit alone" text={`Tag a purchase or expense with ${unit.unitNumber} when it was only for this unit, like its tiles or its POP work.`} />
+          <EmptyState title="No costs for this unit alone" text={`When a purchase or expense is only for this unit, like its tiles, pick “One unit” and ${unit.unitNumber} in its form.`} />
         </div>
       ) : (
         <div className="table-wrap">
@@ -107,7 +121,7 @@ export default function UnitDetails() {
             <tbody>
               {ownCosts.map((c) => (
                 <tr key={c.key}>
-                  <td className="nowrap">{showDate(c.date)}</td><td>{c.what}</td><td>{c.kind}</td><td className="right">{num(c.amount)}</td>
+                  <td className="nowrap">{showDate(c.date)}</td><td>{c.what}</td><td>{c.kind}</td><td className="right">{c.amount == null ? "—" : num(c.amount)}</td>
                 </tr>
               ))}
               <tr className="total"><td colSpan="3">Total of its own costs</td><td className="right">{num(unit.ownCost)}</td></tr>
@@ -118,9 +132,9 @@ export default function UnitDetails() {
 
       {editing && (
         <Modal title={"Edit " + unit.unitNumber} onClose={() => setEditing(false)}>
-          <UnitForm projectId={unit.projectId} unit={unit} onCancel={() => setEditing(false)}
+          <UnitForm unit={unit} onCancel={() => setEditing(false)}
             onSaved={() => { setEditing(false); reload(); }}
-            onDeleted={() => navigate(`/builder/projects/${unit.projectId}?tab=units`)} />
+            onDeleted={() => navigate(listPage)} />
         </Modal>
       )}
     </>

@@ -1,8 +1,10 @@
-import { Link, useNavigate } from "react-router-dom";
-import { Building2, Plus, Search } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Building2, LandPlot, Plus, Search } from "lucide-react";
 import { get } from "../../lib/api.js";
+import { profitName } from "../../lib/costs.js";
 import { useAddParam, useFilters } from "../../lib/filters.js";
-import { num, plural } from "../../lib/format.js";
+import { num, plural, sqyd, tidy } from "../../lib/format.js";
+import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { clickableRow } from "../../lib/rows.js";
 import Badge from "../../components/Badge.jsx";
@@ -11,49 +13,59 @@ import Modal from "../../components/Modal.jsx";
 import Status from "../../components/Status.jsx";
 import ProjectForm, { PROJECT_STATUSES } from "./ProjectForm.jsx";
 
-// S4 Projects: every project with its units, cost and profit. Add a project with its land.
+// Projects: every project with its units and approvals, and for the builder its cost and profit.
 export default function Projects() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [filters, setFilter] = useFilters({ status: "", search: "" });
-  const [adding, setAdding] = useAddParam();
+  const [adding, setAdding] = useAddParam("landId");
+  const builder = isBuilder();
 
-  // The list itself, and the cost report for the money columns (one row per project).
+  // The list itself and, for the builder, the cost report for the money columns (one row per project).
   const { data, loading, error } = useLoad(async () => {
-    const [projects, costs] = await Promise.all([get("/projects"), get("/reports/project-cost")]);
-    return projects.map((p) => ({ ...p, cost: costs.find((c) => c.projectId === p.projectId) }));
+    const [projects, costs, lands] = await Promise.all([
+      get("/projects"), builder ? get("/reports/project-cost") : [], get("/lands")
+    ]);
+    return { lands, projects: projects.map((p) => ({ ...p, cost: costs.find((c) => c.projectId === p.projectId) })) };
   }, []);
 
   if (!data) return <Status loading={loading} error={error} />;
+  const { projects, lands } = data;
 
   // Filter as you type: by name or location, and by status
   const words = filters.search.trim().toLowerCase();
-  const rows = data.filter((p) =>
+  const rows = projects.filter((p) =>
     (!filters.status || p.status === filters.status) &&
-    (!words || (p.projectName + " " + (p.location || "")).toLowerCase().includes(words)));
+    (!words || `${p.projectName} ${p.location || ""} ${p.landName || ""}`.toLowerCase().includes(words)));
   const sum = (pick) => rows.reduce((t, p) => t + (pick(p) || 0), 0);
+  const columns = builder ? 8 : 5;
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Projects</h1>
-          <span className="sub">{plural(data.length, "project")}, {plural(sum((p) => p.unitCount), "unit")}</span>
+          <span className="sub">{plural(projects.length, "project")}, {plural(projects.reduce((t, p) => t + p.unitCount, 0), "unit")}</span>
         </div>
         <span className="spacer" />
-        <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add project</button>
+        {builder && projects.length > 0 && <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add project</button>}
       </div>
 
-      {data.length === 0 ? (
+      {projects.length === 0 ? (
         <div className="card">
-          <EmptyState icon={Building2} title="No projects yet" text="Add your first project with its land. Then add its units."
-            action={<button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add project</button>} />
+          {!builder ? <EmptyState icon={Building2} title="No projects yet" text="The builder adds the projects. They show here with their units." />
+            : lands.length === 0
+              ? <EmptyState icon={LandPlot} title="Start with the land" text="Add the land you bought. Then you can start a project on all or part of it."
+                  action={<Link className="btn" to="/builder/lands?add=1"><Plus size={16} aria-hidden="true" />Add your first land</Link>} />
+              : <EmptyState icon={Building2} title="No projects yet" text="Pick a land and how much of it to use. Then add its buildings."
+                  action={<button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add project</button>} />}
         </div>
       ) : (
         <>
           <div className="toolbar">
             <label className="search">Search
               <Search size={16} aria-hidden="true" />
-              <input type="search" name="search" value={filters.search} onChange={(e) => setFilter("search", e.target.value)} placeholder="Name or location…" autoComplete="off" />
+              <input type="search" name="search" value={filters.search} onChange={(e) => setFilter("search", e.target.value)} placeholder="Name, location or land…" autoComplete="off" />
             </label>
             <label>Status
               <select name="status" value={filters.status} onChange={(e) => setFilter("status", e.target.value)}>
@@ -66,39 +78,42 @@ export default function Projects() {
           <div className="table-wrap">
             <table>
               <thead><tr>
-                <th>Project</th><th>Type</th><th>Status</th>
-                <th className="right">Units</th><th className="right">Available</th><th className="right">Booked</th><th className="right">Sold</th>
-                <th className="right">Total cost (₹)</th><th className="right">Received (₹)</th><th className="right">Profit (₹)</th>
+                <th>Project</th><th>Land</th><th>Status</th><th className="right">Units</th><th className="right">Approvals</th>
+                {builder && <><th className="right">Total cost (₹)</th><th className="right">Received (₹)</th><th className="right">{profitName(rows)} (₹)</th></>}
               </tr></thead>
               <tbody>
-                {rows.length === 0 && <tr><td colSpan="10" className="empty">No project matches. Clear the search or the status.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={columns} className="empty">No project matches. Clear the search or the status.</td></tr>}
                 {rows.map((p) => (
-                  <tr key={p.projectId} {...clickableRow(() => navigate("/builder/projects/" + p.projectId))} tabIndex={-1}>
+                  <tr key={p.projectId} {...clickableRow(() => navigate(inArea("/projects/" + p.projectId)))} tabIndex={-1}>
                     <td>
-                      <Link className="row-link" to={"/builder/projects/" + p.projectId} onClick={(e) => e.stopPropagation()}>{p.projectName}</Link>
-                      {p.location && <div className="muted small">{p.location}</div>}
+                      <Link className="row-link" to={inArea("/projects/" + p.projectId)} onClick={(e) => e.stopPropagation()}>{p.projectName}</Link>
+                      <div className="muted small">{[p.projectType, p.location].filter(Boolean).join(", ")}</div>
                     </td>
-                    <td>{p.projectType}</td>
+                    <td>{p.landName}<div className="muted small">{sqyd(p.landAreaUsedSqYd)}</div></td>
                     <td><Badge text={p.status} /></td>
-                    <td className="right">{p.unitCount}</td>
-                    <td className="right">{p.availableCount}</td>
-                    <td className="right">{p.bookedCount}</td>
-                    <td className="right">{p.soldCount}</td>
-                    <td className="right">{num(p.cost?.totalCost)}</td>
-                    <td className="right green-text">{num(p.cost?.received)}</td>
-                    <td className={"right " + (p.cost?.profit < 0 ? "red-text" : p.cost?.profit > 0 ? "green-text" : "")}>{num(p.cost?.profit)}</td>
+                    <td className="right nowrap">{p.unitCount}<div className="muted small">{p.unitCount > 0 ? `${p.availableCount} to sell` : "none yet"}</div></td>
+                    <td className="right nowrap">{p.approvalsApproved} of {p.approvalsTotal}</td>
+                    {builder && (
+                      <>
+                        <td className="right">{num(tidy(p.cost?.totalCost))}</td>
+                        <td className="right green-text">{num(tidy(p.cost?.received))}</td>
+                        <td className={"right " + (p.cost?.profit < 0 ? "red-text" : p.cost?.profit > 0 ? "green-text" : "")}>{num(tidy(p.cost?.profit))}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
                 {rows.length > 1 && (
                   <tr className="total">
                     <td colSpan="3">Total, {plural(rows.length, "project")}</td>
                     <td className="right">{sum((p) => p.unitCount)}</td>
-                    <td className="right">{sum((p) => p.availableCount)}</td>
-                    <td className="right">{sum((p) => p.bookedCount)}</td>
-                    <td className="right">{sum((p) => p.soldCount)}</td>
-                    <td className="right">{num(sum((p) => p.cost?.totalCost))}</td>
-                    <td className="right">{num(sum((p) => p.cost?.received))}</td>
-                    <td className="right">{num(sum((p) => p.cost?.profit))}</td>
+                    <td className="right">{sum((p) => p.approvalsApproved)} of {sum((p) => p.approvalsTotal)}</td>
+                    {builder && (
+                      <>
+                        <td className="right">{num(tidy(sum((p) => p.cost?.totalCost)))}</td>
+                        <td className="right">{num(tidy(sum((p) => p.cost?.received)))}</td>
+                        <td className="right">{num(tidy(sum((p) => p.cost?.profit)))}</td>
+                      </>
+                    )}
                   </tr>
                 )}
               </tbody>
@@ -107,12 +122,11 @@ export default function Projects() {
         </>
       )}
 
-      {adding && (
+      {adding && builder && (
         <Modal title="Add project" wide onClose={() => setAdding(false)}>
-          <ProjectForm onCancel={() => setAdding(false)} onSaved={(id) => navigate("/builder/projects/" + id + "?tab=units")} />
+          <ProjectForm startLandId={params.get("landId")} onCancel={() => setAdding(false)} onSaved={(id) => navigate(inArea("/projects/" + id))} />
         </Modal>
       )}
     </>
   );
 }
-

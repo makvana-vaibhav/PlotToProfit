@@ -35,8 +35,21 @@ export function getUser() {
 }
 
 // Each role has its own part of the app.
+const HOME_PATHS = { Builder: "/builder", Accountant: "/accountant", Supervisor: "/supervisor" };
+
 export function homePath(role) {
-  if (role === "Builder") return "/builder";
-  if (role === "Supervisor") return "/supervisor";
-  return "/login";
+  return HOME_PATHS[role] || "/login";
+}
+
+// The builder and the accountant share most pages. A link on such a page must stay in the
+// user's own part of the app: inArea("/projects/5") is "/builder/projects/5" for a builder and
+// "/accountant/projects/5" for an accountant.
+export function inArea(path) {
+  return homePath(getUser()?.role) + path;
+}
+
+// Only the builder sees profit, deletes things, and manages land, projects, units and sales.
+// The shared pages use this to hide those parts. (The API refuses them for other roles anyway.)
+export function isBuilder() {
+  return getUser()?.role === "Builder";
 }

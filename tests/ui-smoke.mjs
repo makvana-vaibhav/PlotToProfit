@@ -1,25 +1,29 @@
-// UI smoke test for PlotToProfit (DOCS/04_Build_Plan.md section 10).
+// UI smoke test for PlotToProfit version 2 (DOCS/04_Build_Plan.md section 10).
 //
 //   cd tests && npm install          # once: installs playwright-core (no browser download)
 //   node ui-smoke.mjs                # the app on http://localhost:5174 (npm run dev in frontend/)
-//   APP_URL=http://localhost:8081 BROWSER=chrome node ui-smoke.mjs
+//   APP_URL=http://localhost:8081 BROWSER=msedge node ui-smoke.mjs
 //
-// It uses a browser that is already installed: Microsoft Edge by default, or BROWSER=chrome.
+// It uses a browser that is already installed: Microsoft Edge on Windows and Google Chrome on a Mac
+// or Linux, or the one named in BROWSER (chrome, msedge).
 // It needs the API running with the demo data (PlotToProfitDB/setup-local.sh) and without Email:Host,
 // so the emailed codes are saved in backend/PlotToProfit.API/dev-mail (or DEV_MAIL), where the test reads them.
 //
 // What it does:
-//  1. Opens every screen as the builder and as the supervisor, at computer and phone sizes,
+//  1. Opens every screen as the builder, the accountant and the supervisor, at computer and phone sizes,
 //     and checks each one: a heading, no console errors, no failed API calls,
 //     no "Something went wrong", nothing wider than the screen.
-//  2. Runs flows F1 to F5 through the screens, with a project, worker and supervisor of its own,
-//     and checks the numbers: RH-07's cost and profit, the wage balance after paying.
-//     Then F7: a whole building of flats added in one go, and many units changed at once.
-//     And F0: a new builder signs up from the landing page with an emailed code and opens every screen with no data yet.
-//  3. Deletes everything it made, through the API, so the demo data is left as it was.
+//     Also that an accountant never reads the word "profit" and a supervisor never sees a ₹.
+//  2. Runs flows F1 to F5 through the screens, with a land, project, worker, supervisor and accountant
+//     of its own, and checks the numbers: what a flat and a row house cost, the profit, the wage
+//     balance, the cash in hand, the CSV file, and the demo project's own RH-07.
+//     And F0: a new builder signs up from the landing page with an emailed code, opens every screen with
+//     no data yet, changes the email and sets a new password with "Forgot your password?".
+//  3. Switches the 3D view between Model, Blueprint and Floor plan, for each role.
+//  4. Deletes everything it made, through the API, and checks that the demo data is as it was.
 //     Only F0's login stays (a builder account can't be deleted); no other builder sees it.
 //  Parts that don't touch each other's data run at the same time, so their lines may be mixed.
-// Don't run it at the same time as api-test.sh: both work in the demo builder's account.
+// It takes one to two minutes. Don't run it at the same time as api-test.sh: both work in the demo builder's account.
 // Prints PASS or FAIL per check and exits with 1 if any check fails.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -27,12 +31,28 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const APP = (process.env.APP_URL || "http://localhost:5174").replace(/\/$/, "");
-const BROWSER = process.env.BROWSER || "msedge";
+const BROWSER = process.env.BROWSER || (process.platform === "win32" ? "msedge" : "chrome");
+// Without a window, a browser draws 3D only when it is told how
+const DRAW_3D = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu"] : ["--enable-unsafe-swiftshader"];
 const BUILDER = { phone: "9999999999", password: "Builder@123" };       // demo logins (seed data)
+const ACCOUNTANT = { phone: "7777777777", password: "Accountant@123" };
 const SUPERVISOR = { phone: "8888888888", password: "Supervisor@123" };
 const SIZES = {
   computer: { viewport: { width: 1366, height: 860 } },
   phone: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
+};
+// What a role must never see on any screen (the app's own name doesn't count)
+const HIDDEN = { accountant: "profit", supervisor: "₹" };
+
+// Two small files to upload: a photo of one dot, and a PDF
+const PHOTO = {
+  name: "smoke-photo.png", mimeType: "image/png",
+  buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
+};
+const PDF = {
+  name: "smoke-paper.pdf", mimeType: "application/pdf",
+  buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+    + "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF"),
 };
 
 let failures = 0;
@@ -41,6 +61,7 @@ function check(name, passed, detail = "") {
   if (passed) passes++; else failures++;
   console.log(`${passed ? "PASS" : "FAIL"}  ${name}${!passed && detail ? `  (${detail})` : ""}`);
 }
+const rupees = (n) => "₹" + n.toLocaleString("en-IN");
 
 // ---------- API helpers (to look up ids and to clean up) ----------
 
@@ -81,13 +102,18 @@ async function login(page, who) {
   await page.fill('input[name="phone"]', who.phone);
   await page.fill('input[name="password"]', who.password);
   await page.click('button:has-text("Log in")');
-  await page.waitForURL(/\/(builder|supervisor)/);
+  await page.waitForURL(/\/(builder|accountant|supervisor)/);
 }
 
-// Waits until the page has its data: no requests running and no skeleton rows left.
+// Waits until the page has its data: no requests running, no skeleton rows and no drawing still being set up.
 async function settle(page) {
   await page.waitForLoadState("networkidle");
-  await page.waitForFunction(() => !document.querySelector("main .skeleton"), null, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => !document.querySelector("main .skeleton, main .drawing-wait, main .d3-wait"), null, { timeout: 10000 }).catch(() => {});
+}
+
+async function open(page, path) {
+  await page.goto(APP + path);
+  await settle(page);
 }
 
 // True once the text shows on the page (lists reload just after a save, so wait a little).
@@ -99,18 +125,37 @@ async function shows(page, text) {
 // to their new value for a moment after they change, so keep reading for up to 5 seconds.
 async function reads(locator, ...amounts) {
   for (let tries = 0; tries < 25; tries++) {
-    const text = await locator.innerText().catch(() => "");
+    const text = await locator.innerText({ timeout: 1000 }).catch(() => "");
     if (amounts.every((a) => text.includes(a))) return true;
     await new Promise((r) => setTimeout(r, 200));
   }
   return false;
 }
+const toast = (page, ...texts) => reads(page.locator(".toast").last(), ...texts);
+const tile = (page, label) => page.locator("main .kpi", { hasText: label });
+
+// Fills the boxes of the open popup by their name, e.g. { amount: "500" }.
+async function fillIn(page, values) {
+  for (const [name, value] of Object.entries(values)) await page.fill(`.modal [name="${name}"]`, value);
+}
+// Presses a button of the open popup, waits until it closes and the page behind it has its new data.
+async function save(page, button) {
+  await page.click(`.modal button:has-text("${button}")`);
+  await page.waitForSelector(".modal", { state: "detached" });
+  await settle(page);
+}
+
+// True when the page has the word this role must not see. Closed parts and hidden labels count too.
+async function leaks(page, role) {
+  if (!HIDDEN[role]) return false;
+  const text = (await page.locator("#root").textContent()).replaceAll("PlotToProfit", "");
+  return text.toLowerCase().includes(HIDDEN[role]);
+}
 
 // Opens a screen and checks it.
-async function visit(page, path, label) {
+async function visit(page, path, label, role) {
   page.problems.length = 0;
-  await page.goto(APP + path);
-  await settle(page);
+  await open(page, path);
   const found = await page.evaluate(() => ({
     h1: document.querySelector("h1")?.textContent.trim() || "",
     broken: document.body.innerText.includes("Something went wrong"),
@@ -122,40 +167,44 @@ async function visit(page, path, label) {
   if (found.broken) problems.push('"Something went wrong" on the page');
   if (found.loadError) problems.push("load error: " + found.loadError);
   if (found.wide) problems.push("wider than the screen");
+  if (await leaks(page, role)) problems.push(`shows "${HIDDEN[role]}"`);
   check(`${label}: ${path}`, problems.length === 0, problems.join("; "));
 }
 
-// ---------- 1. Every screen, both roles, both sizes ----------
+// ---------- 1. Every screen, all three roles, both sizes ----------
+
+const PROJECT_TABS = ["buildings", "units", "3d", "approvals", "papers", "purchases", "expenses", "attendance", "sales"];
+
+// The screens the builder and the accountant share, under /builder or /accountant.
+const officePages = (ids) => [
+  "", "/lands", `/lands/${ids.land}`, "/projects", `/projects/${ids.project}`, ...PROJECT_TABS.map((t) => `/projects/${ids.project}?tab=${t}`),
+  `/units/${ids.unit}`, "/approvals", "/materials", "/purchases", "/purchases?add=1", "/purchases?needsRate=true", "/expenses", "/expenses?add=1",
+  "/workers", `/workers/${ids.worker}`, "/attendance", "/wages", "/sales", `/sales/${ids.sale}`, "/funds", "/funds?add=1",
+  "/reports?report=materials", "/reports?report=worker-dues", "/reports?report=buyer-dues", "/reports?report=cash", "/more",
+];
+const builderOnlyPages = (ids) => [
+  "/lands?add=1", "/projects?add=1", `/projects/${ids.project}/buildings/new`, `/projects/${ids.project}/buildings/${ids.building}/units`,
+  "/workers?add=1", "/sales?add=1", "/reports?report=project-cost", "/reports?report=unit-cost", "/users", "/users?add=1",
+];
+const supervisorPages = ["", "/attendance", "/material", "/project", "/project?tab=3d", "/project?tab=papers", "/project?tab=workers"];
 
 async function tour(browser, ids, size, role) {
-  const builderPages = [
-    "/builder", "/builder/projects", `/builder/projects/${ids.project}`, `/builder/projects/${ids.project}?tab=units`,
-    `/builder/projects/${ids.project}?tab=purchases`, `/builder/projects/${ids.project}?tab=expenses`,
-    `/builder/projects/${ids.project}?tab=attendance`, `/builder/projects/${ids.project}?tab=sales`,
-    `/builder/units/${ids.unit}`, "/builder/materials", "/builder/purchases", "/builder/expenses",
-    "/builder/workers", `/builder/workers/${ids.worker}`, "/builder/attendance", "/builder/wages",
-    "/builder/sales", `/builder/sales/${ids.sale}`, "/builder/reports", "/builder/reports?report=unit-cost",
-    "/builder/reports?report=materials", "/builder/reports?report=worker-dues", "/builder/reports?report=buyer-dues",
-    "/builder/users", "/builder/more", "/profile",
-  ];
-  const supervisorPages = [
-    "/supervisor", "/supervisor/attendance", "/supervisor/purchase", "/supervisor/expense",
-    "/supervisor/advance", "/supervisor/project", "/supervisor/project?tab=units", "/profile",
-  ];
-
   console.log(`-- Every ${role} screen at ${size} size`);
   const context = await browser.newContext(SIZES[size]);
   const page = watch(await context.newPage());
-  if (role === "builder") {
-    for (const path of ["/", "/login", "/signup", "/forgot-password"]) await visit(page, path, `${size}, public`);
-    await login(page, BUILDER);
-    for (const path of builderPages) await visit(page, path, `${size}, builder`);
-  } else {
-    await login(page, SUPERVISOR);
-    for (const path of supervisorPages) await visit(page, path, `${size}, supervisor`);
-    await page.goto(APP + "/builder");
-    await page.waitForURL(/\/supervisor/);
-    check(`${size}, a supervisor opening /builder is sent back to their own home`, page.url().endsWith("/supervisor"));
+  const pages = role === "supervisor" ? supervisorPages : role === "accountant" ? officePages(ids) : [...officePages(ids), ...builderOnlyPages(ids)];
+
+  if (role === "builder") for (const path of ["/", "/login", "/signup", "/forgot-password"]) await visit(page, path, `${size}, public`);
+  await login(page, { builder: BUILDER, accountant: ACCOUNTANT, supervisor: SUPERVISOR }[role]);
+  for (const path of pages) await visit(page, `/${role}${path}`, `${size}, ${role}`, role);
+  await visit(page, "/profile", `${size}, ${role}`, role);
+
+  // A page of another role, or one that only the builder has, leads back to one's own home
+  const closed = { builder: ["/supervisor"], accountant: ["/builder", "/builder/users", "/accountant/users", `/accountant/projects/${ids.project}/buildings/new`], supervisor: ["/builder", "/accountant/funds"] };
+  for (const path of closed[role]) {
+    await page.goto(APP + path);
+    const home = await page.waitForURL(APP + "/" + role, { timeout: 5000 }).then(() => true, () => false);
+    check(`${size}, the ${role} opening ${path} is sent back to their own home`, home, page.url());
   }
   await context.close();
 }
@@ -205,317 +254,486 @@ async function signUpFlow(browser, stamp) {
   await p.click('button:has-text("Create account")');
   await p.waitForURL(/\/builder$/);
   await settle(p);
-  check("sign up: straight to their own dashboard, without the demo project",
-    await p.locator('main :text("Shivam")').count() === 0 && p.problems.length === 0, p.problems.join("; "));
-  for (const path of ["/builder", "/builder/projects", "/builder/materials",
-    "/builder/purchases", "/builder/expenses", "/builder/workers", "/builder/attendance", "/builder/wages", "/builder/sales",
-    "/builder/reports", "/builder/reports?report=unit-cost", "/builder/reports?report=materials", "/builder/reports?report=worker-dues",
-    "/builder/reports?report=buyer-dues", "/builder/users", "/profile"]) await visit(p, path, "new builder, no data yet");
-  check("the profile page has an eye on all four password boxes", await p.locator('.password-box button[aria-label="Show password"]').count() === 4);
+  check("sign up: straight to their own dashboard, which starts with adding a land, without the demo project",
+    await shows(p, "Add your first land") && await p.locator('main :text("Shivam")').count() === 0 && p.problems.length === 0, p.problems.join("; "));
 
-  // Profile: change the email, then use the new one for a forgotten password
+  // Profile: change the email, then use the new one for a forgotten password further down
   const second = `smoke-new-${stamp}@example.com`;
+  await open(p, "/profile");
+  check("the profile page has an eye on all four password boxes", await p.locator('.password-box button[aria-label="Show password"]').count() === 4);
   await p.fill('input[name="email"]', second);
   await p.fill('input[name="emailPassword"]', "Smoke@1234");
   await p.click('button:has-text("Send code")');
   await p.waitForSelector('input[name="code"]');
+  const codeSentAt = Date.now();
   await p.fill('input[name="code"]', mailedCode(second));
   await p.click('button:has-text("Save email")');
   check("profile: the new email is saved after its code", await reads(p.locator(".details").first(), second));
-  await settle(p);
+
+  for (const path of ["", "/lands", "/lands?add=1", "/projects", "/projects?add=1", "/approvals", "/materials", "/purchases", "/purchases?add=1", "/expenses",
+    "/workers", "/attendance", "/wages", "/sales", "/sales?add=1", "/funds", "/reports", "/reports?report=unit-cost", "/reports?report=materials",
+    "/reports?report=worker-dues", "/reports?report=buyer-dues", "/reports?report=cash", "/users", "/users?add=1", "/more"]) await visit(p, "/builder" + path, "new builder, no data yet");
+
+  // Forgot password. The API emails one code a minute to an address, so wait for the rest of that minute
   await p.evaluate(() => localStorage.clear());
   await p.goto(APP + "/login");
   await p.click('a:has-text("Forgot your password?")');
-  await p.fill('input[name="email"]', email);   // no longer on the account, and a code was asked for just now or not at all
+  await p.fill('input[name="email"]', email);   // no longer on the account
   await p.click('button:has-text("Send code")');
   await p.locator('input[name="code"], .error-text').first().waitFor();
   check("forgot password: it never says whether an email has an account", !(await p.locator(".login-box").innerText()).includes("no account"));
-  await login(p, { phone, password: "Smoke@1234" });
-  check("sign up: they can log in again", p.url().endsWith("/builder"), p.url());
+  await p.waitForTimeout(Math.max(0, codeSentAt + 61000 - Date.now()));
+  await p.goto(APP + "/forgot-password");
+  await p.fill('input[name="email"]', second);
+  await p.click('button:has-text("Send code")');
+  await p.waitForSelector('input[name="code"]');
+  await p.fill('input[name="code"]', mailedCode(second));
+  await p.fill('input[name="newPassword"]', "Smoke@5678");
+  await p.click('button:has-text("Set new password")');
+  await p.waitForURL(/\/login$/);
+  check("forgot password: the emailed code sets a new password", await toast(p, "Password changed"));
+  check("the old password no longer works", (await api("POST", "/auth/login", null, { phoneNumber: phone, password: "Smoke@1234" })).status !== 200);
+  await login(p, { phone, password: "Smoke@5678" });
+  check("they can log in with the new one", p.url().endsWith("/builder"), p.url());
   await context.close();
 }
 
 // ---------- 2. Flows F1 to F5 through the screens ----------
 
 async function flows(browser, stamp, made) {
+  const landName = `Smoke Land ${stamp}`;
   const projectName = `Smoke Homes ${stamp}`;
   const workerName = `Smoke Worker ${stamp}`;
-  const supervisor = { name: `Smoke Supervisor ${stamp}`, phone: "7" + String(stamp).slice(-9).padStart(9, "0"), password: "Smoke@1234" };
+  const tail = String(stamp).slice(-8).padStart(8, "0");
+  const supervisor = { name: `Smoke Supervisor ${stamp}`, phone: "70" + tail, password: "Smoke@1234" };
+  const accountant = { name: `Smoke Accountant ${stamp}`, phone: "71" + tail, password: "Smoke@5678" };
+  const cashBefore = (await api("GET", "/reports/cash", made.builderToken)).data.cashInHand;
 
-  // F1: the builder sets up a project on a computer
-  console.log("\n-- F1 Setting up a project (builder, computer)");
+  // F1: the builder adds a land and sets up a project on half of it, on a computer
+  console.log("\n-- F1 From land to units (builder, computer)");
   const office = await browser.newContext(SIZES.computer);
   const b = watch(await office.newPage());
   await login(b, BUILDER);
 
-  await b.goto(APP + "/builder/projects");
+  await open(b, "/builder/lands");
+  await b.click('main button:has-text("Add land")');
+  await fillIn(b, { landName, location: "Rajkot", areaSqYd: "2000", price: "3800000", otherCharges: "200000" });
+  await b.click('.modal button:has-text("Add land")');
+  await b.waitForURL(/\/builder\/lands\/\d+$/);
   await settle(b);
-  await b.click('main button:has-text("Add project")');
-  await b.fill('.modal input[name="projectName"]', projectName);
-  await b.fill('.modal input[name="location"]', "Rajkot");
-  await b.fill('.modal input[name="landOwnerName"]', "Test Owner");
-  await b.fill('.modal input[name="landAreaSqYd"]', "2000");
-  await b.fill('.modal input[name="landPrice"]', "1000000");
-  await b.click('.modal button:has-text("Add project")');
-  await b.waitForURL(/\/builder\/projects\/\d+\?tab=units/);
-  made.project = Number(b.url().match(/projects\/(\d+)/)[1]);
-  check("add a project: it opens on its Units tab", made.project > 0);
+  check("add a land: it opens with its papers waiting", await reads(tile(b, "The land cost"), "₹40,00,000") && await reads(tile(b, "Papers checked"), "0 of 6"));
 
-  await settle(b);
-  await b.click('main button:has-text("Add units")');
-  await b.fill('.modal input[name="toNumber"]', "8");
-  await b.click('.modal button:has-text("Add 8 units")');
-  await b.waitForSelector(".modal", { state: "detached" });
-  await settle(b);
-  // The list reloads after the popup closes: wait up to 5s for the 8 rows
-  await b.waitForFunction(() => document.querySelectorAll("main tbody tr:not(.total)").length === 8, null, { timeout: 5000 }).catch(() => {});
-  const unitRows = await b.locator("main tbody tr:not(.total)").count();
-  check("add RH-01 to RH-08 in one go", unitRows === 8, `${unitRows} unit rows`);
+  const paper = b.locator("main .paper").first();
+  await upload(b, paper, PHOTO);
+  check("upload a photo of a paper", await reads(paper, PHOTO.name));
+  await paper.locator(".btn-link").click();
+  await b.waitForSelector(".modal img");
+  check("the photo opens in a popup", await b.locator(".modal img").evaluate((img) => img.decode().then(() => img.naturalWidth > 0, () => false)));
+  await b.keyboard.press("Escape");
+  await paper.locator('input[type="checkbox"]').check();
+  check("tick it as checked: the land shows 1 of 6", await reads(tile(b, "Papers checked"), "1 of 6"));
 
-  await b.goto(APP + "/builder/materials");
-  await settle(b);
-  await b.click('main button:has-text("Add material")');
-  await b.fill('.modal input[name="materialName"]', `Smoke Tiles ${stamp}`);
-  await b.fill('.modal input[name="measureUnit"]', "Box");
-  await b.click('.modal button:has-text("Save material")');
-  await b.waitForSelector(".modal", { state: "detached" });
-  check("add a material", await shows(b, `Smoke Tiles ${stamp}`));
-
-  await b.goto(APP + "/builder/workers");
-  await settle(b);
-  await b.click('main button:has-text("Add worker")');
-  await b.fill('.modal input[name="fullName"]', workerName);
-  await b.fill('.modal input[name="skill"]', "Mason");
-  await b.fill('.modal input[name="dailyWage"]', "800");
-  await b.click('.modal button:has-text("Add worker")');
-  await b.waitForSelector(".modal", { state: "detached" });
-  check("add a worker", await shows(b, `${workerName}`));
-
-  await b.goto(APP + "/builder/users");
-  await settle(b);
-  await b.click('main button:has-text("Add supervisor")');
-  await b.fill('.modal input[name="fullName"]', supervisor.name);
-  await b.fill('.modal input[name="phoneNumber"]', supervisor.phone);
-  await b.fill('.modal input[name="password"]', supervisor.password);
-  await b.selectOption('.modal select[name="projectId"]', String(made.project));
-  await b.click('.modal button:has-text("Add supervisor")');
-  await b.waitForSelector(".modal", { state: "detached" });
-  check("add a supervisor for the project", await shows(b, `${supervisor.name}`));
-  check("F1 had no console errors or failed API calls", b.problems.length === 0, b.problems.join("; "));
-
-  // F2: the new supervisor's day on site, on a phone
-  console.log("\n-- F2 A day on site (supervisor, phone)");
-  const site = await browser.newContext(SIZES.phone);
-  const s = watch(await site.newPage());
-  await login(s, { phone: supervisor.phone, password: supervisor.password });
-  await settle(s);
-  check("home shows the project", await shows(s, `${projectName}`));
-
-  await s.goto(APP + "/supervisor/attendance");
-  await settle(s);
-  const row = s.locator(".att-row", { hasText: workerName });
-  await row.locator('button:has-text("Present")').click();
-  await s.click('main button:has-text("Save attendance")');
-  await s.waitForURL(/\/supervisor$/);
-  check("mark the worker present; saving goes back home", true);
-
-  await s.goto(APP + "/supervisor/purchase");
-  await settle(s);
-  await s.selectOption('select[name="materialId"]', { label: "Cement (Bag)" });
-  await s.fill('input[name="quantity"]', "200");
-  await s.fill('input[name="rate"]', "380");
-  check("purchase: the amount works itself out (200 × ₹380)", (await s.locator("main .live-result").first().innerText()).includes("₹76,000"));
-  await s.click('main button:has-text("Save purchase")');
-  await s.waitForSelector(".toast");
-  check("save the cement purchase for the whole project", (await s.locator(".toast").last().innerText()).includes("₹76,000"));
-
-  await s.goto(APP + "/supervisor/expense");
-  await settle(s);
-  await s.selectOption('select[name="unitId"]', { label: "RH-07" });
-  await s.selectOption('select[name="category"]', "Finishing Work");
-  await s.fill('input[name="description"]', "POP work");
-  await s.fill('input[name="amount"]', "45000");
-  await s.fill('input[name="paidTo"]', "Ramesh");
-  await s.click('main button:has-text("Save expense")');
-  await s.waitForSelector(".toast");
-  check("save the POP expense for RH-07", (await s.locator(".toast").last().innerText()).includes("₹45,000"));
-
-  made.worker = (await api("GET", `/workers?search=${encodeURIComponent(workerName)}`, made.builderToken)).data[0].workerId;
-  await s.goto(APP + `/supervisor/advance?workerId=${made.worker}`);
-  await settle(s);
-  check("advance: the worker is owed one day's wage, ₹800", (await s.locator("main .live-result").first().innerText()).includes("₹800"));
-  await s.fill('input[name="amount"]', "500");
-  await s.click('main button:has-text("Give ₹500")');
-  await s.waitForSelector(".toast");
-  await settle(s);
-  check("give ₹500: the new balance, ₹300, shows straight away", await reads(s.locator("main .live-result").first(), "₹300"));
-  check("F2 had no console errors or failed API calls", s.problems.length === 0, s.problems.join("; "));
-  await site.close();
-
-  // F3: the builder pays the worker
-  console.log("\n-- F3 Paying workers (builder)");
-  b.problems.length = 0;
-  await b.goto(APP + "/builder/wages");
-  await settle(b);
-  await b.click(`main button[aria-label="Pay ${workerName}"]`);
-  check("Pay starts at the balance, ₹300", (await b.inputValue('.modal input[name="amount"]')) === "300");
-  await b.click('.modal button:has-text("Pay ₹300")');
-  await b.waitForSelector(".modal", { state: "detached" });
-  await settle(b);
-  // The list reloads after the popup closes: wait up to 5s for the worker to leave it
-  await b.locator(`main button[aria-label="Pay ${workerName}"]`).waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  check("after paying, the worker is no longer in Still owed", await b.locator(`main button[aria-label="Pay ${workerName}"]`).count() === 0);
-
-  // F4: the builder sells RH-07
-  console.log("\n-- F4 Selling a unit (builder)");
-  const units = (await api("GET", `/units?projectId=${made.project}`, made.builderToken)).data;
-  made.unit = units.find((u) => u.unitNumber === "RH-07").unitId;
-  await b.goto(APP + `/builder/sales?add=1&projectId=${made.project}&unitId=${made.unit}`);
-  await settle(b);
-  await b.fill('.modal input[name="buyerName"]', "Smoke Buyer");
-  await b.fill('.modal input[name="buyerPhone"]', "9123456780");
-  await b.fill('.modal input[name="buyerAddress"]', "Rajkot");
-  await b.fill('.modal input[name="salePrice"]', "300000");
-  await b.click('.modal button:has-text("Book unit")');
-  await b.waitForURL(/\/builder\/sales\/\d+$/);
-  made.sale = Number(b.url().match(/sales\/(\d+)/)[1]);
-  await settle(b);
-  check("book RH-07: the sale opens, the unit is Booked", (await b.locator("h1 .badge").innerText()).includes("Booked"));
-
-  await b.click('main button:has-text("Add payment")');
-  await b.fill('.modal input[name="amount"]', "100000");
-  await b.click('.modal button:has-text("Add payment")');
-  await b.waitForSelector(".modal", { state: "detached" });
-  await settle(b);
-  check("add a ₹1,00,000 payment: the balance is ₹2,00,000", await reads(b.locator("main .kpi", { hasText: "Balance" }), "₹2,00,000"));
-
-  b.once("dialog", (d) => d.accept());
-  await b.click('main button:has-text("Mark as sold")');
-  await b.waitForFunction(() => document.querySelector("h1 .badge")?.textContent.includes("Sold"));
-  check("mark as sold: the unit is Sold", true);
-
-  // F5: the result. Common costs = land ₹10,00,000 + cement ₹76,000 + one day's wage ₹800 = ₹10,76,800,
-  // shared over 8 equal units: ₹1,34,600 each. RH-07 also has its own ₹45,000 POP work.
-  // Cost ₹1,79,600; sold for ₹3,00,000; profit ₹1,20,400.
-  console.log("\n-- F5 Seeing the result (builder)");
-  await b.goto(APP + `/builder/units/${made.unit}`);
-  await settle(b);
-  check("unit details: RH-07 cost ₹1,79,600", await reads(b.locator("main .kpis"), "₹1,79,600"));
-  check("unit details: RH-07 profit ₹1,20,400", await reads(b.locator("main .kpis"), "₹1,20,400"));
-
-  await b.goto(APP + `/builder/reports?report=unit-cost&projectId=${made.project}`);
-  await settle(b);
-  const reportRow = await b.locator("main tbody tr", { hasText: "RH-07" }).innerText();
-  check("Reports, Unit cost & profit: RH-07 shows the same cost and profit", reportRow.includes("1,79,600") && reportRow.includes("1,20,400"), reportRow.replace(/\s+/g, " "));
-
-  await b.goto(APP + "/builder");
-  await settle(b);
-  check("the dashboard shows the new project", await shows(b, `${projectName}`));
-  check("F3 to F5 had no console errors or failed API calls", b.problems.length === 0, b.problems.join("; "));
-  await office.close();
-}
-
-// ---------- 2b. F7: a whole building, then many units changed at once ----------
-
-async function buildingFlow(browser, stamp, made) {
-  console.log("\n-- F7 A whole building of flats, then changing many at once (builder, computer)");
-  const office = await browser.newContext(SIZES.computer);
-  const b = watch(await office.newPage());
-  await login(b, BUILDER);
-
-  // The project types: Commercial Building took the place of Mixed
-  await b.goto(APP + "/builder/projects");
-  await settle(b);
-  await b.click('main button:has-text("Add project")');
-  await b.waitForSelector(".modal", { timeout: 5000 }).catch(() => {});
+  await b.click('main a:has-text("Start a project here")');
+  await b.waitForSelector('.modal [name="projectName"]');
   check("a project can be a Commercial Building, and no longer Mixed",
     await b.locator('.modal button:has-text("Commercial Building")').count() === 1 && await b.locator('.modal button:has-text("Mixed")').count() === 0);
-  await b.click('.modal [aria-label="Close"]');
-  await b.waitForSelector(".modal", { state: "detached" });
-
-  const project = await api("POST", "/projects", made.builderToken,
-    { projectName: `Smoke Apartments ${stamp}`, projectType: "Apartments", landPrice: 1000000, status: "Planning" });
-  made.building = project.data.id;
-  await b.goto(APP + `/builder/projects/${made.building}?tab=units`);
+  await b.fill('.modal [name="projectName"]', projectName);
+  await b.click('.modal button:text-is("Apartments")');
+  await b.fill('.modal [name="landAreaUsedSqYd"]', "2500");
+  check("more land than is free is refused while typing", await reads(b.locator(".modal .land-share"), "Only 2,000 sq yd is free"));
+  await b.click('.modal button:has-text("Half of what is free")');
+  check("half of the land carries half of its cost, ₹20,00,000", await reads(b.locator(".modal .land-share"), "₹20,00,000"));
+  await b.click('.modal button:has-text("Add project")');
+  await b.waitForURL(/\/builder\/projects\/\d+$/);
   await settle(b);
-  await b.click('main button:has-text("Add units")');
-  check("an apartment project adds a whole building by default",
-    (await b.getAttribute('.modal button:has-text("Whole building")', "aria-pressed")) === "true");
-  check("a building can hold flats, shops or offices", await b.locator('.modal button:has-text("Office")').count() === 1);
-  await b.fill('.modal input[name="wings"]', "A, B, C, D");
-  await b.fill('.modal input[name="fromFloor"]', "1");
-  await b.fill('.modal input[name="toFloor"]', "15");
-  await b.fill('.modal input[name="count0"]', "1");
-  await b.fill('.modal input[name="area0"]', "1050");
-  await b.click('.modal button:has-text("Another size of flat")');
-  await b.fill('.modal input[name="count1"]', "1");
-  await b.fill('.modal input[name="area1"]', "1350");
-  const preview = await b.locator(".modal .live-result").innerText();
-  check("the preview reads A-101 to D-1502, 120 flats", preview.includes("A-101") && preview.includes("D-1502") && preview.includes("120 flats"), preview.replace(/\s+/g, " "));
-  check("each floor shows its flats and sizes", preview.includes("A-101 (1,050 sq ft), A-102 (1,350 sq ft)"), preview.replace(/\s+/g, " "));
-  await b.click('.modal button:has-text("Add 120 flats")');
-  await b.waitForSelector(".modal", { state: "detached" });
-  await b.waitForFunction(() => document.querySelectorAll("main tbody tr:not(.total)").length === 120, null, { timeout: 8000 }).catch(() => {});
-  check("add 4 wings × 15 floors × 2 flats in one go", (await b.locator("main tbody tr:not(.total)").count()) === 120);
+  const project = Number(b.url().match(/projects\/(\d+)/)[1]);
+  check("add a project: it opens and says what comes next", await shows(b, "Next: add a building"));
 
-  // The same numbers again are refused before anything is sent
-  await b.click('main button:has-text("Add units")');
-  await b.fill('.modal input[name="wings"]', "D");
-  await b.fill('.modal input[name="toFloor"]', "1");
-  check("numbers that exist are pointed out while typing", await b.locator('.modal .error-text:has-text("already exist")').isVisible());
-  await b.click('.modal [aria-label="Close"]');
-  await b.waitForSelector(".modal", { state: "detached" });
+  // Block A: 4 shops on the ground floor, 2 flats on floors 1 and 2, a penthouse on floor 3 = 8,000 sq ft
+  await b.click('main a:has-text("Add building")');
+  await b.waitForURL(/\/buildings\/new$/);
+  await settle(b);
+  const summary = b.locator(".layout-side .card").last();
+  const floors = () => b.locator(".floor-band h4").allInnerTexts();
+  await b.fill("#floorCount", "4");
+  await b.click('.quick-starts button:has-text("Shops on the ground floor, flats above")');
+  await b.fill("#f0-0-area", "500");
+  await b.fill("#f1-0-count", "2");
+  await b.fill("#f1-0-price", "5000000");
+  await b.click('.floor-band button:has-text("Make some different")');
+  await b.click(".floor-range button");                       // it offers the top floor
+  await b.fill("#f3-0-count", "1");
+  await b.fill("#f3-0-area", "2000");
+  await b.fill("#f3-0-configuration", "Penthouse");
+  check("the layout builder keeps different floors apart", (await floors()).join(", ") === "Ground floor, Floors 1 to 2, Floor 3", (await floors()).join(", "));
+  check("it counts the units while typing", await reads(summary, "9 units", "8,000 sq ft", "A-001 to A-301"));
 
-  // Tick two flats and change their area together
+  const asked = b.waitForEvent("dialog").then(async (d) => { await d.dismiss(); return d.message(); });
+  await b.click('nav a:has-text("Dashboard")');
+  const question = await asked;
+  check("leaving a layout that isn't saved asks first, and staying keeps it", question.includes("not saved") && b.url().endsWith("/buildings/new") && await reads(summary, "9 units"), question);
+  await b.click(".layout-side .btn-block");
+  check("save Block A with its 9 units", await toast(b, "Block A saved with 9 units"));
+  await b.waitForURL(/tab=buildings$/);
+  await settle(b);
+
+  // Row houses in the same project: 8 of 1,000 sq ft = 8,000 sq ft more, 16,000 in all
+  await b.click('main a:has-text("Add building")');
+  await b.waitForURL(/\/buildings\/new$/);
+  await settle(b);
+  await b.click('main .choice button:text-is("Row Houses")');
+  await b.fill("#h-0-count", "8");
+  await b.fill("#h-0-area", "1000");
+  await b.fill("#h-0-price", "300000");
+  await b.fill("#prefix", "A-0");
+  await b.fill("#startNumber", "1");
+  check("unit numbers that exist are pointed out while typing", await reads(summary, "A-001", "already used in this project"));
+  await b.fill("#prefix", "RH-");
+  check("row houses are numbered RH-01 to RH-08", await reads(summary, "8 units", "RH-01 to RH-08"));
+  await b.click(".layout-side .btn-block");
+  check("save the row houses", await toast(b, "Row Houses saved with 8 units"));
+  await b.waitForURL(/tab=buildings$/);
+  await settle(b);
+
+  await b.click('main button[aria-label="Update Block A"]');
+  await b.click('.modal button:text-is("Under Construction")');
+  await b.fill("#floorsBuilt", "2");
+  await save(b, "Save building");
+  check("two floors of Block A are built", await reads(b.locator(".building-card", { hasText: "Block A" }), "2 of 4 floors built"));
+
+  // Tick two flats and change their price together
+  await open(b, `/builder/projects/${project}?tab=units`);
   await b.check('input[aria-label="Tick A-101"]');
   await b.check('input[aria-label="Tick A-102"]');
   check("ticking shows how many are ticked", await shows(b, "2 units ticked"));
   await b.click('main button:has-text("Change them")');
-  await b.fill('.modal input[name="areaSqFt"]', "1200");
-  await b.click('.modal button:has-text("Change 2 units")');
-  await b.waitForSelector(".modal", { state: "detached" });
-  const units = (await api("GET", `/units?projectId=${made.building}`, made.builderToken)).data;
-  const area = (n) => units.find((u) => u.unitNumber === n).areaSqFt;
-  check("both ticked flats are now 1,200 sq ft, the others unchanged",
-    area("A-101") === 1200 && area("A-102") === 1200 && area("A-201") === 1050 && area("B-102") === 1350,
-    `A-101 ${area("A-101")}, A-102 ${area("A-102")}, A-201 ${area("A-201")}`);
+  await b.fill('.modal input[name="askingPrice"]', "5200000");
+  await save(b, "Change 2 units");
+  const units = (await api("GET", `/units?projectId=${project}`, made.builderToken)).data;
+  const unit = (number) => units.find((u) => u.unitNumber === number);
+  check("both ticked flats now ask ₹52,00,000, the others are unchanged",
+    unit("A-101").askingPrice === 5200000 && unit("A-102").askingPrice === 5200000 && unit("A-201").askingPrice === 5000000 && unit("RH-07").askingPrice === 300000,
+    `A-101 ${unit("A-101").askingPrice}, A-201 ${unit("A-201").askingPrice}`);
   check("the ticks clear after saving", (await b.locator('main tbody input[type="checkbox"]:checked').count()) === 0);
+
+  // An approval: applied, then approved with its paper and its fee
+  await open(b, `/builder/projects/${project}?tab=approvals`);
+  const approval = b.locator("main .approval").first();
+  const approvalName = await approval.locator("b").first().innerText();
+  await approval.click();
+  await b.click('.modal button:text-is("Applied")');
+  await b.fill('.modal [name="authority"]', "Municipal Corporation");
+  await save(b, "Save approval");
+  check(`an approval moves to Applied (${approvalName})`, await reads(approval, "Applied to Municipal Corporation"));
+  await approval.click();
+  await b.click('.modal button:text-is("Approved")');
+  await fillIn(b, { approvalNumber: "SMOKE/1", validTill: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10) });
+  await save(b, "Save approval");
+  check("then to Approved, with a warning that it runs out soon", await reads(approval, "Approved by Municipal Corporation", "SMOKE/1", "Expires in"));
+  await approval.click();
+  await b.click('.modal button:has-text("Add a paper")');
+  await b.setInputFiles('.paper-new [name="file"]', PDF);
+  check("picking a file fills in the paper's name", (await b.inputValue('.paper-new [name="title"]')) === "smoke-paper");
+  await b.click('.paper-new button:has-text("Add paper")');
+  check("upload its paper, a PDF", await reads(b.locator(".modal .paper"), PDF.name));
+  const [tab] = await Promise.all([b.waitForEvent("popup"), b.click(".modal .paper .btn-link")]);
+  check("the PDF opens in a new tab", await tab.waitForURL(/^blob:/, { timeout: 5000 }).then(() => true, () => false), tab.url());
+  await tab.close();
+  await b.click('.modal a:has-text("Record the fee as an expense")');
+  await b.waitForSelector('.modal [name="amount"]');
+  check("its fee starts as an Approvals expense", (await b.inputValue('.modal [name="category"]')) === "Approvals"
+    && (await b.inputValue('.modal [name="description"]')) === approvalName + " fee");
+  await b.fill('.modal [name="amount"]', "3200");
+  await save(b, "Save expense");
+  check("save the fee, ₹3,200", await toast(b, "₹3,200"));
+
+  await open(b, `/builder/projects/${project}?tab=papers`);
+  await b.click('main button:has-text("Add a paper")');
+  await b.setInputFiles('.paper-new [name="file"]', PHOTO);
+  await b.fill('.paper-new [name="title"]', "Smoke plan");
+  await b.click('.paper-new button:has-text("Add paper")');
+  check("add a drawing for the supervisor", await shows(b, "Smoke plan"));
+
+  await open(b, "/builder/materials");
+  await b.click('main button:has-text("Add material")');
+  await fillIn(b, { materialName: `Smoke Tiles ${stamp}`, measureUnit: "Box" });
+  await save(b, "Save material");
+  check("add a material", await shows(b, `Smoke Tiles ${stamp}`));
+
+  await open(b, "/builder/workers");
+  await b.click('main button:has-text("Add worker")');
+  await fillIn(b, { fullName: workerName, skill: "Mason", dailyWage: "800" });
+  await save(b, "Add worker");
+  check("add a worker", await shows(b, workerName));
+
+  await open(b, "/builder/users");
+  await b.click('main button:has-text("Add user")');
+  await fillIn(b, { fullName: supervisor.name, phoneNumber: supervisor.phone, password: supervisor.password });
+  await b.selectOption('.modal select[name="projectId"]', String(project));
+  await save(b, "Add supervisor");
+  check("add a supervisor for the project", await shows(b, supervisor.name));
+  await b.click('main button:has-text("Add user")');
+  await b.click('.modal button:text-is("Accountant")');
+  await fillIn(b, { fullName: accountant.name, phoneNumber: accountant.phone, password: "Smoke@1234" });
+  await save(b, "Add accountant");
+  check("add an accountant for all projects", await reads(b.locator("main tr", { hasText: accountant.name }), "All projects"));
+  await b.click(`main tr:has-text("${accountant.name}") button:has-text("Reset password")`);
+  await b.fill('.modal [name="newPassword"]', accountant.password);
+  await save(b, "Set password");
+  check("reset the accountant's password: the first one no longer works",
+    (await api("POST", "/auth/login", null, { phoneNumber: accountant.phone, password: "Smoke@1234" })).status !== 200);
+  check("F1 had no console errors or failed API calls", b.problems.length === 0, b.problems.join("; "));
+
+  // F2: a day on site. The supervisor on a phone, then the accountant with the bills
+  console.log("\n-- F2 A day on site (supervisor on a phone, accountant on a computer)");
+  const site = await browser.newContext(SIZES.phone);
+  const s = watch(await site.newPage());
+  await login(s, supervisor);
+  await settle(s);
+  check("the supervisor's home shows the project", await shows(s, projectName));
+
+  await open(s, "/supervisor/attendance");
+  await s.locator(".att-row", { hasText: workerName }).locator('button:has-text("Present")').click();
+  await s.click('main button:has-text("Save attendance")');
+  await s.waitForURL(/\/supervisor$/);
+  check("mark the worker present; saving goes back home", await toast(s, "Attendance saved for 1 worker"));
+
+  await open(s, "/supervisor/material");
+  check("material: there is no box for a rate", await s.locator('main [name="rate"]').count() === 0);
+  await s.selectOption('main [name="materialId"]', { label: "Cement (Bag)" });
+  await s.fill('main [name="quantity"]', "200");
+  await s.fill('main [name="supplierName"]', "Smoke Depot");
+  await s.click('main button:has-text("Save material")');
+  check("save 200 bags of cement", await toast(s, "Cement, 200 Bag saved") && await shows(s, "Whole project, from Smoke Depot"));
+
+  await open(s, "/supervisor/project?tab=papers");
+  await s.click('main .paper:has-text("Smoke plan") .btn-link');
+  await s.waitForSelector(".modal img");
+  check("the supervisor opens the drawing, and can't change it", await s.locator(".modal img").isVisible()
+    && await s.locator('main .paper input, main .paper button:has-text("Replace"), main button:has-text("Add a paper")').count() === 0);
+  for (const path of ["", "/attendance", "/material", "/project"]) await visit(s, "/supervisor" + path, "the supervisor, after a day's work", "supervisor");
+  check("the supervisor had no console errors or failed API calls", s.problems.length === 0, s.problems.join("; "));
+  await site.close();
+
+  const desk = await browser.newContext(SIZES.computer);
+  const a = watch(await desk.newPage());
+  await login(a, accountant);
+  await settle(a);
+  check("the accountant logs in with the new password and sees what needs a rate", a.url().endsWith("/accountant") && await shows(a, "a rate"));
+  await open(a, `/accountant/purchases?needsRate=true&projectId=${project}`);
+  await a.click('main button:has-text("Add rate")');
+  await a.fill('.modal [name="rate"]', "380");
+  check("the amount works itself out (200 × ₹380)", await reads(a.locator(".modal .live-result"), "₹76,000"));
+  await save(a, "Save rate");
+  check("fill in the rate of the cement", await toast(a, "Cement: ₹76,000 saved"));
+
+  await open(a, `/accountant/expenses?add=1&projectId=${project}`);
+  await fillIn(a, { description: "Lift for Block A", amount: "400000" });
+  await a.click('.modal button:text-is("One building")');
+  await a.selectOption('.modal [name="buildingId"]', { label: "Block A" });
+  await save(a, "Save expense");
+  check("the lift is a cost of Block A only", await reads(a.locator("main tr", { hasText: "Lift for Block A" }), "Block A", "4,00,000"));
+  await a.click('main button:has-text("Add expense")');
+  await a.selectOption('.modal [name="category"]', "Finishing Work");
+  await fillIn(a, { description: "POP work", amount: "45000", paidTo: "Ramesh" });
+  await a.click('.modal button:text-is("One unit")');
+  await a.selectOption('.modal [name="unitId"]', { label: "RH-07" });
+  await save(a, "Save expense");
+  check("the POP work is a cost of RH-07 only", await reads(a.locator("main tr", { hasText: "POP work" }), "RH-07", "45,000"));
+
+  // F3: the accountant gives an advance, the builder pays the rest
+  console.log("\n-- F3 Paying workers (accountant, then builder)");
+  await open(a, "/accountant/wages");
+  await a.click(`main button[aria-label="Pay ${workerName}"]`);
+  check("one day present: the worker is owed ₹800", (await a.inputValue('.modal [name="amount"]')) === "800");
+  await a.click('.modal button:text-is("Advance")');
+  await a.fill('.modal [name="amount"]', "500");
+  await save(a, "Pay ₹500");
+  check("give an advance of ₹500", await toast(a, "Advance of ₹500"));
+
+  b.problems.length = 0;
+  await open(b, "/builder/wages");
+  await b.click(`main button[aria-label="Pay ${workerName}"]`);
+  check("Pay starts at the balance, ₹300", (await b.inputValue('.modal [name="amount"]')) === "300");
+  await save(b, "Pay ₹300");
+  // The list reloads after the popup closes: wait up to 5s for the worker to leave it
+  await b.locator(`main button[aria-label="Pay ${workerName}"]`).waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  check("after paying, the worker is no longer in Still owed", await b.locator(`main button[aria-label="Pay ${workerName}"]`).count() === 0);
+
+  // F4: the builder sells RH-07.
+  // The project's own costs = land ₹20,00,000 + cement ₹76,000 + fee ₹3,200 + one day's wage ₹800 = ₹20,80,000,
+  // over 16,000 sq ft: ₹130 per sq ft. RH-07 has 1,000 sq ft and its own ₹45,000 of POP work: ₹1,75,000.
+  console.log("\n-- F4 Selling a unit (builder)");
+  await open(b, `/builder/units/${unit("RH-07").unitId}`);
+  await b.click('main a:has-text("Sell this unit")');
+  await b.waitForSelector('.modal [name="salePrice"]');
+  check("the price starts at the asking price, with the cost so far under it", await reads(b.locator(".modal .live-result"), "RH-07 cost ₹1,75,000 so far", "₹1,25,000")
+    && (await b.inputValue('.modal [name="salePrice"]')) === "300000");
+  await fillIn(b, { buyerName: "Smoke Buyer", buyerPhone: "9123456780", buyerAddress: "Rajkot" });
+  await b.click('.modal button:has-text("Book unit")');
+  await b.waitForURL(/\/builder\/sales\/\d+$/);
+  await settle(b);
+  const sale = Number(b.url().match(/sales\/(\d+)/)[1]);
+  check("book RH-07: the sale opens, the unit is Booked", await reads(b.locator("h1"), "RH-07", "Smoke Buyer", "Booked"));
+
+  await open(a, `/accountant/sales/${sale}`);
+  await a.click('main button:has-text("Add payment")');
+  await a.fill('.modal [name="amount"]', "100000");
+  await save(a, "Add payment");
+  check("the accountant adds a ₹1,00,000 payment: the balance is ₹2,00,000", await reads(tile(a, "Balance"), "₹2,00,000"));
+  for (const path of ["", `/sales/${sale}`, `/projects/${project}`, `/projects/${project}?tab=units`, `/units/${unit("RH-07").unitId}`]) await visit(a, "/accountant" + path, "the accountant, after the sale", "accountant");
+  check("the accountant had no console errors or failed API calls", a.problems.length === 0, a.problems.join("; "));
+
+  await open(b, `/builder/sales/${sale}`);
+  b.once("dialog", (d) => d.accept());
+  await b.click('main button:has-text("Mark as sold")');
+  check("mark as sold: the unit is Sold", await reads(b.locator("h1 .badge"), "Sold"));
+
+  // F5: the result
+  console.log("\n-- F5 Seeing the result (builder)");
+  await open(b, `/builder/units/${unit("RH-07").unitId}`);
+  check("RH-07 cost ₹1,75,000 and its profit so far is ₹1,25,000", await reads(b.locator("main .kpis"), "₹1,75,000", "Profit so far", "₹1,25,000"));
+  // A-101 has no costs of its own: ₹130 × 1,000 sq ft, and 1,000 of Block A's 8,000 sq ft of the ₹4,00,000 lift
+  await open(b, `/builder/units/${unit("A-101").unitId}`);
+  check("A-101 cost ₹1,80,000: ₹50,000 of Block A's lift and ₹1,30,000 of the project", await reads(b.locator("main .cost-steps"), "₹50,000", "₹1,30,000", "₹1,80,000"));
+  await open(b, `/builder/units/${made.demo.unit}`);
+  check("the demo project's RH-07 still cost ₹11,50,000, with ₹4,50,000 profit", await reads(b.locator("main .kpis"), "₹11,50,000", "₹4,50,000"));
+
+  await open(b, `/builder/reports?report=unit-cost&projectId=${project}`);
+  check("Reports, Unit cost & profit: RH-07 shows the same numbers", await reads(b.locator("main tbody tr", { hasText: "RH-07" }), "1,75,000", "1,25,000"));
+  const csv = await exportCsv(b);
+  const lines = csv.text.replace("\uFEFF", "").split("\n").map((line) => line.slice(1, -1).split('","'));
+  const column = (start) => lines[0].findIndex((heading) => heading.startsWith(start));
+  const rh07 = lines.find((line) => line[0] === "RH-07") || [];
+  check("Export CSV downloads the report: a heading, then 17 units", /^unit-cost-.*\.csv$/.test(csv.name) && lines.length === 18, `${csv.name}, ${lines.length} lines`);
+  check("the file opens in Excel with ₹ and has RH-07's numbers", csv.text.startsWith("\uFEFF") && rh07[column("Total cost (₹)")] === "175000" && rh07[column("Profit")] === "125000", rh07.join(" "));
+
+  // Total = the project's ₹20,80,000 + the lift ₹4,00,000 + the POP work ₹45,000
+  await open(b, `/builder/projects/${project}`);
+  check("the project cost ₹25,25,000 and says that its profit will fall", await reads(b.locator("main .kpis"), "₹25,25,000", "Profit so far", "it falls as you build"));
+  await b.click('main .page-head button:has-text("Edit")');
+  await b.click('.modal button:text-is("Completed")');
+  await save(b, "Save project");
+  check("once it is Completed the profit is final", await reads(b.locator("main .kpis"), "Profit on units sold", "₹1,25,000") && !(await b.locator("main .kpis").innerText()).includes("so far"));
+
+  // Cash in hand: + ₹50,00,000 put in + ₹1,00,000 from the buyer − land ₹40,00,000 − cement ₹76,000
+  // − expenses ₹4,48,200 (lift, POP work, fee) − worker ₹800 = ₹5,75,000 more than before the test
+  await open(b, "/builder/funds");
+  await b.click('main button:has-text("Add entry")');
+  await b.click('.modal button:text-is("I put money in")');
+  await fillIn(b, { amount: "5000000", partyName: `Smoke Owner ${stamp}` });
+  await save(b, "Save entry");
+  const cash = rupees(cashBefore + 575000);
+  check(`Funds: the cash in hand is ${cash}`, await reads(tile(b, "Cash in hand"), cash), await tile(b, "Cash in hand").innerText());
+  await open(b, "/builder/reports?report=cash");
+  const cashCsv = await exportCsv(b);
+  check("the cash report says the same, on the page and in its CSV file", await reads(b.locator("main .cash-statement"), cash)
+    && cashCsv.text.includes(`"Cash in hand","${cashBefore + 575000}"`), cashCsv.name);
+  await open(a, "/accountant");
+  check("and so does the accountant's home", await reads(tile(a, "Cash in hand"), cash));
+  await desk.close();
+
+  await open(b, "/builder");
+  check("the dashboard shows the new project", await shows(b, projectName));
+  await open(b, "/builder/lands");
+  check("the land has 1,000 sq yd left for another project", await reads(b.locator("main a, main tr", { hasText: landName }).first(), "1,000 sq yd"));
+  check("F3 to F5 had no console errors or failed API calls", b.problems.length === 0, b.problems.join("; "));
   await office.close();
 }
 
-// ---------- 3. Clean up through the API, newest first ----------
+// Presses the upload button of one paper in a list and gives it the file.
+async function upload(page, paper, file) {
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), paper.locator('button:has-text("Upload")').click()]);
+  await chooser.setFiles(file);
+}
 
-async function cleanUp(made) {
+async function exportCsv(page) {
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click('main button:has-text("Export CSV")')]);
+  return { name: download.suggestedFilename(), text: readFileSync(await download.path(), "utf8") };
+}
+
+// ---------- 3. The 3D view: Model, Blueprint and Floor plan ----------
+
+async function drawings(browser, ids) {
+  console.log("-- The 3D view, for each role");
+  const office = `projects/${ids.project}?tab=3d`;
+  for (const [role, who, size, path] of [
+    ["builder", BUILDER, "computer", "/builder/" + office],
+    ["accountant", ACCOUNTANT, "phone", "/accountant/" + office],
+    ["supervisor", SUPERVISOR, "phone", "/supervisor/project?tab=3d"],
+  ]) {
+    const context = await browser.newContext(SIZES[size]);
+    const p = watch(await context.newPage());
+    const kind = async (name) => {
+      await p.click(`.d3-switch button:text-is("${name}")`);
+      await p.waitForTimeout(1200);   // the drawing moves over to the new style
+      return (await p.getAttribute(`.d3-switch button:text-is("${name}")`, "aria-pressed")) === "true";
+    };
+    await login(p, who);
+    await open(p, path);
+
+    // The buttons to turn the model show once it is drawn. A browser that can't draw 3D gets a flat drawing.
+    const in3D = await p.locator(".d3-tools").waitFor({ timeout: 15000 }).then(() => true, () => false);
+    const stage = p.locator(in3D ? ".d3-box canvas" : ".d3-stage svg").first();
+    if (!in3D) console.log("      (this browser can't draw 3D here, so the flat drawing is checked instead)");
+    check(`${role}, ${size}: Model draws the buildings`, await kind("Model") && await stage.isVisible());
+    const model = await stage.screenshot();
+    check(`${role}, ${size}: Blueprint draws them again on blue paper`, await kind("Blueprint") && await p.locator(".d3-view.print .d3-stamp").isVisible()
+      && !model.equals(await stage.screenshot()));
+    check(`${role}, ${size}: Floor plan shows the units of a floor`, await kind("Floor plan") && await p.locator(".d3-plan .d3-unit").count() > 0 && !(await stage.isVisible()));
+    const unit = p.locator(".d3-plan .d3-unit").first();   // its label is "A-101, 2BHK flat…"
+    await unit.click();
+    const details = await p.locator(".d3-details h3").innerText({ timeout: 5000 }).catch(() => "nothing");
+    check(`${role}, ${size}: a unit opens its details`, (await unit.getAttribute("aria-label")).includes(details), details);
+    check(`${role}, ${size}: and back to Model`, await kind("Model") && await stage.isVisible());
+    if (HIDDEN[role]) check(`${role}, ${size}: the 3D view never shows "${HIDDEN[role]}"`, !(await leaks(p, role)));
+    check(`${role}, ${size}: the 3D view had no console errors`, p.problems.length === 0, p.problems.join("; "));
+    await context.close();
+  }
+}
+
+// ---------- 4. Clean up through the API, newest first ----------
+
+// The demo data in short: how many records of each kind, the cash, and each project's figures.
+async function snapshot(token) {
+  const get = async (path) => (await api("GET", path, token)).data;
+  const kinds = ["lands", "projects", "units", "approvals", "purchases", "expenses", "attendance", "worker-payments", "workers", "sales", "funds", "materials", "users"];
+  const counts = await Promise.all(kinds.map(async (kind) => `${kind} ${(await get("/" + kind)).length}`));
+  return JSON.stringify([counts, await get("/reports/cash"), await get("/reports/dashboard")]);
+}
+
+async function cleanUp({ builderToken: B, stamp }) {
   console.log("\n-- Clean up");
-  const B = made.builderToken;
   const deleted = [];
-  const del = async (path) => { const { status } = await api("DELETE", path, B); deleted.push(status === 200); };
+  const del = async (path) => { const { status } = await api("DELETE", path, B); deleted.push(status === 200 ? "" : path); };
+  const list = async (path) => (await api("GET", path, B)).data;
+  // Everything the test made has the stamp in its name, so it is found again even when a flow stopped halfway
+  const mine = async (path, name) => (await list(path)).filter((row) => row[name]?.endsWith(` ${stamp}`));
 
-  if (made.building) {
-    for (const u of (await api("GET", `/units?projectId=${made.building}`, B)).data) await del(`/units/${u.unitId}`);
-    await del(`/projects/${made.building}`);
+  for (const project of await mine("/projects", "projectName")) {
+    const its = (path) => list(`${path}?projectId=${project.projectId}`);
+    for (const sale of await its("/sales")) {
+      for (const p of await list(`/sales/${sale.saleId}/payments`)) await del(`/sale-payments/${p.salePaymentId}`);
+      await del(`/sales/${sale.saleId}`);
+    }
+    for (const a of await its("/attendance")) await del(`/attendance/${a.attendanceId}`);
+    for (const x of await its("/purchases")) await del(`/purchases/${x.purchaseId}`);
+    for (const x of await its("/expenses")) await del(`/expenses/${x.expenseId}`);
+    for (const u of await its("/users")) await del(`/users/${u.userId}`);
+    for (const x of await its("/buildings")) await del(`/buildings/${x.buildingId}`);   // with its units
+    await del(`/projects/${project.projectId}`);                                        // with its approvals and papers
   }
+  for (const land of await mine("/lands", "landName")) await del(`/lands/${land.landId}`);
+  for (const worker of await mine("/workers", "fullName")) {
+    for (const p of await list(`/worker-payments?workerId=${worker.workerId}`)) await del(`/worker-payments/${p.paymentId}`);
+    await del(`/workers/${worker.workerId}`);
+  }
+  for (const user of await mine("/users", "fullName")) await del(`/users/${user.userId}`);
+  for (const fund of await mine("/funds", "partyName")) await del(`/funds/${fund.fundId}`);
+  for (const material of await mine("/materials", "materialName")) await del(`/materials/${material.materialId}`);
 
-  if (made.sale) {
-    for (const p of (await api("GET", `/sales/${made.sale}/payments`, B)).data) await del(`/sale-payments/${p.salePaymentId}`);
-    await del(`/sales/${made.sale}`);
-  }
-  if (made.worker) {
-    for (const a of (await api("GET", `/attendance?workerId=${made.worker}`, B)).data) await del(`/attendance/${a.attendanceId}`);
-    for (const p of (await api("GET", `/worker-payments?workerId=${made.worker}`, B)).data) await del(`/worker-payments/${p.paymentId}`);
-    await del(`/workers/${made.worker}`);
-  }
-  if (made.project) {
-    for (const x of (await api("GET", `/purchases?projectId=${made.project}`, B)).data) await del(`/purchases/${x.purchaseId}`);
-    for (const x of (await api("GET", `/expenses?projectId=${made.project}`, B)).data) await del(`/expenses/${x.expenseId}`);
-    for (const u of (await api("GET", `/users?projectId=${made.project}`, B)).data) await del(`/users/${u.userId}`);
-    for (const u of (await api("GET", `/units?projectId=${made.project}`, B)).data) await del(`/units/${u.unitId}`);
-    await del(`/projects/${made.project}`);
-  }
-  const material = (await api("GET", "/materials", B)).data.find((m) => m.materialName === `Smoke Tiles ${made.stamp}`);
-  if (material) await del(`/materials/${material.materialId}`);
-
-  check(`delete everything the test made (${deleted.length} records)`, deleted.length > 0 && deleted.every(Boolean), `${deleted.filter((d) => !d).length} not deleted`);
+  const left = deleted.filter(Boolean);
+  check(`delete everything the test made (${deleted.length} records)`, deleted.length > 0 && left.length === 0, `not deleted: ${left.join(", ")}`);
 }
 
 // ---------- Run ----------
@@ -528,19 +746,25 @@ async function main() {
     process.exit(1);
   }
 
-  // The demo project's ids, for the screens that show one record
-  const project = (await api("GET", "/projects", builderToken)).data[0];
-  const units = (await api("GET", `/units?projectId=${project.projectId}`, builderToken)).data;
+  // The demo data's ids, for the screens that show one record: the newest project (it has blocks with floors),
+  // and RH-07 with its sale
+  const get = async (path) => (await api("GET", path, builderToken)).data;
+  const before = await snapshot(builderToken);
+  const project = (await get("/projects"))[0];
+  const sales = await get("/sales");
+  const rh07 = sales.find((s) => s.unitNumber === "RH-07") || sales[0];
   const ids = {
+    land: project.landId,
     project: project.projectId,
-    unit: (units.find((u) => u.unitNumber === "RH-07") || units[0]).unitId,
-    worker: (await api("GET", "/workers", builderToken)).data[0].workerId,
-    sale: (await api("GET", "/sales", builderToken)).data[0].saleId,
+    building: (await get(`/buildings?projectId=${project.projectId}`))[0].buildingId,
+    unit: rh07.unitId,
+    sale: rh07.saleId,
+    worker: (await get("/workers"))[0].workerId,
   };
 
-  const browser = await chromium.launch({ channel: BROWSER });
+  const browser = await chromium.launch({ channel: BROWSER, args: DRAW_3D });
   const stamp = Date.now() % 1_000_000_000;
-  const made = { builderToken, stamp };
+  const made = { builderToken, stamp, demo: ids };
   // Runs parts at the same time and waits for all of them, so one failure doesn't cut the others short.
   const together = async (...parts) => {
     for (const r of await Promise.allSettled(parts)) {
@@ -549,13 +773,12 @@ async function main() {
   };
   try {
     await together(
-      tour(browser, ids, "computer", "builder"), tour(browser, ids, "phone", "builder"),
-      tour(browser, ids, "computer", "supervisor"), tour(browser, ids, "phone", "supervisor"),
-      signUpFlow(browser, stamp), flows(browser, stamp, made),
-      buildingFlow(browser, stamp, made));
+      ...["builder", "accountant", "supervisor"].flatMap((role) => [tour(browser, ids, "computer", role), tour(browser, ids, "phone", role)]),
+      signUpFlow(browser, stamp), flows(browser, stamp, made), drawings(browser, ids));
   } finally {
     await browser.close();
     await cleanUp(made);
+    check("the demo data is as it was before the test", await snapshot(builderToken) === before);
   }
 
   console.log(`\n${passes} passed, ${failures} failed`);

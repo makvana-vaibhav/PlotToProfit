@@ -5,13 +5,16 @@ import { get } from "../../lib/api.js";
 import { useFilters } from "../../lib/filters.js";
 import { addDays, money, showDate, today } from "../../lib/format.js";
 import { attendanceByDay } from "../../lib/attendance.js";
+import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import AttendanceSheet, { confirmLeave } from "../../components/AttendanceSheet.jsx";
+import Badge from "../../components/Badge.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Status from "../../components/Status.jsx";
 
-// S13 Attendance: pick a project and a date, then mark everyone (the same sheet as the supervisor's).
+// Attendance: pick a project and a date, then mark everyone (the same sheet as the supervisor's).
 // Beside it, the last two weeks of that project, one line per day; a day opens its sheet.
+// The accountant looks at a day, but doesn't mark it.
 export default function Attendance() {
   const { data: projects, loading, error } = useLoad(() => get("/projects"), []);
   const [filters, setFilter] = useFilters({ projectId: "", date: today() });
@@ -32,8 +35,8 @@ export default function Attendance() {
       <>
         <div className="page-head"><h1>Attendance</h1></div>
         <div className="card">
-          <EmptyState icon={ClipboardCheck} title="No projects yet" text="Add a project first, then mark its workers here."
-            action={<Link to="/builder/projects?add=1" className="btn">Add project</Link>} />
+          <EmptyState icon={ClipboardCheck} title="No projects yet" text="Attendance is marked per project."
+            action={isBuilder() && <Link to="/builder/projects?add=1" className="btn">Add project</Link>} />
         </div>
       </>
     );
@@ -61,7 +64,9 @@ export default function Attendance() {
 
       <div className="two-col">
         <div className="card">
-          <AttendanceSheet projectId={projectId} date={filters.date} onSaved={reload} addWorkersLink="/builder/workers?add=1" unsavedRef={unsaved} />
+          {isBuilder()
+            ? <AttendanceSheet projectId={projectId} date={filters.date} onSaved={reload} addWorkersLink="/builder/workers?add=1" unsavedRef={unsaved} />
+            : <DayList projectId={projectId} date={filters.date} />}
         </div>
 
         <div className="card">
@@ -80,6 +85,25 @@ export default function Attendance() {
           ))}
         </div>
       </div>
+    </>
+  );
+}
+
+// Who worked on a day and what each one earned, to read only
+function DayList({ projectId, date }) {
+  const { data: rows, loading, error } = useLoad(() => get("/attendance", { projectId, from: date, to: date }), [projectId, date]);
+  if (!rows) return <Status loading={loading} error={error} />;
+  return (
+    <>
+      <h3>{showDate(date)}</h3>
+      {rows.length === 0 && <p className="muted">Nothing marked for this day.</p>}
+      {rows.map((a) => (
+        <div key={a.attendanceId} className="list-item">
+          <div><Link className="row-link" to={inArea("/workers/" + a.workerId)}>{a.fullName}</Link><div className="muted small">{a.skill}</div></div>
+          <span className="approval-state"><Badge text={a.status} /><b className="num">{money(a.wageEarned)}</b></span>
+        </div>
+      ))}
+      {rows.length > 0 && <div className="sum-list"><div className="total"><span>Wages for the day</span><b>{money(rows.reduce((t, a) => t + a.wageEarned, 0))}</b></div></div>}
     </>
   );
 }

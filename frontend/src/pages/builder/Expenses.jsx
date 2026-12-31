@@ -1,20 +1,26 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Receipt, Search } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { useAddParam, useFilters } from "../../lib/filters.js";
 import { money, num, plural, showDate, today } from "../../lib/format.js";
+import { isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { clickableRow } from "../../lib/rows.js";
+import { costFor } from "../../components/CostFor.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import ExpenseForm, { EXPENSE_CATEGORIES } from "../../components/ExpenseForm.jsx";
 import Modal from "../../components/Modal.jsx";
+import NeedProject from "../../components/NeedProject.jsx";
 import Status from "../../components/Status.jsx";
 
-// S10 Expenses: everything paid that is not a material purchase or a wage,
+// Expenses: everything paid that is not a material purchase or a wage,
 // filtered by project, kind and dates, with a search over what it was for and who was paid.
+// "Record the fee" of an approval comes here with ?add=1&projectId=3&category=Approvals&what=RERA registration fee
 export default function Expenses() {
   const [filters, setFilter] = useFilters({ projectId: "", category: "", from: "", to: "", search: "" });
-  const [adding, setAdding] = useAddParam();
+  const [adding, setAdding] = useAddParam("what");
+  const [params] = useSearchParams();
   const [editing, setEditing] = useState(null);
   const [justAdded, setJustAdded] = useState(null);
 
@@ -27,7 +33,7 @@ export default function Expenses() {
   if (!projects || !expenses) return <Status loading={(loading || !projects) && !projectsError} error={error || projectsError} />;
 
   const words = filters.search.trim().toLowerCase();
-  const rows = expenses.filter((e) => !words || `${e.description} ${e.paidTo || ""} ${e.unitNumber || ""}`.toLowerCase().includes(words));
+  const rows = expenses.filter((e) => !words || `${e.description} ${e.paidTo || ""} ${costFor(e)}`.toLowerCase().includes(words));
   const total = rows.reduce((t, e) => t + e.amount, 0);
   const filtered = filters.projectId || filters.category || filters.from || filters.to || filters.search;
   const saved = (id) => { setAdding(false); setEditing(null); setJustAdded(id); reload(); };
@@ -40,7 +46,7 @@ export default function Expenses() {
           <span className="sub">{plural(rows.length, "expense")}, {money(total)}</span>
         </div>
         <span className="spacer" />
-        <button className="btn" onClick={() => setAdding(true)} disabled={projects.length === 0}><Plus size={16} aria-hidden="true" />Add expense</button>
+        <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add expense</button>
       </div>
 
       <div className="toolbar">
@@ -70,8 +76,8 @@ export default function Expenses() {
 
       {expenses.length === 0 && !filtered ? (
         <div className="card">
-          <EmptyState icon={Receipt} title="No expenses yet" text="Add land charges, transport, labour contracts and bills."
-            action={projects.length > 0 && <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add expense</button>} />
+          <EmptyState icon={Receipt} title="No expenses yet" text="Add transport, labour contracts, government fees and bills."
+            action={<button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add expense</button>} />
         </div>
       ) : (
         <div className="table-wrap">
@@ -86,7 +92,7 @@ export default function Expenses() {
                   <td className="nowrap">{showDate(e.expenseDate)}</td>
                   <td>{e.category}</td>
                   <td><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(e); }}><span className="visually-hidden">Edit </span>{e.description}</button></td>
-                  <td>{e.unitNumber || "Whole project"}<div className="muted small">{e.projectName}</div></td>
+                  <td>{costFor(e)}<div className="muted small">{e.projectName}</div></td>
                   <td>{e.paidTo || <span className="muted">—</span>}</td>
                   <td className="right">{num(e.amount)}</td>
                 </tr>
@@ -101,13 +107,16 @@ export default function Expenses() {
 
       {adding && (
         <Modal title="Add expense" wide onClose={() => setAdding(false)}>
-          <ExpenseForm projects={projects} projectId={filters.projectId || undefined} onCancel={() => setAdding(false)} onSaved={saved} />
+          {projects.length === 0 ? <NeedProject /> : (
+            <ExpenseForm projects={projects} projectId={filters.projectId} category={filters.category} description={params.get("what")}
+              onCancel={() => setAdding(false)} onSaved={saved} />
+          )}
         </Modal>
       )}
       {editing && (
         <Modal title="Edit expense" wide onClose={() => setEditing(null)}>
           <ExpenseForm projects={projects} expense={editing}
-            onCancel={() => setEditing(null)} onSaved={saved} onDeleted={() => { setEditing(null); reload(); }} />
+            onCancel={() => setEditing(null)} onSaved={saved} onDeleted={isBuilder() && (() => { setEditing(null); reload(); })} />
         </Modal>
       )}
     </>

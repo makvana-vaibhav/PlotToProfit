@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CircleAlert, CircleCheck, HardHat } from "lucide-react";
 import { get, post } from "../lib/api.js";
 import { money, plural } from "../lib/format.js";
+import { getUser } from "../lib/session.js";
 import { useToast } from "./Toast.jsx";
 import EmptyState from "./EmptyState.jsx";
 import Status from "./Status.jsx";
@@ -14,7 +15,8 @@ const CHOICES = [
   { status: "Absent", className: "absent", share: 0 }
 ];
 
-// Mark attendance for one project on one date: S13 (builder) and S20 (supervisor).
+// Mark attendance for one project on one date: the builder's Attendance page and the supervisor's.
+// A supervisor never sees money, so for them there is no wage beside a name and no total.
 // Every active worker gets Present, Half Day or Absent; saving again on the same day updates it.
 // A worker already marked at another project that day is shown, but can't be marked here.
 // onSaved (optional) runs after a save, so the page can refresh what it shows next to the sheet.
@@ -81,6 +83,7 @@ export default function AttendanceSheet({ projectId, date, onSaved, addWorkersLi
   }
 
   // The day's wages, worked out from what is picked (the database works out the same when saving)
+  const showWages = getUser()?.role !== "Supervisor";
   const open = workers.filter(free);
   const marked = open.filter((w) => w.status).length;
   const wages = open.reduce((t, w) => t + w.dailyWage * (CHOICES.find((c) => c.status === w.status)?.share || 0), 0);
@@ -97,7 +100,7 @@ export default function AttendanceSheet({ projectId, date, onSaved, addWorkersLi
         <div key={w.workerId} className="att-row">
           <div className="who">
             <b>{w.fullName}</b>
-            <span className="muted small">{w.skill}, {money(w.dailyWage)} a day</span>
+            <span className="muted small">{w.skill}{showWages && `, ${money(w.dailyWage)} a day`}</span>
           </div>
           {free(w) ? (
             <div className="att-buttons" role="group" aria-label={`Attendance of ${w.fullName}`}>
@@ -115,10 +118,12 @@ export default function AttendanceSheet({ projectId, date, onSaved, addWorkersLi
       ))}
 
       {/* The total for the day, then one button that saves everyone */}
-      <div className="live-result" aria-live="polite" style={{ marginTop: 16 }}>
-        <span className="muted">Wages for the day</span>
-        <b>{money(wages)}</b>
-      </div>
+      {showWages && (
+        <div className="live-result" aria-live="polite" style={{ marginTop: 16 }}>
+          <span className="muted">Wages for the day</span>
+          <b>{money(wages)}</b>
+        </div>
+      )}
       {saveError && <div className="error-text" role="alert"><CircleAlert size={17} aria-hidden="true" />{saveError}</div>}
       <div className="form-actions">
         <button className="btn" onClick={save} disabled={saving}>

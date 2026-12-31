@@ -3,6 +3,7 @@ import { ClipboardCheck, HardHat, Plus, Search } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { useAddParam, useFilters } from "../../lib/filters.js";
 import { num, plural, showDate } from "../../lib/format.js";
+import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { clickableRow } from "../../lib/rows.js";
 import Badge from "../../components/Badge.jsx";
@@ -11,11 +12,13 @@ import Modal from "../../components/Modal.jsx";
 import Status from "../../components/Status.jsx";
 import WorkerForm from "./WorkerForm.jsx";
 
-// S11 Workers: everyone on the builder's sites, with what they earned, were paid and are owed.
+// Workers: everyone on the builder's sites, with what they earned, were paid and are owed.
+// The builder adds and changes them; the accountant looks them up and pays them.
 export default function Workers() {
   const navigate = useNavigate();
   const [filters, setFilter] = useFilters({ show: "active", search: "" });
   const [adding, setAdding] = useAddParam();
+  const builder = isBuilder();
   const { data, loading, error } = useLoad(() => get("/workers"), []);
 
   if (!data) return <Status loading={loading} error={error} />;
@@ -35,14 +38,14 @@ export default function Workers() {
           <span className="sub">{active} working now</span>
         </div>
         <span className="spacer" />
-        <Link className="btn btn-light" to="/builder/attendance"><ClipboardCheck size={16} aria-hidden="true" />Attendance</Link>
-        <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add worker</button>
+        <Link className="btn btn-light" to={inArea("/attendance")}><ClipboardCheck size={16} aria-hidden="true" />Attendance</Link>
+        {builder && <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add worker</button>}
       </div>
 
       {data.length === 0 ? (
         <div className="card">
-          <EmptyState icon={HardHat} title="No workers yet" text="Add each worker with their skill and daily wage. Then mark their attendance."
-            action={<button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add worker</button>} />
+          <EmptyState icon={HardHat} title="No workers yet" text={builder ? "Add each worker with their skill and daily wage. Then mark their attendance." : "The builder adds the workers, with their daily wage."}
+            action={builder && <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add worker</button>} />
         </div>
       ) : (
         <>
@@ -69,9 +72,9 @@ export default function Workers() {
               <tbody>
                 {rows.length === 0 && <tr><td colSpan="7" className="empty">No worker matches. Clear the search or show everyone.</td></tr>}
                 {rows.map((w) => (
-                  <tr key={w.workerId} {...clickableRow(() => navigate("/builder/workers/" + w.workerId))} tabIndex={-1}>
+                  <tr key={w.workerId} {...clickableRow(() => navigate(inArea("/workers/" + w.workerId)))} tabIndex={-1}>
                     <td>
-                      <Link className="row-link" to={"/builder/workers/" + w.workerId} onClick={(e) => e.stopPropagation()}>{w.fullName}</Link>
+                      <Link className="row-link" to={inArea("/workers/" + w.workerId)} onClick={(e) => e.stopPropagation()}>{w.fullName}</Link>
                       {!w.isActive && <> <Badge text="Inactive" /></>}
                       {w.phoneNumber && <div className="muted small">{w.phoneNumber}</div>}
                     </td>
@@ -97,9 +100,9 @@ export default function Workers() {
         </>
       )}
 
-      {adding && (
+      {adding && builder && (
         <Modal title="Add worker" onClose={() => setAdding(false)}>
-          <WorkerForm onCancel={() => setAdding(false)} onSaved={(id) => navigate("/builder/workers/" + id)} />
+          <WorkerForm onCancel={() => setAdding(false)} onSaved={(id) => navigate(inArea("/workers/" + id))} />
         </Modal>
       )}
     </>

@@ -4,6 +4,7 @@ import { Wallet } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { useFilters } from "../../lib/filters.js";
 import { addDays, money, num, plural, showDate, today, weekStart } from "../../lib/format.js";
+import { inArea } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import EmptyState from "../../components/EmptyState.jsx";
 import Modal from "../../components/Modal.jsx";
@@ -11,7 +12,7 @@ import PayForm from "../../components/PayForm.jsx";
 import StatTile from "../../components/StatTile.jsx";
 import Status from "../../components/Status.jsx";
 
-// S14 Wages: for a date range (this week to start with), each worker's earned and paid on those dates,
+// Wages: for a date range (this week to start with), each worker's earned and paid on those dates,
 // and their balance now (everything earned − everything paid, whatever the dates).
 // Pay opens a small form whose amount starts at the balance, so a week is paid one row at a time.
 export default function Wages() {
@@ -88,7 +89,7 @@ export default function Wages() {
               {rows.map((w) => (
                 <tr key={w.workerId}>
                   <td>
-                    <Link className="row-link" to={"/builder/workers/" + w.workerId}>{w.fullName}</Link>
+                    <Link className="row-link" to={inArea("/workers/" + w.workerId)}>{w.fullName}</Link>
                     <div className="muted small">{w.skill}, {money(w.dailyWage)} a day</div>
                   </td>
                   <td className="right">{num(w.presentDays + w.halfDays / 2)}</td>

@@ -3,20 +3,24 @@ import { HandCoins, Plus, Search } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { useAddParam, useFilters } from "../../lib/filters.js";
 import { num, plural, showDate } from "../../lib/format.js";
+import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { clickableRow } from "../../lib/rows.js";
 import Badge from "../../components/Badge.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Modal from "../../components/Modal.jsx";
+import NeedProject from "../../components/NeedProject.jsx";
 import Status from "../../components/Status.jsx";
 import SaleForm from "./SaleForm.jsx";
 
-// S15 Sales: every sale with what the buyer has paid and still owes. New sale books a unit.
+// Sales: every sale with what the buyer has paid and still owes. The builder books units here;
+// the accountant opens a sale to add the buyer's payment.
 export default function Sales() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [filters, setFilter] = useFilters({ projectId: "", status: "", search: "" });
-  const [adding, setAdding] = useAddParam();
+  const [adding, setAdding] = useAddParam("unitId");
+  const builder = isBuilder();
 
   const { data, loading, error } = useLoad(async () => {
     const [sales, projects] = await Promise.all([get("/sales", { projectId: filters.projectId }), get("/projects")]);
@@ -41,9 +45,9 @@ export default function Sales() {
           <span className="sub">{plural(sales.length, "unit")} booked or sold</span>
         </div>
         <span className="spacer" />
-        {projects.length === 0
+        {builder && (projects.length === 0
           ? <Link to="/builder/projects?add=1" className="btn btn-light">Add a project first</Link>
-          : <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />New sale</button>}
+          : <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />New sale</button>)}
       </div>
 
       <div className="toolbar">
@@ -69,8 +73,8 @@ export default function Sales() {
 
       {sales.length === 0 ? (
         <div className="card">
-          <EmptyState icon={HandCoins} title="No units sold yet" text="Book a unit for a buyer. Add their payments as they come in."
-            action={projects.length > 0 && <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />New sale</button>} />
+          <EmptyState icon={HandCoins} title="No units sold yet" text={builder ? "Book a unit for a buyer. Add their payments as they come in." : "When the builder books a unit, the sale shows here and you add the payments."}
+            action={builder && projects.length > 0 && <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />New sale</button>} />
         </div>
       ) : (
         <div className="table-wrap">
@@ -82,9 +86,9 @@ export default function Sales() {
             <tbody>
               {rows.length === 0 && <tr><td colSpan="7" className="empty">No sale matches. Clear the search or the filters.</td></tr>}
               {rows.map((s) => (
-                <tr key={s.saleId} {...clickableRow(() => navigate("/builder/sales/" + s.saleId))} tabIndex={-1}>
+                <tr key={s.saleId} {...clickableRow(() => navigate(inArea("/sales/" + s.saleId)))} tabIndex={-1}>
                   <td>
-                    <Link className="row-link" to={"/builder/sales/" + s.saleId} onClick={(e) => e.stopPropagation()}>{s.unitNumber}</Link>
+                    <Link className="row-link" to={inArea("/sales/" + s.saleId)} onClick={(e) => e.stopPropagation()}>{s.unitNumber}</Link>
                     <div className="muted small">{s.projectName}</div>
                   </td>
                   <td>{s.buyerName}<div className="muted small">{s.buyerPhone}</div></td>
@@ -108,13 +112,15 @@ export default function Sales() {
         </div>
       )}
 
-      {adding && (
+      {adding && builder && (
         <Modal title="New sale" wide onClose={() => setAdding(false)}>
-          <SaleForm projects={projects}
-            startProjectId={params.get("projectId") || filters.projectId || undefined}
-            startUnitId={params.get("unitId") || undefined}
-            onCancel={() => setAdding(false)}
-            onSaved={(id) => navigate("/builder/sales/" + id)} />
+          {projects.length === 0 ? <NeedProject /> : (
+            <SaleForm projects={projects}
+              startProjectId={params.get("projectId") || filters.projectId || undefined}
+              startUnitId={params.get("unitId") || undefined}
+              onCancel={() => setAdding(false)}
+              onSaved={(id) => navigate(inArea("/sales/" + id))} />
+          )}
         </Modal>
       )}
     </>

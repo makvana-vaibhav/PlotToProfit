@@ -4,6 +4,7 @@ import { CalendarDays, HardHat, IndianRupee, Pencil, Phone, Trash2, Wallet } fro
 import { del, get } from "../../lib/api.js";
 import { useFilters } from "../../lib/filters.js";
 import { money, num, plural, showDate } from "../../lib/format.js";
+import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { useToast } from "../../components/Toast.jsx";
 import Badge from "../../components/Badge.jsx";
@@ -16,7 +17,7 @@ import WorkerForm from "./WorkerForm.jsx";
 
 const TABS = ["Attendance", "Payments"];
 
-// S12 Worker details: every day worked and every payment, and earned − paid = balance.
+// Worker details: every day worked and every payment, and earned − paid = balance.
 export default function WorkerDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -38,6 +39,7 @@ export default function WorkerDetails() {
 
   if (!data) return <Status loading={loading} error={error} />;
   const { worker, attendance, payments } = data;
+  const builder = isBuilder();
   const days = attendance.filter((a) => a.status === "Present").length + attendance.filter((a) => a.status === "Half Day").length / 2;
 
   async function deletePayment(p) {
@@ -64,7 +66,7 @@ export default function WorkerDetails() {
           </div>
         </div>
         <span className="spacer" />
-        <button className="btn btn-light" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" />Edit</button>
+        {builder && <button className="btn btn-light" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" />Edit</button>}
         <button className="btn" onClick={() => setPaying(true)}><Wallet size={16} aria-hidden="true" />Pay</button>
       </div>
 
@@ -105,7 +107,7 @@ export default function WorkerDetails() {
                 <tr key={p.paymentId}>
                   <td className="nowrap">{showDate(p.paymentDate)}</td><td><Badge text={p.paymentType} /></td>
                   <td>{p.notes || <span className="muted">—</span>}</td><td className="right">{num(p.amount)}</td>
-                  <td className="right"><button className="icon-btn" onClick={() => deletePayment(p)} aria-label={`Delete the payment of ${money(p.amount)}`}><Trash2 size={16} aria-hidden="true" /></button></td>
+                  <td className="right">{builder && <button className="icon-btn" onClick={() => deletePayment(p)} aria-label={`Delete the payment of ${money(p.amount)}`}><Trash2 size={16} aria-hidden="true" /></button>}</td>
                 </tr>
               ))}
               {payments.length > 0 && <tr className="total"><td colSpan="3">Total paid</td><td className="right">{num(worker.paid)}</td><td /></tr>}
@@ -117,7 +119,7 @@ export default function WorkerDetails() {
       {editing && (
         <Modal title={"Edit " + worker.fullName} onClose={() => setEditing(false)}>
           <WorkerForm worker={worker} onCancel={() => setEditing(false)}
-            onSaved={() => { setEditing(false); reload(); }} onDeleted={() => navigate("/builder/workers")} />
+            onSaved={() => { setEditing(false); reload(); }} onDeleted={() => navigate(inArea("/workers"))} />
         </Modal>
       )}
       {paying && (

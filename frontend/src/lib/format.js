@@ -9,6 +9,12 @@ export function money(value) {
   return (n < 0 ? "−₹" : "₹") + text;
 }
 
+// Big amounts without their paise, for headline figures and long lists: 11980215.62 -> 11980216.
+// Below a lakh nothing changes, so wages and dues stay exact.
+export function tidy(value) {
+  return Math.abs(value) >= 100000 ? Math.round(value) : value;
+}
+
 // 1250000 -> "12,50,000" (tables where the ₹ is in the column heading), 5.5 -> "5.5"
 export function num(value) {
   return Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -27,6 +33,21 @@ export function inWords(value) {
 // 1000 -> "1,000 sq ft"
 export function sqft(value) {
   return num(value) + " sq ft";
+}
+
+// 1500 -> "1,500 sq yd" (land is measured in square yards, units in square feet)
+export function sqyd(value) {
+  return num(value) + " sq yd";
+}
+
+// 0 -> "Ground floor", 3 -> "Floor 3"
+export function floorName(floor) {
+  return Number(floor) === 0 ? "Ground floor" : "Floor " + floor;
+}
+
+// What kind of unit it is: "2BHK flat", "Shop", "3BHK row house"
+export function unitKind(unit) {
+  return unit.configuration ? `${unit.configuration} ${unit.unitType.toLowerCase()}` : unit.unitType;
 }
 
 // percent(1, 4) -> "25%". A share that exists but rounds to 0 shows as "<1%", never "0%".
@@ -69,6 +90,11 @@ export function addDays(isoDate, days) {
   const d = new Date(isoDate + "T00:00:00");
   d.setDate(d.getDate() + days);
   return toIsoDate(d);
+}
+
+// How many days from today until a date: tomorrow -> 1, yesterday -> -1
+export function daysUntil(isoDate) {
+  return Math.round((new Date(isoDate.slice(0, 10) + "T00:00:00") - new Date(today() + "T00:00:00")) / 86400000);
 }
 
 // "Good morning" / "Good afternoon" / "Good evening"

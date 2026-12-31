@@ -6,7 +6,7 @@ import { useToast } from "./Toast.jsx";
 import Field from "./Field.jsx";
 
 // Pay a worker: a Wage (settles what they earned) or an Advance (cash before it is earned).
-// Used by the builder from Wages (S14) and Worker details (S12).
+// Used by the builder and the accountant, from Wages and Worker details.
 //   worker - a row with workerId, fullName and balance (what they are owed; below 0 = paid ahead)
 //   type   - "Wage" or "Advance" to start with
 // A wage starts at the balance, so paying a week is one tap. The new balance shows while typing.

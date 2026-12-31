@@ -1,41 +1,37 @@
 import { Link } from "react-router-dom";
-import { CircleCheck, ClipboardCheck, MapPin, PackageOpen, Receipt } from "lucide-react";
+import { CircleCheck, ClipboardCheck, MapPin } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { getUser } from "../../lib/session.js";
-import { greeting, longDate, money, num, today } from "../../lib/format.js";
+import { greeting, longDate, num, today } from "../../lib/format.js";
 import { SUPERVISOR_JOBS } from "../../lib/menus.js";
 import { useLoad } from "../../lib/useLoad.js";
+import { costFor } from "../../components/CostFor.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Status from "../../components/Status.jsx";
 import UnitGrid from "../../components/UnitGrid.jsx";
 
-// S19 Supervisor home: their project, today's attendance, and big buttons for the four jobs.
-// A supervisor never sees prices, sales or profit; the API leaves them out for this login.
+// Supervisor home: today's attendance, big buttons for what they do, and what came to site today.
+// A supervisor never sees money; the API leaves it out for this login.
 export default function Home() {
   const user = getUser();
 
   const { data, loading, error } = useLoad(async () => {
     const day = today();
-    const [projects, sheet, units, purchases, expenses] = await Promise.all([
+    const [projects, sheet, units, received] = await Promise.all([
       get("/projects"),
       get("/attendance/sheet", { date: day }),
       get("/units"),
-      get("/purchases", { from: day, to: day }),
-      get("/expenses", { from: day, to: day })
+      get("/purchases", { from: day, to: day })
     ]);
-    return { project: projects[0], sheet, units, purchases, expenses };
+    return { project: projects[0], sheet, units, received };
   }, []);
 
   if (!data) return <Status loading={loading} error={error} />;
-  const { project, sheet, units, purchases, expenses } = data;
+  const { project, sheet, units, received } = data;
 
   // Workers marked here today; a worker marked at another project that day counts as done too.
   const marked = sheet.filter((w) => w.status || w.markedAtProjectId).length;
   const done = sheet.length > 0 && marked === sheet.length;
-  const entries = [
-    ...purchases.map((p) => ({ key: "p" + p.purchaseId, icon: PackageOpen, title: `${p.materialName}, ${num(p.quantity)} ${p.measureUnit}`, sub: p.unitNumber || "Whole project", amount: p.amount })),
-    ...expenses.map((e) => ({ key: "e" + e.expenseId, icon: Receipt, title: e.description, sub: e.category + (e.unitNumber ? `, ${e.unitNumber}` : ""), amount: e.amount }))
-  ];
 
   return (
     <>
@@ -70,8 +66,8 @@ export default function Home() {
         </div>
       )}
 
-      {/* The four jobs on site, as big buttons for a thumb */}
-      <div className="quick-actions">
+      {/* What they do on site, as big buttons for a thumb */}
+      <div className="quick-actions three">
         {SUPERVISOR_JOBS.map((job) => (
           <Link key={job.to} to={job.to}>
             <span className="icon-tile"><job.icon size={22} aria-hidden="true" /></span>
@@ -82,24 +78,21 @@ export default function Home() {
 
       <div className="two-col">
         <div className="card">
-          <h3>Entered today</h3>
-          {entries.length === 0
-            ? <EmptyState title="Nothing entered yet today" text="Material that arrives and bills you pay show here." />
-            : entries.map((e) => (
-              <div key={e.key} className="list-item">
-                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <span className="icon-tile" style={{ width: 34, height: 34 }}><e.icon size={17} aria-hidden="true" /></span>
-                  <div><b>{e.title}</b><div className="muted small">{e.sub}</div></div>
-                </div>
-                <b className="num">{money(e.amount)}</b>
+          <h3>Material that came today</h3>
+          {received.length === 0
+            ? <EmptyState title="Nothing entered yet today" text="Enter each load when it comes, so it isn't forgotten." action={<Link className="btn btn-light" to="/supervisor/material">Enter material</Link>} />
+            : received.map((p) => (
+              <div key={p.purchaseId} className="list-item">
+                <div><b>{p.materialName}</b><div className="muted small">{costFor(p)}{p.supplierName ? `, from ${p.supplierName}` : ""}</div></div>
+                <b className="num">{num(p.quantity)} {p.measureUnit}</b>
               </div>
             ))}
         </div>
 
         <div className="card">
-          <h3>{project.projectName} <Link to="/supervisor/project">Units and workers</Link></h3>
+          <h3>{project.projectName} <Link to="/supervisor/project?tab=3d">See it in 3D</Link></h3>
           {project.location && <div className="meta" style={{ marginTop: -6, marginBottom: 14 }}><span><MapPin size={15} aria-hidden="true" />{project.location}</span></div>}
-          <UnitGrid units={units} compact />
+          {units.length > 0 ? <UnitGrid units={units} compact /> : <p className="muted" style={{ margin: 0 }}>No units added yet.</p>}
         </div>
       </div>
     </>
