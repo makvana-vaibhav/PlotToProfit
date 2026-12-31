@@ -330,7 +330,7 @@ Every endpoint, who may use it and what it returns is in section 6 of [06_Rebuil
 frontend/
 ├── index.html, vite.config.js, package.json, Dockerfile, nginx.conf
 └── src/
-    ├── main.jsx, App.jsx (routes), styles.css
+    ├── main.jsx, App.jsx, AppPages.jsx (routes), styles.css
     ├── components/   AppLayout, RequireRole, Field, Modal, Tabs, Badge, Toast, Status, AttendanceSheet, UnitGrid, Money, StatTile, EmptyState
     ├── lib/          api.js, session.js, format.js (₹ and dates), useLoad.js (with BuildTrack's latest-call guard), menus.js, csv.js
     ├── pages/        Landing.jsx, Login.jsx, SignUp.jsx, ForgotPassword.jsx, Profile.jsx, builder/…, supervisor/…

@@ -7,7 +7,7 @@ import { ToastProvider } from "./components/Toast.jsx";
 import "@fontsource-variable/anek-latin/wdth.css";
 import "./styles.css";
 
-// The router gives us page URLs. All the pages are listed in App.jsx, so it has just this one entry.
+// The router gives us page URLs. The pages are listed in App.jsx and AppPages.jsx, so it has just this one entry.
 // (createBrowserRouter instead of <BrowserRouter>, because only it can ask before leaving a page
 // with unsaved work: see lib/useLeaveWarning.js.)
 const router = createBrowserRouter([{ path: "*", element: <App /> }]);

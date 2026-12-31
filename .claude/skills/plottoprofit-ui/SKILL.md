@@ -80,7 +80,7 @@ fixed `/builder/...`, and hide the builder's own parts with `isBuilder()`.
 - **Tablet and phone (≤960px)**: a top bar (logo + avatar to the profile) and **bottom tabs** (5 at most).
   The builder's fifth tab is **More** (`/builder/more`) listing the rest; the supervisor's tabs are Home
   and their jobs (`SUPERVISOR_JOBS`).
-- To add a page: add its route in `App.jsx`, then add it to the role's menu (`groups`, and `tabs` if it
+- To add a page: add its route in `AppPages.jsx`, then add it to the role's menu (`groups`, and `tabs` if it
   is one of the five). `also` lists other paths that light up an item (e.g. Projects for `/builder/units`).
 
 | Width | What changes |
