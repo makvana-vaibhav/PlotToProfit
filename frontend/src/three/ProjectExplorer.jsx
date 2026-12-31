@@ -164,7 +164,7 @@ export default function ProjectExplorer({ project, buildings = [], units = [], u
         )}
 
         <div className="d3-chosen" aria-live="polite">
-          {unit && <Details panelRef={detailsRef} unit={unit} building={buildings.find((b) => b.buildingId === unit.buildingId)} unitPath={unitPath} onClose={() => setSelected(null)}
+          {unit && <Details panelRef={detailsRef} unit={unit} soFar={project?.status !== "Completed"} building={buildings.find((b) => b.buildingId === unit.buildingId)} unitPath={unitPath} onClose={() => setSelected(null)}
             onPlan={mode === "plan" ? null : () => { setPicked(unit.buildingId ?? null); setFloor(unit.floorNumber ?? null); setMode("plan"); }} />}
         </div>
       </div>
@@ -184,12 +184,10 @@ export default function ProjectExplorer({ project, buildings = [], units = [], u
   );
 }
 
-// The chosen unit. Money lines appear only when the login may see them: the API leaves them out otherwise.
-function Details({ panelRef, unit, building, unitPath, onClose, onPlan }) {
+// The chosen unit. soFar: the project isn't Completed, so more costs will come (the same rule as lib/costs.js). Money lines appear only when the login may see them: the API leaves them out otherwise.
+function Details({ panelRef, unit, soFar, building, unitPath, onClose, onPlan }) {
   const has = (value) => value !== null && value !== undefined && value !== "";
   const status = unit.status || "Available";
-  // Until the building is finished more costs will come, so its cost and profit are only "so far"
-  const soFar = building?.status !== "Completed";
   const facts = [
     ["Kind", unit.configuration ? `${unit.configuration} ${(unit.unitType || "").toLowerCase()}`.trim() : unit.unitType],
     ["Area", has(unit.areaSqFt) ? sqft(unit.areaSqFt) : null],
