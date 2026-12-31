@@ -20,5 +20,5 @@ BEGIN
     WHERE p.BuilderId = @BuilderId
       AND (@ProjectId IS NULL OR u.ProjectId = @ProjectId)
       AND (@OnlyDue = 0 OR s.SalePrice - ISNULL(r.Received, 0) > 0)
-    ORDER BY Balance DESC, s.SaleDate;
+    ORDER BY Balance DESC, s.SaleDate, s.SaleId;
 END
