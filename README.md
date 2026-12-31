@@ -10,20 +10,24 @@ This is a college project.
 
 ## What it does
 
-- **Projects and units:** row houses, apartments or a commercial building, with the land, its price, and every row house,
-  flat, shop or office (a whole building can be added at once), shown as Available, Booked or Sold.
-- **Costs:** material purchases and other expenses, for the whole project or for one unit.
+- **Land:** what was bought, from whom and for how much, with a checklist of its papers, and how much of it is still free to build on.
+- **Projects:** row houses, apartments or a commercial building, on all of a land or part of it. The next project can use the rest later.
+- **Buildings, floor by floor:** 2 flats on one floor and 4 on the next, 2BHK in one block and 3BHK in another, shops on the ground floor. A live 3D preview grows as you type.
+- **3D, blueprint and floor plans** of every project, with each unit shown as available, booked or sold. They are drawn from the unit list, for illustration.
+- **Government approvals:** what is needed, applied for, approved or running out, with the papers.
+- **Costs:** material purchases and other expenses, for a whole project, one building or one unit.
 - **Workers:** daily attendance, wages, advances and what each worker is still owed.
 - **Sales:** buyers, their payments and what is still due.
 - **Unit cost and profit:** worked out for every unit, never typed in.
-- **Reports:** project cost, unit cost, materials, worker dues and buyer dues.
+- **Funds:** the builder's own money and loans, and the cash in hand.
+- **Reports:** project cost, unit cost, materials, worker dues, buyer dues and cash.
 - **Accounts:** builders sign up with a code sent to their email, and can reset a forgotten password the same way.
 
 ### How a unit's cost is worked out
 
-> **Unit cost** = the unit's own costs + its share of the common costs
+> **Unit cost** = its own costs + its share of its building's costs + its share of the project's costs
 
-The common costs are the land, everything bought for the whole project, and all wages. They are shared by size,
+The project's costs are its share of the land, everything bought for the whole project, and all wages. Costs are shared by size,
 so a unit with twice the area carries twice the share. **Profit** is the sale price minus the unit cost.
 
 ### Who can do what
@@ -31,13 +35,16 @@ so a unit with twice the area carries twice the share. **Profit** is the sale pr
 | Role | What they do |
 |---|---|
 | **Builder** | Everything in their own projects. Each builder's data is private: no other builder can see it. |
-| **Supervisor** | Works on site, on a phone, for one project: marks attendance, adds purchases and expenses, gives advances. Never sees sales or profit. Their builder makes their login. |
+| **Accountant** | Enters the money for all of the builder's projects: purchases, expenses, wages, buyer payments and loans. Never sees profit. |
+| **Supervisor** | Works on site, on a phone, for one project: marks attendance and records the material that arrives. Never sees any money. |
+
+The builder makes the logins of their accountants and supervisors.
 
 ## Built with
 
 | Part | Technology |
 |---|---|
-| Frontend | React 19, Vite, plain CSS |
+| Frontend | React 19, Vite, plain CSS, three.js for the 3D views |
 | Backend | ASP.NET Core Web API (.NET 10), JWT login, BCrypt passwords |
 | Database | SQL Server; all data access goes through stored procedures |
 | Hosting | Docker, nginx |
@@ -48,7 +55,7 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/), the
 [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.js 22](https://nodejs.org/) or newer.
 On Windows, run these commands in **Git Bash**. Start each step from the project folder.
 
-**1. Database.** Starts SQL Server in Docker and adds a demo project:
+**1. Database.** Starts SQL Server in Docker and adds two demo projects:
 
 ```bash
 ./PlotToProfitDB/setup-local.sh
@@ -75,6 +82,7 @@ Open **http://localhost:5174** and log in with a demo account, or create your ow
 | Role | Mobile number | Password |
 |---|---|---|
 | Builder | 9999999999 | Builder@123 |
+| Accountant | 7777777777 | Accountant@123 |
 | Supervisor | 8888888888 | Supervisor@123 |
 
 These accounts are for local testing. On a server, change the builder's password after the first login.
@@ -121,7 +129,7 @@ Run them one after the other, not at the same time: both use the demo builder's 
 
 1. Set up the database: see [the steps in the database README](PlotToProfitDB/README.md). Don't add the demo data there.
 2. Copy `.env.example` to `.env` and fill it in: the database, the secret key, the Swagger login and the mail account.
-3. Start the app, which is then on port 8081:
+3. Start the app, which is then on port 8081. Uploaded papers are kept in the Docker volume `plottoprofit-uploads`: back it up together with the database.
 
 ```bash
 docker compose up -d --build
@@ -142,7 +150,8 @@ Only the `.example` files belong in the repository.
 
 ## More to read
 
+- [Version 2 plan](DOCS/06_Rebuild_Plan.md): how land, projects, buildings, approvals and 3D fit together, and the API
 - [Requirements](DOCS/02_Requirements.md)
 - [Database dictionary](DOCS/03_Database_Dictionary.md): every table and column
-- [Build plan](DOCS/04_Build_Plan.md): screens, business rules and API endpoints
+- [Build plan](DOCS/04_Build_Plan.md): screens, flows and business rules
 - [Database README](PlotToProfitDB/README.md): setup, upgrades and procedures

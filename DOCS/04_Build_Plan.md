@@ -1,6 +1,6 @@
 # PlotToProfit: build plan
 
-*Version 1, 14 December 2026. Based on [03_Database_Dictionary.md](03_Database_Dictionary.md) draft 2: 11 tables.*
+*Version 1, 14 December 2026; brought up to date for version 2 on 31 December. The database, API and phases of version 2 are in [06_Rebuild_Plan.md](06_Rebuild_Plan.md), and where the two differ, 06 is right. Sections 6 and 13 are kept as they were for version 1.*
 
 This plan builds PlotToProfit **the same way BuildTrack was built**, and keeps it simple, as a college project.
 
@@ -30,81 +30,85 @@ Each phase ends with a checkpoint: run its checks, commit, push, then stop and w
 
 | Role | Device | What they do |
 |---|---|---|
-| **Builder** (owner) | Mostly computer, sometimes phone | Everything: projects, land, units, materials, workers, wages, sales, reports, users |
-| **Supervisor** | Phone, on site | Only for the one project assigned to them: marks attendance, enters material purchases and expenses, gives advances, sees the project's units and workers. **Never sees sales, prices or profit.** |
+| **Builder** (owner) | Mostly computer, sometimes phone | Everything: land, projects, buildings, approvals, costs, workers, sales, reports, users |
+| **Accountant** | Computer | The money of all the builder's projects: purchases, expenses, wages, buyer payments, funds, and the approvals. **Never sees profit**, and deletes nothing. |
+| **Supervisor** | Phone, on site | Only the one project assigned to them: marks attendance, records material received, sees the units, the 3D view and the drawings. **Never sees any money.** |
 
 **One account is seeded at setup:** a Builder login for local testing. Its password is changed on the server.
 
-**Other builders sign up** (S29) with their name, mobile number, email and a password, and type the code we email them. Each one starts with an empty account and sees only their own projects, workers, materials and supervisors. **Supervisors don't sign up:** their builder adds them under Users.
+**Other builders sign up** (S29) with their name, mobile number, email and a password, and type the code we email them. Each one starts with an empty account and sees only their own projects, workers, materials and supervisors. **Accountants and supervisors don't sign up:** their builder adds them under Users.
 
 ---
 
-## 2. Screens (30)
+## 2. Screens
+
+`B` is under `/builder` and `A` under `/accountant`: the accountant uses the same pages, without the parts that role may not see.
 
 | # | Screen | Route | Role | What it does |
 |---|---|---|---|---|
-| S1 | Landing page | `/` | Public | Explains the product and links to sign up and login (section 9) |
-| S2 | Login | `/login` | Public | Phone number and password; goes to the dashboard for that role |
-| S3 | Dashboard | `/builder` | Builder | Totals across projects: amount spent, sales value, received, buyer dues, worker dues, profit on sold units. One card per project. |
-| S4 | Projects | `/builder/projects` | Builder | Project list. Add or edit a project **with its land details** in one form. |
-| S5 | Project details | `/builder/projects/:id` | Builder | The hub for one project, with these tabs: **Overview** (cost by Land, Materials, Labour, Other; sales; profit), **Units**, **Purchases**, **Expenses**, **Attendance**, **Sales** |
-| S6 | Units (tab in S5) | `/builder/projects/:id?tab=units` | Builder | A grid of unit tiles coloured by status (Available, Booked, Sold). Add one unit, or many at once ("RH-01 to RH-20, 1,000 sq ft") |
-| S7 | Unit details | `/builder/units/:id` | Builder | Its own costs (list), its share of the common costs, total cost, the sale and payments, and profit |
-| S8 | Materials | `/builder/materials` | Builder | The list of materials and how each is measured |
-| S9 | Purchases | `/builder/purchases` | Builder | All purchases, filtered by project, material and dates. Add or edit; the amount updates live as quantity and rate are typed. |
-| S10 | Expenses | `/builder/expenses` | Builder | All expenses with filters, plus add and edit |
-| S11 | Workers | `/builder/workers` | Builder | List, add, edit, deactivate |
-| S12 | Worker details | `/builder/workers/:id` | Builder | Attendance history, payments, earned − paid = balance |
-| S13 | Attendance | `/builder/attendance` | Builder | Pick a project and date, then mark everyone (the same component as S20) |
-| S14 | Wages | `/builder/wages` | Builder | Each worker's earned, paid and balance for a date range. **Pay** opens a small form that adds a WorkerPayment. |
-| S15 | Sales | `/builder/sales` | Builder | All sales with buyer balance. **New sale**: pick an available unit, then enter the buyer details and price. |
-| S16 | Sale details | `/builder/sales/:id` | Builder | Buyer, price, payments received and balance. **Add payment** and **Mark as sold** buttons. |
-| S17 | Reports | `/builder/reports` | Builder | Five reports (section 5.4). Each one prints and exports to CSV. |
-| S18 | Users | `/builder/users` | Builder | Supervisor accounts: add, assign a project, activate or deactivate, reset password |
-| S19 | Supervisor home | `/supervisor` | Supervisor | Their project, today's attendance count, and big buttons for the four jobs below |
-| S20 | Mark attendance | `/supervisor/attendance` | Supervisor | Today's sheet: every active worker with Present, Half Day or Absent |
-| S21 | Add purchase | `/supervisor/purchase` | Supervisor | Material, quantity, rate (live amount), supplier, and the unit if it was for one unit. Shows today's entries below. |
-| S22 | Add expense | `/supervisor/expense` | Supervisor | Category, description, amount, paid to, and optionally the unit |
-| S23 | Give advance | `/supervisor/advance` | Supervisor | Pick a worker (shows their balance), enter the amount |
-| S24 | My project | `/supervisor/project` | Supervisor | Read-only: the project's units (number, type, size, status) and workers. No prices. |
-| S25 | Profile | `/profile` | Both | Name, phone and email; add or change the email (with a code); change password |
-| S26–S28 | *(removed)* | | | Quotations: taken out again, see `DOCS/03_Database_Dictionary.md` section 8 |
-| S29 | Sign up | `/signup` | Public | A new builder makes their own account: name, mobile number, email, password; then the 6-digit code from the email. They go straight to their empty dashboard. |
-| S30 | Forgot password | `/forgot-password` | Public | Type your email, then the code sent to it and a new password. It never says whether an email has an account. |
+| S1 | Landing page | `/` | Public | Explains the product with a 3D model, and links to sign up and login (section 9) |
+| S2 | Login | `/login` | Public | Phone number and password; goes to the home page of that role |
+| S29 | Sign up | `/signup` | Public | Name, mobile number, email, password, then the 6-digit code from the email |
+| S30 | Forgot password | `/forgot-password` | Public | Email, code, new password. It never says whether an email has an account |
+| S3 | Dashboard | `/builder` | B | Money across projects, one card per project, and "Needs attention": rates missing, approvals waiting or running out, land left |
+| S31 | Lands | `/lands` | B, A | Every land with how much is used and left |
+| S32 | Land details | `/lands/:id` | B, A | The plot drawn to scale, papers checklist, NA permission, projects on it, "Start a project here" |
+| S4 | Projects | `/projects` | B, A | Project list. The form picks a land and how much of it to use |
+| S5 | Project details | `/projects/:id` | B, A | Overview, Buildings and units, 3D view, Approvals and papers, Costs, Sales. A new project shows its next step |
+| S33 | Layout builder | `/projects/:id/buildings/new` | B | A building floor by floor, every floor with its own units, with a live 3D preview |
+| S34 | Add units | `/projects/:id/buildings/:buildingId/units` | B | The same, for a building that is already there |
+| S6 | 3D view | `/projects/:id?tab=3d` | B, A | Model, blueprint and floor plans |
+| S7 | Unit details | `/units/:id` | B, A | Own costs, share of the building, share of the project, the sale, and profit (builder) |
+| S35 | Approvals | `/approvals` | B, A | Every approval of every project, with what is waiting or running out |
+| S8 | Materials | `/materials` | B, A | The list of materials |
+| S9 | Purchases | `/purchases` | B, A | With filters, and those still waiting for a rate |
+| S10 | Expenses | `/expenses` | B, A | With filters |
+| S11, S12 | Workers, worker details | `/workers`, `/workers/:id` | B, A | |
+| S13 | Attendance | `/attendance` | B, A | Pick a project and date (the accountant only reads) |
+| S14 | Wages | `/wages` | B, A | Earned, paid and balance, and **Pay** |
+| S15, S16 | Sales, sale details | `/sales`, `/sales/:id` | B, A | The builder sells; both record payments |
+| S36 | Funds | `/funds` | B, A | Own money and loans, and how the cash in hand is worked out |
+| S17 | Reports | `/reports` | B, A | Section 5.4. The accountant doesn't get the cost and profit reports |
+| S18 | Users | `/builder/users` | B | Accountants and supervisors: add, activate, reset password |
+| S37 | Accountant home | `/accountant` | A | What needs doing, and cash in hand |
+| S19 | Supervisor home | `/supervisor` | Supervisor | Their project, today's attendance and the two jobs below |
+| S20 | Mark attendance | `/supervisor/attendance` | Supervisor | Present, Half Day or Absent for every worker |
+| S21 | Material received | `/supervisor/material` | Supervisor | What came, how much, from whom. No rate |
+| S24 | My project | `/supervisor/project` | Supervisor | Units, 3D view, drawings, workers. No prices |
+| S25 | Profile | `/profile` | Everyone | Name, phone, email, password |
+
+S22, S23 (supervisor's expense and advance) and S26 to S28 (quotations) were removed.
 
 **Also included:**
 - a "page not found" screen;
 - a check on every route that sends a wrong role to its own home page, like BuildTrack's `RequireRole`.
 
-**Menus**
-- **Builder:** Dashboard · Projects · Purchases · Expenses · Workers · Attendance · Wages · Sales · Reports · More (Materials, Users, Profile)
-- **Supervisor:** Home · Attendance · Purchase · Expense · Advance. On phones this is a bottom tab bar, like BuildTrack's driver and supervisor menu.
+**Menus** are in `frontend/src/lib/menus.js`: down the side on a computer, tabs at the bottom on a phone.
 
 ---
 
 ## 3. Main flows
 
-**F1. Setting up a project (builder, once)**
-1. Log in.
-2. **Projects → Add**: name, type, location, and the land (owner, area in sq yd, price, purchase date).
-3. Open the project → **Units → Add many**: prefix "RH-", from 1 to 20, type Row House, 1,000 sq ft.
-4. **Materials**: check the seeded list (cement, bricks, sand…) and add any that are missing.
-5. **Workers → Add**: name, skill, daily wage.
-6. **Users → Add supervisor**: name, phone, password, project.
+**F1. From land to units (builder)**
+1. **Land → Add**: name, seller, area, price, charges. Its papers checklist and NA permission are there straight away: upload and tick them.
+2. **Start a project here**: name, type, and how much of the land to use. The rest stays free for later.
+3. The project shows its approvals. Fill them in as they come.
+4. **Add building**: number of floors, then what is on each floor. The 3D preview grows as you type. Save.
+5. **Workers → Add**, and **Users → Add** a supervisor and an accountant.
+6. When it is time for the next block, add another building, or another project on the land that is left.
 
-**F2. A day on site (supervisor, daily)**
-1. Log in on the phone. Home shows the project.
-2. **Attendance**: tap Present, Half Day or Absent for each worker, then Save. Each day's wage is worked out by the database.
-3. **Purchase**: a cement delivery, 200 bags at ₹380, for the whole project (no unit).
-4. **Expense**: POP work for RH-07, ₹45,000, paid to Ramesh, unit RH-07.
-5. **Advance**: ₹500 to a worker. Their new balance shows straight away.
+**F2. A day on site**
+1. The supervisor marks **attendance**. The database works out each day's wage.
+2. A cement delivery comes: **Material received**, 200 bags, for the whole project.
+3. The bill comes: the accountant sees "1 purchase needs a rate" and fills in ₹380.
+4. The accountant enters POP work for RH-07, ₹45,000, tagged to that unit, and the lift of Block A, tagged to that building.
 
-**F3. Paying workers (builder, weekly)**
+**F3. Paying workers (accountant or builder, weekly)**
 1. **Wages**: pick the week. Each row shows earned (from attendance), paid (advances and wages) and balance.
 2. **Pay** on a row: the amount starts at the balance. Save. The balance becomes 0.
 
 **F4. Selling a unit (builder)**
-1. **Sales → New sale**: pick RH-07 (only Available units are listed). Enter the buyer's name, phone and address, the sale date and the price. The unit becomes **Booked**.
+1. **Sales → New sale**: pick RH-07 (only Available units are listed). Enter the buyer's name, phone and address and the sale date. The price starts at the asking price. The unit becomes **Booked**.
 2. **Sale details → Add payment** each time money comes in: date, amount, mode, reference. The balance updates.
 3. When the sale deed is registered: **Mark as sold**. The unit becomes **Sold**.
 
@@ -120,7 +124,9 @@ Each phase ends with a checkpoint: run its checks, commit, push, then stop and w
 
 | Rule | How |
 |---|---|
-| Purchase amount | `Amount = Quantity × Rate`, a computed column in the table |
+| Land | The projects on a land can't use more than its area, even when two are saved at the same moment. |
+| Floors | A unit in a block is on a floor from 0 to FloorCount − 1. Row houses have no floor. |
+| Purchase amount | `Amount = Quantity × Rate`, a computed column in the table. A purchase without a rate yet counts as 0. |
 | Wage for a day | `WageEarned` is a computed column: Present = DailyWage, Half Day = DailyWage ÷ 2, Absent = 0. DailyWage is copied from the worker when the day is marked, so a later pay rise doesn't change old days. |
 | One attendance per worker per day | Unique (WorkerId, AttendanceDate). Saving the sheet again updates the day (upsert). |
 | Unit numbers | Unique within a project |
@@ -129,35 +135,29 @@ Each phase ends with a checkpoint: run its checks, commit, push, then stop and w
 | Dates | No date in the future: purchases, expenses, attendance, payments, sales. Like BuildTrack's `NotInFuture`. |
 | Amounts | Greater than 0 |
 | Deleting | A record that is used elsewhere can't be deleted. Example: a worker with attendance. The database refuses, and the API turns the error into a friendly message (BuildTrack's `DbErrorMessageMapper`). Workers and users are **deactivated** instead. |
-| Supervisor scope | The login token carries the supervisor's `projectId`. Every controller forces that project for a supervisor, whatever the request says. Supervisors can **add** and **view**; only the builder edits and deletes. |
+| Supervisor scope | The login token carries the supervisor's `projectId`. Every controller forces that project for a supervisor, whatever the request says. |
+| Hidden amounts | The API leaves money empty for a supervisor, and profit empty for an accountant. The screens never have to hide it. Only the builder deletes. |
+| Papers | PDF, JPG, PNG or WebP up to 5 MB, checked by content. Stored under a random name, and only sent to someone who may see it. |
 | Indian format | ₹12,50,000 with Indian grouping; dates shown as dd-mm-yyyy. The server works in India time, like BuildTrack's `AppClock`. |
 
 ### 4.1 Cost and profit (the key calculation)
 
-For a project P:
-- **Common cost of P**:
-  - `LandPrice`;
-  - plus the purchases with no unit;
-  - plus the expenses with no unit;
-  - plus all `WageEarned` in P.
-- **Weight of unit U**: `U.AreaSqFt ÷ the total AreaSqFt of all units in P`. If the total is 0, use NULLIF so nothing divides by zero.
+**Unit cost = its own costs + its share of its building's costs + its share of the project's costs.**
 
-For a unit U, split into four groups (requirement K-3):
+- **Own costs:** purchases and expenses tagged to the unit.
+- **The building's costs:** those tagged to the building, × `U.AreaSqFt ÷ the total AreaSqFt of the building's units`.
+- **The project's costs:** its land cost, purchases and expenses with no building and no unit, and all `WageEarned`, × `U.AreaSqFt ÷ the total AreaSqFt of the project's units`.
+- **The project's land cost** = (Price + OtherCharges) × LandAreaUsedSqYd ÷ AreaSqYd, in `dbo.fnProjectLandCost`.
 
-| Group | What it adds up |
-|---|---|
-| Land | (LandPrice + common expenses in category `Land Charges`) × weight |
-| Materials | U's own purchases + common purchases × weight |
-| Labour | all wages of P × weight |
-| Other | U's own expenses that are not `Land Charges` + common expenses that are not `Land Charges` × weight. U's own `Land Charges` expenses (rare) go to Land. |
+Each cost is also in one of four groups (requirement K-3): **Land** (the land cost and `Land Charges` expenses), **Materials** (purchases), **Labour** (wages) and **Other** (all other expenses).
 
 **Total cost** = Land + Materials + Labour + Other.
 
 **Profit** = SalePrice − total cost, only for units that are Booked or Sold.
 
-Write this **once**, as an inline table-valued function `dbo.fnUnitCosts(@ProjectId)`. It returns one row per unit: UnitId, LandCost, MaterialCost, LabourCost, OtherCost, TotalCost. The unit, report and dashboard procedures all use it, like BuildTrack's single `fnDayWage`.
+Write this **once**, as an inline table-valued function `dbo.fnUnitCosts(@ProjectId)`. It returns one row per unit: UnitId, LandCost, MaterialCost, LabourCost, OtherCost, TotalCost, OwnCost, BuildingShare, CommonShare. The unit, report and dashboard procedures all use it, like BuildTrack's single `fnDayWage`.
 
-**Test case.** The API tests (section 7) must reproduce the example in the dictionary:
+**Test cases.** The API tests (section 7) must reproduce the example in section 4 of `06_Rebuild_Plan.md` (₹5,33,333.33) and this one:
 - 20 units of 1,000 sq ft;
 - ₹2,00,00,000 of common cost;
 - RH-07 with ₹1,50,000 of its own costs, sold for ₹16,00,000.
@@ -176,16 +176,15 @@ PlotToProfitDB/
 ├── docker-compose.yml     local SQL Server (section 6)
 ├── CreateDatabase.sql     creates PlotToProfitDB
 ├── deploy.sh              runs one folder of scripts in number order (copy BuildTrack's)
-├── Tables/                01_Projects.sql … 11_SalePayments.sql
-├── Functions/             1_fnUnitCosts.sql
-├── Procedures/            1_spProjectsManage.sql … 29_spReportBuyerDues.sql
-└── SampleData/            1_InsertMasterData.sql: the starting materials and the first Builder user
+├── Tables/                01_Users.sql … 17_EmailCodes.sql
+├── Functions/             the land share, the unit cost, and two checks
+├── Procedures/            1_spProjectsManage.sql … 48_spUnitsAddList.sql
+├── SampleData/            1: the first Builder user and the starting materials; 2 and 3: demo projects, local only
+└── Upgrades/              move an older database over, in order
 ```
 
 ### 5.2 Tables
-These are exactly the 11 tables and columns in `03_Database_Dictionary.md`, created in this order:
-
-Projects → Users → Units → Materials → MaterialPurchases → Expenses → Workers → Attendance → WorkerPayments → Sales → SalePayments
+These are the 17 tables in `03_Database_Dictionary.md`, created in the order of their numbers.
 
 **Script style.** Write each one like BuildTrack's `Tables/08_Workers.sql`:
 - one `CREATE TABLE dbo.X` per file;
@@ -218,7 +217,7 @@ This is the same pattern as BuildTrack. See `BuildTrackDB/Procedures/16_spWorker
 | 37 | spEmailCodeUse | Checks a code and uses it up. Called by 34, 38 and 39. |
 | 38 | spPasswordReset | Sets a new password with a code. |
 | 39 | spEmailSet | Adds or changes your own email with a code. |
-| 6, 7 | spUnitsManage, spUnitsGet | Extra actions: `'BULK'` (@Prefix, @FromNumber, @ToNumber, a WHILE loop), `'MANY'` (a JSON list of units, each with its own number, wing, floor and area: a whole building), `'EDITMANY'` (a JSON list of unit ids; only the values sent change) and `'STATUS'`. Get joins `fnUnitCosts` and Sales so it can show cost, price and profit. |
+| 6, 7 | spUnitsManage, spUnitsGet | Extra actions: `'MANY'` (a JSON list of units, each with its own number, floor, configuration and area), `'EDITMANY'` (a JSON list of unit ids; only the values sent change) and `'STATUS'`. Get joins `fnUnitCosts` and Sales so it can show cost, price and profit. |
 | 8, 9 | spMaterialsManage, spMaterialsGet | |
 | 10, 11 | spMaterialPurchasesManage, spMaterialPurchasesGet | Filters: project, unit, material, from and to dates |
 | 12, 13 | spExpensesManage, spExpensesGet | Filters: project, unit, category, dates |
@@ -227,6 +226,14 @@ This is the same pattern as BuildTrack. See `BuildTrackDB/Procedures/16_spWorker
 | 18, 19 | spWorkerPaymentsManage, spWorkerPaymentsGet | |
 | 20, 21 | spSalesManage, spSalesGet | INSERT checks the unit is Available, then sets it Booked. DELETE refuses if payments exist, otherwise sets the unit back to Available. Get returns the price, received and balance. |
 | 22, 23 | spSalePaymentsManage, spSalePaymentsGet | |
+| 30, 31 | spLandsManage, spLandsGet | Refuses to make a land smaller than its projects use. Get works out used and left |
+| 32, 33 | spBuildingsManage, spBuildingsGet | INSERT also takes the units as JSON: the building and its units are saved together, or not at all |
+| 40, 41 | spApprovalsManage, spApprovalsGet | |
+| 42, 43 | spDocumentsManage, spDocumentsGet | Keeps where a file is; the API keeps the file itself |
+| 44, 45 | spFundsManage, spFundsGet | |
+| 46 | spReportCash | What came in, what went out, cash in hand, loan balance |
+| 47 | spChecklistAdd | The usual papers and approvals of a new land or project |
+| 48 | spUnitsAddList | Adds a list of units to a building. Used by 6 and 32 |
 | 24 | spDashboardGet | One row per project with the totals for S3 |
 | 25 | spReportProjectCost | Land, Materials, Labour, Other, Total; units by status; sales; received; profit |
 | 26 | spReportUnitCost | Every unit of a project with its cost groups, price and profit (uses fnUnitCosts) |
@@ -240,6 +247,7 @@ This is the same pattern as BuildTrack. See `BuildTrackDB/Procedures/16_spWorker
 - **R3** Materials bought (spReportMaterials).
 - **R4** Worker dues (spReportWorkerDues).
 - **R5** Buyer dues (spReportBuyerDues).
+- **R6** Cash (spReportCash).
 
 ### 5.5 Sample data
 `SampleData/1_InsertMasterData.sql` adds two things:
@@ -294,21 +302,10 @@ backend/
 
 ### Controllers and endpoints
 
-| Controller | Endpoints | Who |
-|---|---|---|
-| Auth | `POST /api/auth/login`, `POST /api/auth/signup/code` then `POST /api/auth/signup` (a new builder; logs them in), `POST /api/auth/forgot-password/code` then `POST /api/auth/forgot-password`, `POST /api/auth/my-email/code` then `POST /api/auth/my-email`, `GET /api/auth/me`, `POST /api/auth/change-password` | Everyone |
-| Health | `GET /api/health` | Public |
-| Users | `GET/POST/PUT/DELETE /api/users`, `PUT /api/users/{id}/password` | Builder |
-| Projects | `GET /api/projects`, `GET /api/projects/{id}`, `POST`, `PUT`, `DELETE` | Builder. A supervisor can GET their own project only. |
-| Units | `GET /api/units?projectId=`, `GET /api/units/{id}`, `POST`, `POST /api/units/bulk`, `POST /api/units/many`, `PUT /api/units/many`, `PUT`, `PUT /api/units/{id}/status`, `DELETE` | Builder. A supervisor can GET without prices. |
-| Materials | `GET/POST/PUT/DELETE /api/materials` | Builder; a supervisor can GET |
-| Purchases | `GET /api/purchases?projectId=&unitId=&materialId=&from=&to=`, `POST`, `PUT`, `DELETE` | A supervisor can GET and POST for their own project only |
-| Expenses | same shape as Purchases | same |
-| Workers | `GET/POST/PUT/DELETE /api/workers`, `GET /api/workers/{id}` | Builder; a supervisor can GET |
-| Attendance | `GET /api/attendance/sheet?projectId=&date=`, `POST /api/attendance/sheet`, `GET /api/attendance?workerId=&from=&to=` | A supervisor uses their own project |
-| WorkerPayments | `GET /api/worker-payments?workerId=&from=&to=`, `POST`, `DELETE` | A supervisor can POST an `Advance` only |
-| Sales | `GET /api/sales`, `GET /api/sales/{id}`, `POST`, `PUT`, `DELETE`, `GET/POST /api/sales/{id}/payments`, `DELETE /api/sale-payments/{id}` | Builder |
-| Reports | `GET /api/reports/dashboard`, `/project-cost?projectId=`, `/unit-cost?projectId=`, `/materials?projectId=&from=&to=`, `/worker-dues?from=&to=`, `/buyer-dues?projectId=` | Builder |
+Every endpoint, who may use it and what it returns is in section 6 of [06_Rebuild_Plan.md](06_Rebuild_Plan.md). `Auth` and `Health` are as in version 1:
+
+- `POST /api/auth/login`, `/signup/code` then `/signup`, `/forgot-password/code` then `/forgot-password`, `/my-email/code` then `/my-email`, `/change-password`, and `GET /api/auth/me`;
+- `GET /api/health`.
 
 **Code style.** Copy it from BuildTrack:
 - primary constructors;
@@ -340,7 +337,7 @@ frontend/
     └── landing/      landing-page parts and landing.css
 ```
 
-**Libraries.** Use the same as BuildTrack: React 19, Vite, react-router-dom and lucide-react. Fonts come from `@fontsource`. **Add no UI framework**: write plain CSS with variables, like BuildTrack.
+**Libraries.** Use the same as BuildTrack: React 19, Vite, react-router-dom and lucide-react, plus `three` for the 3D views (loaded only when one opens; the code is in `src/three/`). Fonts come from `@fontsource`. **Add no UI framework**: write plain CSS with variables, like BuildTrack.
 
 ### Look and feel
 - **Simple, calm and very clear.** The builder needs to read money at a glance; a supervisor fills a form with one thumb in the sun.

@@ -9,9 +9,10 @@ This is a **college project**, separate from BuildTrack (`../BuildTrack`). Build
 | File | What it is |
 |---|---|
 | `DOCS/01_Voice_Requirements_Transcript.md` | The client's Gujarati voice recording (10 Dec 2026), with the Gujarati and English side by side and timestamps. It is the source of the requirements. |
-| `DOCS/02_Requirements.md` | The requirements. Each one has an ID (P-1, M-3, W-4…), a priority (Must, Should or Could) and a source: V = the recording, N = the developer's notes, S = a suggestion. |
-| `DOCS/03_Database_Dictionary.md` | Every table and column: **11 tables, kept simple on purpose (draft 2)**, plus `EmailCodes` (section 9) added later. Quotations were added and then removed again (section 8). Waiting for the user to review it. After review, update `02_Requirements.md` to match: draft 2 drops buildings, suppliers, contract jobs, estimates and payment plans. |
-| `DOCS/04_Build_Plan.md` | **The build plan:** 27 screens (S26 to S28, the quotations, were removed; S29 is sign-up, S30 is forgot password), the flows, the business rules and the cost formula, the database and procedure list, backend endpoints, frontend and landing page, testing, Docker, hosting, and the phases with their checkpoints. Follow it phase by phase. |
+| `DOCS/02_Requirements.md` | The requirements. Each one has an ID (P-1, M-3, W-4…), a priority (Must, Should or Could) and a source: V = the recording, N = the developer's notes, S = a suggestion, D = the version 2 requests. |
+| `DOCS/06_Rebuild_Plan.md` | **Version 2, what the app is now** (31 December 2026): land first, projects on part of it, buildings laid out floor by floor, approvals, papers, funds, the accountant, 3D and blueprint views. The API contract is in section 6. Where another document disagrees, this one is right. |
+| `DOCS/03_Database_Dictionary.md` | Every table and column: **17 tables**, matching `PlotToProfitDB/Tables`. |
+| `DOCS/04_Build_Plan.md` | The build plan: screens and routes, flows, business rules, the cost formula, procedures, testing, Docker, hosting, and the phases with their checkpoints. |
 | `MASTER_PROMPT.md` | How to start on another computer, and the prompt to paste into Claude Code there. |
 | `DOCS/PlotToProfit_Project_Submission.md` / `.docx` | The college submission: team, abstract, functionality, data dictionary. |
 | `DOCS/raw-transcription/` | Raw Whisper large-v3 output, kept to check the cleaned transcript against. |
@@ -21,12 +22,16 @@ This is a **college project**, separate from BuildTrack (`../BuildTrack`). Build
 ## Key design decisions
 
 - **Keep it simple.** This is a college project; don't add tables or layers it doesn't need.
-- **Costs are tagged.** Every `MaterialPurchases` and `Expenses` row has a `ProjectId`, and a `UnitId` only when the cost was for one unit.
-- **Unit cost** = the unit's own costs + its share of the common costs.
-  - The common costs are `Projects.LandPrice`, purchases and expenses with no unit, and all `Attendance.WageEarned`.
-  - They are shared by size: the unit's AreaSqFt ÷ the total AreaSqFt of all units in the project.
-- **Worker payments are not a cost.** They only settle the balance, so labour is never counted twice.
-- **Each builder's data is private.** Builders sign up themselves; supervisors are added by their builder. `Projects`, `Materials` and `Workers` have a `BuilderId`, and everything else belongs to a builder through them.
+- **Land → Project → Building → Unit.** A project uses part of a land, never more than is left. Every floor of a building can have a different mix of units. There are no wings: a wing is a building.
+- **Costs are tagged.** Every `MaterialPurchases` and `Expenses` row has a `ProjectId`, and a `BuildingId` or a `UnitId` (never both) only when the cost was for one building or one unit.
+- **Unit cost** = the unit's own costs + its share of its building's costs + its share of the project's costs.
+  - The project's costs are its share of the land, purchases and expenses with no building and no unit, and all `Attendance.WageEarned`.
+  - Shares go by size: the unit's AreaSqFt ÷ the total AreaSqFt of the building, or of the project.
+  - The formula is written once, in `dbo.fnUnitCosts`.
+- **Worker payments are not a cost.** They only settle the balance, so labour is never counted twice. **Funds** (own money, loans, interest) are cash, not a cost either.
+- **Three roles.** Builder; Accountant (all of the builder's projects, never sees profit, deletes nothing); Supervisor (one project, never sees money: material received has no rate until the accountant fills it in). The API hides the amounts, not only the screens.
+- **3D views** are in `frontend/src/three/`, drawn from the unit data with `three`, loaded only when one opens. They are illustrations, never "approved plans".
+- **Each builder's data is private.** Builders sign up themselves; accountants and supervisors are added by their builder. `Lands`, `Projects`, `Materials`, `Workers`, `Funds` and those logins have a `BuilderId`, and everything else belongs to a builder through them.
   - Every procedure takes a required `@BuilderId` (no default) and checks it. The repositories send it from the login token (`CurrentBuilder`). A new procedure must do the same, and get a check in `run_second_builder` in `tests/api_test.py`.
 - **Balances, unit cost and profit are always worked out,** never stored.
 - **Project types** are Row Houses, Apartments and Commercial Building (Mixed was replaced). A unit is a Row House, Flat, Shop or Office.

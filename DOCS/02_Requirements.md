@@ -1,6 +1,8 @@
 # PlotToProfit: requirements
 
-*PlotToProfit: from land purchase to profit on every unit. Version 1, 10 December 2026.*
+*PlotToProfit: from land purchase to profit on every unit. Version 2, 31 December 2026 (version 1: 10 December).*
+
+*Version 2 adds the developer's requests of 31 December, marked **D**: land first, building on part of it, different flats on every floor, approvals, papers, an accountant and 3D views. See [06_Rebuild_Plan.md](06_Rebuild_Plan.md).*
 
 ## 1. Purpose
 
@@ -23,6 +25,7 @@ So at the end the builder cannot easily answer **"what did each house cost me, a
 | **V** | The client's voice recording of 10 December 2026: see [01_Voice_Requirements_Transcript.md](01_Voice_Requirements_Transcript.md). The time in brackets, such as (00:15), points to the line. |
 | **N** | The developer's own notes on the idea: land is bought, divided into units to sell, built, and every expense and salary is tracked end to end instead of on paper or Excel. |
 | **S** | Suggested by the developer to make the system complete. These are optional: keep or drop them. |
+| **D** | The developer's requests of 31 December 2026 for version 2. |
 
 **Priority**
 - **Must**: needed for the first working version.
@@ -34,8 +37,8 @@ So at the end the builder cannot easily answer **"what did each house cost me, a
 | User | What they do | Source |
 |---|---|---|
 | **Builder (owner)** | Sets up projects, land, buildings and units. Sees every cost, sale and report. Can do everything. | V, N |
-| **Site supervisor** | Works on site. Marks worker attendance, enters materials received and day-to-day expenses for his project. Cannot see sales or profit. | S |
-| **Accountant** | Enters payments to workers and suppliers, and receipts from buyers. In a small firm the builder does this. | S |
+| **Site supervisor** | Works on site, on one project. Marks attendance and records materials received (no rates). Sees the units and drawings, and no money. | S, D |
+| **Accountant** | Enters purchases, expenses, payments to workers, receipts from buyers, and loans, on all of the builder's projects. Keeps the approvals up to date. Never sees profit. | S, D |
 
 Buyers do not log in to the first version.
 
@@ -43,11 +46,11 @@ Buyers do not log in to the first version.
 
 | Term | Meaning |
 |---|---|
-| **Project** | One development on one piece of land, for example "Shivam Row Houses, Rajkot". |
-| **Land** | The plot the project is built on, with its seller, area and purchase cost. |
+| **Project** | One development on a piece of land, or on part of it, for example "Shivam Row Houses, Rajkot". |
+| **Land** | A plot that was bought, with its seller, area, cost and papers. It can hold several projects, now or later. |
 | **Building / block** | A group inside a project: an apartment building, wing A, or a row of houses. |
 | **Unit** | One thing that is sold: a row house, a flat or a shop. |
-| **Unit type** | A design that repeats, for example "3 BHK row house, 100 sq yd". Units of the same type share an estimate. |
+| **Configuration** | What a unit is inside: 1BHK, 2BHK, 3BHK, showroom. |
 | **Expense** | Any money spent on the project: land, materials, labour, finishing work, other. |
 | **Cost per unit** | Everything spent on one unit, plus its fair share of costs that were common to the project. |
 
@@ -59,18 +62,22 @@ Buyers do not log in to the first version.
 | P-2 | Record the land: seller or owner name, survey or plot number, total area, purchase price and purchase date. | Must | V (00:15) "whose land, how much it was bought for" |
 | P-3 | Record other land costs separately: stamp duty, registration, brokerage, legal fees, NA conversion. They add to the land cost. | Should | S |
 | P-4 | Store the project type: row houses, apartments, or a commercial building (shops and offices). Mixed was replaced by commercial building at the developer's request. | Must | V (00:19, 00:50), N |
-| P-5 | Upload land documents: sale deed, 7/12 extract, approved plan. | Could | S |
+| P-5 | Keep the land papers in a checklist: sale deed, 7/12 extract, title clearance and others, each with its file and a tick once checked. | Must | D |
+| P-6 | Land is its own step, before any project. A project uses all of a land or part of it, and the rest can be built on later. The app shows how much is left. | Must | D |
+| P-7 | Government approvals for each land and project: what is needed, applied for, approved or running out, with numbers, dates and papers. | Must | D |
+| P-8 | Keep the drawings and plans of a project, where the supervisor can open them on site. | Should | D |
 
 ## 6. Module 2: Buildings and units (what will be built)
 
 | ID | Requirement | Priority | Source |
 |---|---|---|---|
-| U-1 | Add buildings or blocks to a project. For an apartment building, add floors. | Must | V (00:19, 00:50) |
+| U-1 | Add buildings or blocks to a project, each with its own floors, and show which are planned, being built or completed. | Must | V (00:19, 00:50), D |
 | U-2 | Add units: a number (for example A-101, RH-07, Shop-3), a kind (row house, flat, shop or office), a size, and a floor or position. | Must | V (00:22) "what size, how many" |
 | U-3 | Record size in square yards (*vaar*) for plots and row houses, and in square feet for flats and shops. Show both. | Must | V (00:22) |
-| U-4 | Create many units at once from a unit type. For example: "make 24 row houses of type 3 BHK, 100 sq yd, numbered RH-01 to RH-24." | Should | S |
+| U-4 | Lay out a whole building at once. Every floor can be different: 2 flats on one and 4 on the next, 2BHK in one block and 3BHK in another, shops on the ground floor. | Must | D |
 | U-5 | Each unit has a status: available, booked or sold. | Must | V (00:45) |
 | U-6 | A simple chart of all units in a project, coloured by status, so the builder sees what is sold at a glance. | Should | S |
+| U-7 | See the project in 3D, as a blueprint and as a floor plan, drawn from the units. | Must | D |
 
 ## 7. Module 3: Materials and expenses
 
@@ -84,6 +91,7 @@ Buyers do not log in to the first version.
 | M-6 | Keep a list of suppliers with name, phone and GST number. Record payments to them and show what is still owed to each. | Should | S |
 | M-7 | Attach a photo of the bill to a purchase or expense. | Could | S |
 | M-8 | **Estimate per unit type:** the planned quantity and cost of each material and work item for one unit, for example "one row house needs 450 bags of cement". | Should | V (00:28) "how much cement **will be** needed" |
+| M-10 | The builder's own money and loans, and the cash in hand. | Should | D |
 | M-9 | **Estimate against actual:** compare the estimate with what was really spent, for each unit or unit type, and highlight overspending. | Should | V (00:28, 00:39), S |
 
 ## 8. Module 4: Finishing and contract work
@@ -147,6 +155,7 @@ This answers the main question in the recording: "per row house, how much does i
 | R-6 | **Supplier dues**: what is still owed to each supplier. | Should | S |
 | R-7 | **Estimate against actual** for each unit type. | Should | V (00:28), S |
 | R-8 | Export any report to Excel or PDF. | Should | N |
+| R-9 | **Cash**: what came in, what went out, and the cash in hand. | Should | D |
 
 ## 13. Non-functional requirements
 
@@ -164,36 +173,21 @@ This answers the main question in the recording: "per row house, how much does i
 
 ## 14. Out of scope for this version
 
+**Not in version 2, dropped to keep it simple:** estimates (M-8, M-9, R-7: quotations were removed on request), supplier accounts (M-6, R-6), contract jobs (C-1 to C-3: they are entered as expenses), payment plans (S-6), overtime, and tagging a worker's day to a building (W-6).
+
+**Could come later:** a work plan with dates, daily notes with photos, quality checks before work is covered, accident notes, contacts of the architect and engineer, handover and complaints, and rent.
+
 These are real needs for a commercial product, but too large for this project:
-- RERA registration, compliance and the separate 70% bank account;
+- RERA compliance and the separate 70% bank account (the registration itself is tracked under approvals);
 - GST invoices and returns, and Tally integration;
 - bank loans for buyers;
 - a buyer login portal;
 - leads and brokers (CRM);
-- several companies on one system (SaaS);
 - machines and vehicles, which BuildTrack covers.
 
-## 15. Main data (first draft)
+## 15. Main data
 
-| Table | Key fields |
-|---|---|
-| Project | name, location, type, start date, status |
-| Land | project, seller, survey number, area, price, purchase date |
-| LandCost | land, category, amount, date |
-| Building | project, name, floors |
-| UnitType | project, name, size, estimate lines |
-| Unit | building, unit type, number, kind (row house, flat, shop), size, floor, status |
-| Material | name, unit of measure |
-| Supplier | name, phone, GST number |
-| Purchase | project, supplier, material, quantity, rate, amount, date, tagged to (project, building or unit) |
-| Expense | project, category, amount, date, tagged to |
-| ContractJob | project, contractor, description, amount, units covered |
-| Worker | name, phone, skill, daily wage |
-| Attendance | worker, project, date, status, overtime hours, tagged to |
-| WorkerPayment | worker, date, amount, kind (advance or wage), mode |
-| Buyer | name, phone, address |
-| Sale | unit, buyer, date, agreed price |
-| Receipt | sale, date, amount, mode, reference |
+The 17 tables are in [03_Database_Dictionary.md](03_Database_Dictionary.md).
 
 ## 16. Questions to ask the client
 
@@ -206,4 +200,4 @@ These are real needs for a commercial product, but too large for this project:
 7. **Buyers:** do they pay in instalments tied to construction stages? Are there home loans?
 8. **Data entry:** who will enter data on site, and do they use a smartphone?
 9. **Current records:** can we get a sample of his current paper or Excel sheets, so the screens match how he already works?
-10. **Mixed projects:** can one project have row houses and an apartment building together? *(Decided: no Mixed type; a commercial building is its own project type.)*
+10. **Mixed projects:** can one project have row houses and an apartment building together? *(Decided: no Mixed type. But a project can have several buildings, each of its own kind.)*

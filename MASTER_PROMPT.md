@@ -1,5 +1,7 @@
 # Master prompt: building PlotToProfit on another computer
 
+> **This is how version 1 was built, kept for the record.** The app is now version 2, with 17 tables. To carry on with it, set up the computer as below, then ask Claude to read `CLAUDE.md` and `DOCS/06_Rebuild_Plan.md` instead of pasting the old prompt.
+
 ## Quick start: one message from an empty folder
 
 Open Claude Code in an empty folder on the other computer and send this:
