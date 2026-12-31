@@ -5,8 +5,8 @@ description: PlotToProfit's own design system and page patterns for the React fr
 
 # PlotToProfit UI
 
-PlotToProfit is used by an Indian **builder** (mostly on a computer, reading money) and their site
-**supervisors** (on phones, outdoors, one thumb, often in sunlight). Every screen works on a computer,
+PlotToProfit is used by an Indian **builder** (mostly on a computer, reading money), their **accountant**
+(on a computer, entering bills) and their site **supervisors** (on phones, outdoors, one thumb, often in sunlight). Every screen works on a computer,
 a tablet and a phone. The look is **"brick and ledger"**: a builder's account book (khata) - warm paper,
 blue-black ink, one fired-brick accent, green ink for money in, red ink for money owed - and one bold
 element, a project's units drawn as a **brick wall** that fills in as units are booked and sold.
@@ -71,14 +71,15 @@ Shadow (`--shadow`) only on things that float: popups and toasts. Panels use a 1
 
 ## Layout
 
-One layout for both roles: `components/AppLayout.jsx`, with the menus in `lib/menus.js`
-(`BUILDER_MENU`, `SUPERVISOR_MENU`; `menuFor(role)`).
+One layout for every role: `components/AppLayout.jsx`, with the menus in `lib/menus.js` (`menuFor(role)`).
+The builder and the accountant **share pages**: link with `inArea("/projects/5")` from `lib/session.js`, never a
+fixed `/builder/...`, and hide the builder's own parts with `isBuilder()`.
 
 - **Computer**: a side menu (236px) with groups (Site costs, Labour, Selling, Settings), the user chip and
   Log out at the bottom. The active item gets a brick ribbon on its left edge.
 - **Tablet and phone (≤960px)**: a top bar (logo + avatar to the profile) and **bottom tabs** (5 at most).
   The builder's fifth tab is **More** (`/builder/more`) listing the rest; the supervisor's tabs are Home
-  and the four jobs (`SUPERVISOR_JOBS`).
+  and their jobs (`SUPERVISOR_JOBS`).
 - To add a page: add its route in `App.jsx`, then add it to the role's menu (`groups`, and `tabs` if it
   is one of the five). `also` lists other paths that light up an item (e.g. Projects for `/builder/units`).
 
@@ -101,7 +102,7 @@ really need different things. Nothing may make the page wider than the screen.
 - **Details screen** (Project, Unit, Worker, Sale): `.page-head` with a `Badge` after the name and a
   `.meta` row of facts, then `.kpis`, then `.two-col` panels and/or `Tabs`. The open tab is kept in the
   URL (`?tab=units`).
-- **Entry screen** (supervisor purchase, expense, advance): `.two-col` with the form on the left and
+- **Entry screen** (supervisor's material received): `.two-col` with the form on the left and
   "Entered today" on the right (below on a phone). After saving: toast, clear the form, `reload()` the list,
   stay on the page for the next entry.
 - **Home screen**: `.page-head` greeting + `longDate()`, a `.hero-card` for the day's main job (ink while
@@ -144,8 +145,31 @@ really need different things. Nothing may make the page wider than the screen.
 - Messages: `useToast()` from `components/Toast.jsx` ("Purchase saved."). Loading and errors:
   `components/Status.jsx` (skeleton rows, never spinners). Empty lists: `components/EmptyState.jsx`
   with the next action as its button.
-- Supervisor screens never show prices, sale prices, unit costs or profit; the API leaves them empty
-  for that login anyway. They may show the amounts they entered themselves (purchases, expenses, advances).
+- Supervisor screens never show any amount, not even a "₹". Accountant screens never show the word "profit".
+  The API leaves those fields empty for that login anyway, and `tests/ui-smoke.mjs` checks both.
+- Profit and cost of a project that isn't Completed are only "so far": use `profitName()` and `SO_FAR_NOTE`
+  from `lib/costs.js`, so the builder is never shown a finished-looking profit on a half-built block.
+
+## Version 2 building blocks
+
+- **What to do next**: `components/TodoList.jsx` (home screens) and `pages/builder/project/NextSteps.jsx` (a new project).
+  Every screen has one obvious next step.
+- **Land**: `components/AreaBar.jsx` for used and left; `LandPlan` for the plot drawn to scale.
+- **Papers and approvals**: `components/Papers.jsx` is the one checklist for a land, a project or an approval;
+  `components/ApprovalList.jsx` with the rules in `lib/approvals.js`.
+- **What a cost is for** (project, one building, one unit): `components/CostFor.jsx`.
+- **Layout builder**: its own page, with the numbering in `lib/building.js` as plain functions. Long work that isn't
+  saved yet is protected with `useLeaveWarning`.
+- **3D**: import the views from `components/Views3D.jsx`, which loads them only when shown. The code is in `src/three/`,
+  with its own `three.css`.
+
+## Model and blueprint
+
+The 3D view is an **architect's scale model on a drafting table**: paper-white card, thin ink edges, soft shadow, and units
+filled with the wall colours. The **blueprint** is the same model in white line on deep blue. Blueprint blue is only for
+drawings (the model, floor plan, land plan, the way into the 3D view), never for buttons or panels. What isn't built yet is
+always a dashed outline. Every drawing of rooms carries "Drawn from your unit list, for illustration. Not an approved plan."
+Nothing may be reachable only through the 3D picture, and it stands still under `prefers-reduced-motion`.
 
 ## Icons
 
