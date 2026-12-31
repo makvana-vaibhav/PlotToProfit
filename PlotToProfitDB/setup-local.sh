@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Sets up the LOCAL database in Docker in one go: starts SQL Server, creates PlotToProfitDB,
-# then runs Tables, Functions, Procedures and every SampleData file (master data and the demo project).
+# then runs Tables, Functions, Procedures and every SampleData file (master data and the two demo projects).
 # sqlcmd runs inside the container, so nothing needs installing on this computer except Docker.
-# Never use this on the server: the demo project is for local testing only.
+# Never use this on the server: the demo projects and their logins are for local testing only.
 #
 # Usage (from any folder, in Git Bash on Windows or the terminal on a Mac):
 #   ./PlotToProfitDB/setup-local.sh           first time
@@ -65,4 +65,4 @@ done
 
 echo
 echo "Done. Local database: localhost,1434  user SA  password $SA_PASSWORD"
-echo "Builder login: 9999999999 / Builder@123    Supervisor login: 8888888888 / Supervisor@123"
+echo "Logins: Builder 9999999999 / Builder@123    Accountant 7777777777 / Accountant@123    Supervisor 8888888888 / Supervisor@123"

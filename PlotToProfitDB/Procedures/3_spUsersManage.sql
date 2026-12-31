@@ -1,7 +1,7 @@
--- The logins a builder manages: their supervisors. (A builder's own login is made by dbo.spSignUp.)
+-- The logins a builder manages: their accountants and supervisors. (A builder's own login is made by dbo.spSignUp.)
 -- INSERT needs a ready-made PasswordHash (the API hashes it with BCrypt).
 -- UPDATE never touches the password; 'PASSWORD' sets a new hash (change or reset password).
--- The builder account can't be deleted, deactivated or turned into a supervisor,
+-- The builder account can't be deleted, deactivated or given another role,
 -- otherwise nobody could log in to manage their projects.
 CREATE OR ALTER PROCEDURE dbo.spUsersManage
     @Action NVARCHAR(10),
@@ -17,14 +17,13 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Only a supervisor has a project.
-    IF @Role = 'Builder' SET @ProjectId = NULL;
+    -- Only a supervisor has a project. An accountant works on all of the builder's projects.
+    IF @Role <> 'Supervisor' SET @ProjectId = NULL;
 
     BEGIN TRY
-        -- Only the builder themselves and the supervisors of their own projects.
+        -- Only the builder themselves and the people who work for them.
         IF @Action <> 'INSERT'
-           AND NOT EXISTS (SELECT 1 FROM dbo.Users u LEFT JOIN dbo.Projects p ON p.ProjectId = u.ProjectId
-                           WHERE u.UserId = @UserId AND (u.UserId = @BuilderId OR p.BuilderId = @BuilderId))
+           AND NOT EXISTS (SELECT 1 FROM dbo.Users WHERE UserId = @UserId AND (UserId = @BuilderId OR BuilderId = @BuilderId))
         BEGIN
             SELECT 0 AS Success, 'User not found.' AS Message, NULL AS Id;
             RETURN;
@@ -41,14 +40,14 @@ BEGIN
            AND EXISTS (SELECT 1 FROM dbo.Users WHERE UserId = @UserId AND Role = 'Builder')
            AND (@Action = 'DELETE' OR @Role <> 'Builder' OR @IsActive = 0)
         BEGIN
-            SELECT 0 AS Success, 'The builder account can''t be deleted, deactivated or changed to a supervisor.' AS Message, NULL AS Id;
+            SELECT 0 AS Success, 'The builder account can''t be deleted, deactivated or given another role.' AS Message, NULL AS Id;
             RETURN;
         END
 
         IF @Action = 'INSERT'
         BEGIN
-            INSERT INTO dbo.Users (FullName, PhoneNumber, PasswordHash, Role, ProjectId, IsActive)
-            VALUES (@FullName, @PhoneNumber, @PasswordHash, @Role, @ProjectId, ISNULL(@IsActive, 1));
+            INSERT INTO dbo.Users (BuilderId, FullName, PhoneNumber, PasswordHash, Role, ProjectId, IsActive)
+            VALUES (@BuilderId, @FullName, @PhoneNumber, @PasswordHash, @Role, @ProjectId, ISNULL(@IsActive, 1));
             SELECT 1 AS Success, 'Created.' AS Message, CAST(SCOPE_IDENTITY() AS INT) AS Id;
         END
         ELSE IF @Action = 'UPDATE'

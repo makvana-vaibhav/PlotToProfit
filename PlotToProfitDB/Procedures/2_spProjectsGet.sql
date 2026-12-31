@@ -1,6 +1,6 @@
--- Projects with a count of their units by status.
--- @ShowMoney = 0 is used for a supervisor: the land price is left out, because supervisors
--- never see prices.
+-- Projects with their land, and a count of their buildings, units by status, and approvals.
+-- LandCost is the project's share of what the land cost (dbo.fnProjectLandCost).
+-- @ShowMoney = 0 is used for a supervisor: the land cost is left out, because supervisors never see money.
 CREATE OR ALTER PROCEDURE dbo.spProjectsGet
     @BuilderId INT,
     @ProjectId INT = NULL,
@@ -10,15 +10,20 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SELECT p.ProjectId, p.ProjectName, p.ProjectType, p.Location,
-           p.LandOwnerName, p.LandAreaSqYd,
-           CASE WHEN @ShowMoney = 1 THEN p.LandPrice END AS LandPrice,
-           p.LandPurchaseDate, p.StartDate, p.Status, p.CreatedAt,
+           p.LandId, l.LandName, l.AreaSqYd AS LandAreaSqYd, p.LandAreaUsedSqYd,
+           CASE WHEN @ShowMoney = 1 THEN lc.LandCost END AS LandCost,
+           p.StartDate, p.Status, p.CreatedAt,
+           (SELECT COUNT(*) FROM dbo.Buildings b WHERE b.ProjectId = p.ProjectId) AS BuildingCount,
            ISNULL(u.UnitCount, 0) AS UnitCount,
            ISNULL(u.AvailableCount, 0) AS AvailableCount,
            ISNULL(u.BookedCount, 0) AS BookedCount,
            ISNULL(u.SoldCount, 0) AS SoldCount,
-           ISNULL(u.TotalAreaSqFt, 0) AS TotalAreaSqFt
+           ISNULL(u.TotalAreaSqFt, 0) AS TotalAreaSqFt,
+           (SELECT COUNT(*) FROM dbo.Approvals a WHERE a.ProjectId = p.ProjectId) AS ApprovalsTotal,
+           (SELECT COUNT(*) FROM dbo.Approvals a WHERE a.ProjectId = p.ProjectId AND a.Status = 'Approved') AS ApprovalsApproved
     FROM dbo.Projects p
+    JOIN dbo.Lands l ON l.LandId = p.LandId
+    CROSS APPLY dbo.fnProjectLandCost(p.ProjectId) lc
     LEFT JOIN (
         SELECT ProjectId,
                COUNT(*) AS UnitCount,

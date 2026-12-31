@@ -3,13 +3,15 @@
 --      worker already marked here that day) with their status at this project, or the project
 --      they were marked at instead (MarkedAtProjectName), so the sheet can show them as taken.
 --   2. History: leave @SheetDate empty and filter by worker, project and dates.
+-- @ShowMoney = 0 is used for a supervisor: the wages come back empty.
 CREATE OR ALTER PROCEDURE dbo.spAttendanceGet
     @BuilderId INT,
     @SheetDate DATE = NULL,
     @ProjectId INT = NULL,
     @WorkerId INT = NULL,
     @FromDate DATE = NULL,
-    @ToDate DATE = NULL
+    @ToDate DATE = NULL,
+    @ShowMoney BIT = 1
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -19,8 +21,8 @@ BEGIN
         SELECT w.WorkerId, w.FullName, w.Skill, w.IsActive,
                a.AttendanceId,
                CASE WHEN a.ProjectId = @ProjectId THEN a.Status END AS Status,
-               ISNULL(a.DailyWage, w.DailyWage) AS DailyWage,
-               CASE WHEN a.ProjectId = @ProjectId THEN a.WageEarned END AS WageEarned,
+               CASE WHEN @ShowMoney = 1 THEN ISNULL(a.DailyWage, w.DailyWage) END AS DailyWage,
+               CASE WHEN @ShowMoney = 1 AND a.ProjectId = @ProjectId THEN a.WageEarned END AS WageEarned,
                CASE WHEN a.ProjectId <> @ProjectId THEN a.ProjectId END AS MarkedAtProjectId,
                CASE WHEN a.ProjectId <> @ProjectId THEN p.ProjectName END AS MarkedAtProjectName
         FROM dbo.Workers w
@@ -32,7 +34,9 @@ BEGIN
     END
 
     SELECT a.AttendanceId, a.WorkerId, w.FullName, w.Skill, a.ProjectId, p.ProjectName,
-           a.AttendanceDate, a.Status, a.DailyWage, a.WageEarned, a.CreatedAt
+           a.AttendanceDate, a.Status,
+           CASE WHEN @ShowMoney = 1 THEN a.DailyWage END AS DailyWage,
+           CASE WHEN @ShowMoney = 1 THEN a.WageEarned END AS WageEarned, a.CreatedAt
     FROM dbo.Attendance a
     JOIN dbo.Workers w ON w.WorkerId = a.WorkerId
     JOIN dbo.Projects p ON p.ProjectId = a.ProjectId

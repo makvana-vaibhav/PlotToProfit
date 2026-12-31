@@ -1,7 +1,9 @@
 -- Demo project for LOCAL testing only. Never run this on the server.
 -- It is the example from the database dictionary, so every screen has something to show:
+--   * the Kalawad Road land: 4,000 sq yd for 2,00,00,000 with its other charges. This project uses
+--     2,400 sq yd, so its share is 1,20,00,000. 3_DemoApartments.sql uses some of the rest.
 --   * Shivam Row Houses: 20 row houses of 1,000 sq ft each
---   * common costs of exactly 2,00,00,000 (land, land charges, materials, wages, other work),
+--   * common costs of exactly 2,00,00,000 (land share, land charges, materials, wages, other work),
 --     so each house's share is 10,00,000
 --   * RH-07 has 1,50,000 of its own costs (tiles, bathroom fittings, POP) and is sold for
 --     16,00,000: cost 11,50,000, profit 4,50,000 (the same case the API tests check)
@@ -18,19 +20,44 @@ BEGIN TRANSACTION;
 -- It belongs to the first builder (9999999999)
 DECLARE @B INT = (SELECT UserId FROM dbo.Users WHERE PhoneNumber = '9999999999');
 
--- The project and its land: 1,20,00,000
-INSERT INTO dbo.Projects (BuilderId, ProjectName, ProjectType, Location, LandOwnerName, LandAreaSqYd, LandPrice,
-                          LandPurchaseDate, StartDate, Status)
-VALUES (@B, 'Shivam Row Houses', 'Row Houses', 'Kalawad Road, Rajkot', 'Ramnikbhai Patel', 2400, 12000000,
-        '2026-03-15', '2026-05-01', 'Under Construction');
+-- The land, with its checklist of papers and its NA permission
+INSERT INTO dbo.Lands (BuilderId, LandName, SellerName, SellerPhone, Location, SurveyNumber, AreaSqYd, Price, OtherCharges, PurchaseDate, Notes)
+VALUES (@B, 'Kalawad Road land', 'Ramnikbhai Patel', '9825012345', 'Kalawad Road, Rajkot', '118/2', 4000, 19200000, 800000,
+        '2026-03-15', 'Other charges: stamp duty and registration 6,80,000, brokerage 1,20,000.');
+DECLARE @L INT = CAST(SCOPE_IDENTITY() AS INT);
+EXEC dbo.spChecklistAdd @LandId = @L;
+UPDATE dbo.Documents SET IsVerified = 1
+WHERE LandId = @L AND Title IN ('Sale deed', '7/12 and 8A extract', 'Title clearance report', 'NA order');
+UPDATE dbo.Approvals
+SET Status = 'Approved', Authority = 'Collector Office, Rajkot', AppliedDate = '2026-01-12', ApprovedDate = '2026-02-26', ApprovalNumber = 'NA/118-2/2026'
+WHERE LandId = @L AND ApprovalName = 'NA permission';
+
+-- The project: 2,400 of the 4,000 sq yd, so 1,20,00,000 of the 2,00,00,000
+INSERT INTO dbo.Projects (BuilderId, LandId, LandAreaUsedSqYd, ProjectName, ProjectType, Location, StartDate, Status)
+VALUES (@B, @L, 2400, 'Shivam Row Houses', 'Row Houses', 'Kalawad Road, Rajkot', '2026-05-01', 'Under Construction');
 DECLARE @P INT = CAST(SCOPE_IDENTITY() AS INT);
+EXEC dbo.spChecklistAdd @ProjectId = @P;
+UPDATE dbo.Approvals
+SET Status = 'Approved', Authority = 'Rajkot Municipal Corporation', AppliedDate = '2026-03-20', ApprovedDate = '2026-04-20',
+    ApprovalNumber = 'RMC/DP/2026/0412', ValidTill = '2029-04-19'
+WHERE ProjectId = @P AND ApprovalName = 'Development permission (plan approval)';
+UPDATE dbo.Approvals
+SET Status = 'Approved', Authority = 'GujRERA', AppliedDate = '2026-04-22', ApprovedDate = '2026-05-28', ApprovalNumber = 'DEMO/RH/0001', ValidTill = '2028-12-31'
+WHERE ProjectId = @P AND ApprovalName = 'RERA registration';
+UPDATE dbo.Approvals SET Status = 'Applied', Authority = 'PGVCL', AppliedDate = '2026-12-01'
+WHERE ProjectId = @P AND ApprovalName = 'Electricity connection';
+
+-- The houses stand in one line. FloorCount is the storeys of each house: ground + 1.
+INSERT INTO dbo.Buildings (ProjectId, BuildingName, BuildingType, FloorCount, FloorsBuilt, Status)
+VALUES (@P, 'Row Houses', 'Row Houses', 2, 1, 'Under Construction');
+DECLARE @H INT = CAST(SCOPE_IDENTITY() AS INT);
 
 -- RH-01 ... RH-20, 1,000 sq ft each
 DECLARE @n INT = 1;
 WHILE @n <= 20
 BEGIN
-    INSERT INTO dbo.Units (ProjectId, UnitNumber, UnitType, AreaSqFt)
-    VALUES (@P, 'RH-' + RIGHT('0' + CAST(@n AS NVARCHAR(2)), 2), 'Row House', 1000);
+    INSERT INTO dbo.Units (ProjectId, BuildingId, UnitNumber, UnitType, Configuration, AreaSqFt, AskingPrice)
+    VALUES (@P, @H, 'RH-' + RIGHT('0' + CAST(@n AS NVARCHAR(2)), 2), 'Row House', '2BHK', 1000, 1650000);
     SET @n = @n + 1;
 END
 DECLARE @RH01 INT = (SELECT UnitId FROM dbo.Units WHERE ProjectId = @P AND UnitNumber = 'RH-01');
@@ -38,8 +65,8 @@ DECLARE @RH02 INT = (SELECT UnitId FROM dbo.Units WHERE ProjectId = @P AND UnitN
 DECLARE @RH07 INT = (SELECT UnitId FROM dbo.Units WHERE ProjectId = @P AND UnitNumber = 'RH-07');
 
 -- The supervisor of this project
-INSERT INTO dbo.Users (FullName, PhoneNumber, PasswordHash, Role, ProjectId)
-VALUES ('Hitesh Joshi', '8888888888', '$2a$11$J1Vd8BZXXYdZE8JOvGs4eezqWn0sfqHahl.csZHHGgfihD6SdmLaW', 'Supervisor', @P);
+INSERT INTO dbo.Users (BuilderId, FullName, PhoneNumber, PasswordHash, Role, ProjectId)
+VALUES (@B, 'Hitesh Joshi', '8888888888', '$2a$11$J1Vd8BZXXYdZE8JOvGs4eezqWn0sfqHahl.csZHHGgfihD6SdmLaW', 'Supervisor', @P);
 
 -- Common purchases (no unit): 57,82,000
 INSERT INTO dbo.MaterialPurchases (ProjectId, UnitId, MaterialId, PurchaseDate, Quantity, Rate, SupplierName, Notes)
@@ -68,8 +95,8 @@ JOIN dbo.Materials m ON m.MaterialName = v.MaterialName AND m.BuilderId = @B;
 -- Common expenses: land charges 8,40,000; other 13,30,625 (approvals, light and water,
 -- transport and the RCC contract)
 INSERT INTO dbo.Expenses (ProjectId, UnitId, ExpenseDate, Category, Description, Amount, PaidTo) VALUES
-    (@P, NULL, '2026-03-15', 'Land Charges', 'Stamp duty and registration', 720000, 'Sub-Registrar Office'),
-    (@P, NULL, '2026-03-15', 'Land Charges', 'Brokerage on the land', 120000, 'Mehul Brokers'),
+    (@P, NULL, '2026-04-02', 'Land Charges', 'Levelling and filling the land', 720000, 'Khodiyar Earth Movers'),
+    (@P, NULL, '2026-04-10', 'Land Charges', 'Plot marking and boundary wall', 120000, 'Mahadev Construction'),
     (@P, NULL, '2026-04-20', 'Approvals', 'Building plan approval', 250000, 'Rajkot Municipal Corporation'),
     (@P, NULL, '2026-05-02', 'Electricity & Water', 'Temporary light and water connection', 45000, 'PGVCL'),
     (@P, NULL, '2026-06-10', 'Transport', 'Material transport, 14 trips', 35625, 'Jay Ambe Transport'),
@@ -138,7 +165,7 @@ INSERT INTO dbo.SalePayments (SaleId, PaymentDate, Amount, PaymentMode, Notes) V
 
 -- Check the numbers before keeping anything
 DECLARE @Common DECIMAL(14,2) =
-      (SELECT LandPrice FROM dbo.Projects WHERE ProjectId = @P)
+      (SELECT LandCost FROM dbo.fnProjectLandCost(@P))
     + (SELECT SUM(Amount) FROM dbo.MaterialPurchases WHERE ProjectId = @P AND UnitId IS NULL)
     + (SELECT SUM(Amount) FROM dbo.Expenses WHERE ProjectId = @P AND UnitId IS NULL)
     + (SELECT SUM(WageEarned) FROM dbo.Attendance WHERE ProjectId = @P);

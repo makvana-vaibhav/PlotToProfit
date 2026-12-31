@@ -1,4 +1,4 @@
--- A forgotten password: sets a new one when the emailed code is right. For builders and supervisors.
+-- A forgotten password: sets a new one when the emailed code is right. For everyone who has an email on their login.
 -- The API hashes the new password with BCrypt.
 CREATE OR ALTER PROCEDURE dbo.spPasswordReset
     @Email NVARCHAR(254),

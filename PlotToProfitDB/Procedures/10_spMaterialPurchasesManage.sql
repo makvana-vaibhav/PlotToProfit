@@ -1,11 +1,13 @@
 -- Amount is not a parameter: the table works it out as Quantity x Rate.
--- If the purchase is for one unit, that unit must belong to the same project,
--- otherwise its cost would be counted in the wrong project.
+-- @Rate is empty when a supervisor records what arrived: the accountant or builder fills it in when the bill
+-- comes (UPDATE). Until then the purchase counts as 0.
+-- A purchase can be for one building or one unit of its project (dbo.fnCostTagProblem).
 CREATE OR ALTER PROCEDURE dbo.spMaterialPurchasesManage
     @Action NVARCHAR(10),
     @BuilderId INT,
     @PurchaseId INT = NULL,
     @ProjectId INT = NULL,
+    @BuildingId INT = NULL,
     @UnitId INT = NULL,
     @MaterialId INT = NULL,
     @PurchaseDate DATE = NULL,
@@ -37,23 +39,28 @@ BEGIN
             RETURN;
         END
 
-        IF @Action IN ('INSERT', 'UPDATE') AND @UnitId IS NOT NULL
-           AND NOT EXISTS (SELECT 1 FROM dbo.Units WHERE UnitId = @UnitId AND ProjectId = @ProjectId)
+        IF @Action IN ('INSERT', 'UPDATE')
         BEGIN
-            SELECT 0 AS Success, 'That unit is not in this project.' AS Message, NULL AS Id;
-            RETURN;
+            DECLARE @Problem NVARCHAR(200) = dbo.fnCostTagProblem(@ProjectId, @BuildingId, @UnitId);
+            IF @Problem IS NOT NULL
+            BEGIN
+                SELECT 0 AS Success, @Problem AS Message, NULL AS Id;
+                RETURN;
+            END
+            -- A cost is for one building OR one unit. The unit already says which building it is in.
+            IF @UnitId IS NOT NULL SET @BuildingId = NULL;
         END
 
         IF @Action = 'INSERT'
         BEGIN
-            INSERT INTO dbo.MaterialPurchases (ProjectId, UnitId, MaterialId, PurchaseDate, Quantity, Rate, SupplierName, Notes)
-            VALUES (@ProjectId, @UnitId, @MaterialId, @PurchaseDate, @Quantity, @Rate, @SupplierName, @Notes);
+            INSERT INTO dbo.MaterialPurchases (ProjectId, BuildingId, UnitId, MaterialId, PurchaseDate, Quantity, Rate, SupplierName, Notes)
+            VALUES (@ProjectId, @BuildingId, @UnitId, @MaterialId, @PurchaseDate, @Quantity, @Rate, @SupplierName, @Notes);
             SELECT 1 AS Success, 'Created.' AS Message, CAST(SCOPE_IDENTITY() AS INT) AS Id;
         END
         ELSE IF @Action = 'UPDATE'
         BEGIN
             UPDATE dbo.MaterialPurchases
-            SET ProjectId = @ProjectId, UnitId = @UnitId, MaterialId = @MaterialId, PurchaseDate = @PurchaseDate,
+            SET ProjectId = @ProjectId, BuildingId = @BuildingId, UnitId = @UnitId, MaterialId = @MaterialId, PurchaseDate = @PurchaseDate,
                 Quantity = @Quantity, Rate = @Rate, SupplierName = @SupplierName, Notes = @Notes
             WHERE PurchaseId = @PurchaseId;
 

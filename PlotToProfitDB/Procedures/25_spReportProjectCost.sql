@@ -1,6 +1,6 @@
 -- Report R1: project cost summary.
 -- Cost groups, the same way dbo.fnUnitCosts splits them (so the units add up to the project):
---   Land      = LandPrice + all 'Land Charges' expenses
+--   Land      = the project's land cost (dbo.fnProjectLandCost) + all 'Land Charges' expenses
 --   Materials = all purchases
 --   Labour    = all wages earned (attendance)
 --   Other     = all other expenses
@@ -16,13 +16,14 @@ BEGIN
     -- Step 1: the cost of each project, in four groups
     WITH Costs AS (
         SELECT p.ProjectId,
-               p.LandPrice + ISNULL((SELECT SUM(Amount) FROM dbo.Expenses
+               lc.LandCost + ISNULL((SELECT SUM(Amount) FROM dbo.Expenses
                                      WHERE ProjectId = p.ProjectId AND Category = 'Land Charges'), 0) AS LandCost,
                ISNULL((SELECT SUM(Amount) FROM dbo.MaterialPurchases WHERE ProjectId = p.ProjectId), 0) AS MaterialCost,
                ISNULL((SELECT SUM(WageEarned) FROM dbo.Attendance WHERE ProjectId = p.ProjectId), 0) AS LabourCost,
                ISNULL((SELECT SUM(Amount) FROM dbo.Expenses
                        WHERE ProjectId = p.ProjectId AND Category <> 'Land Charges'), 0) AS OtherCost
         FROM dbo.Projects p
+        CROSS APPLY dbo.fnProjectLandCost(p.ProjectId) lc
         WHERE p.BuilderId = @BuilderId
           AND (@ProjectId IS NULL OR p.ProjectId = @ProjectId)
     ),

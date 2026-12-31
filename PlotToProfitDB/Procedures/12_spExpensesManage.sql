@@ -1,9 +1,10 @@
--- Same rule as purchases: an expense for one unit must be for a unit of the same project.
+-- Same rule as purchases: an expense can be for one building or one unit of its project (dbo.fnCostTagProblem).
 CREATE OR ALTER PROCEDURE dbo.spExpensesManage
     @Action NVARCHAR(10),
     @BuilderId INT,
     @ExpenseId INT = NULL,
     @ProjectId INT = NULL,
+    @BuildingId INT = NULL,
     @UnitId INT = NULL,
     @ExpenseDate DATE = NULL,
     @Category NVARCHAR(30) = NULL,
@@ -28,23 +29,28 @@ BEGIN
             RETURN;
         END
 
-        IF @Action IN ('INSERT', 'UPDATE') AND @UnitId IS NOT NULL
-           AND NOT EXISTS (SELECT 1 FROM dbo.Units WHERE UnitId = @UnitId AND ProjectId = @ProjectId)
+        IF @Action IN ('INSERT', 'UPDATE')
         BEGIN
-            SELECT 0 AS Success, 'That unit is not in this project.' AS Message, NULL AS Id;
-            RETURN;
+            DECLARE @Problem NVARCHAR(200) = dbo.fnCostTagProblem(@ProjectId, @BuildingId, @UnitId);
+            IF @Problem IS NOT NULL
+            BEGIN
+                SELECT 0 AS Success, @Problem AS Message, NULL AS Id;
+                RETURN;
+            END
+            -- A cost is for one building OR one unit. The unit already says which building it is in.
+            IF @UnitId IS NOT NULL SET @BuildingId = NULL;
         END
 
         IF @Action = 'INSERT'
         BEGIN
-            INSERT INTO dbo.Expenses (ProjectId, UnitId, ExpenseDate, Category, Description, Amount, PaidTo)
-            VALUES (@ProjectId, @UnitId, @ExpenseDate, @Category, @Description, @Amount, @PaidTo);
+            INSERT INTO dbo.Expenses (ProjectId, BuildingId, UnitId, ExpenseDate, Category, Description, Amount, PaidTo)
+            VALUES (@ProjectId, @BuildingId, @UnitId, @ExpenseDate, @Category, @Description, @Amount, @PaidTo);
             SELECT 1 AS Success, 'Created.' AS Message, CAST(SCOPE_IDENTITY() AS INT) AS Id;
         END
         ELSE IF @Action = 'UPDATE'
         BEGIN
             UPDATE dbo.Expenses
-            SET ProjectId = @ProjectId, UnitId = @UnitId, ExpenseDate = @ExpenseDate, Category = @Category,
+            SET ProjectId = @ProjectId, BuildingId = @BuildingId, UnitId = @UnitId, ExpenseDate = @ExpenseDate, Category = @Category,
                 Description = @Description, Amount = @Amount, PaidTo = @PaidTo
             WHERE ExpenseId = @ExpenseId;
 
