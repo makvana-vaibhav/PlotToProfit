@@ -3,7 +3,6 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { CircleAlert } from "lucide-react";
 import { post } from "../lib/api.js";
 import { getUser, homePath, startSession } from "../lib/session.js";
-import AuthLayout from "../components/AuthLayout.jsx";
 import Field from "../components/Field.jsx";
 import PasswordField from "../components/PasswordField.jsx";
 
@@ -36,7 +35,7 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout>
+    <>
       <h1>Log in</h1>
       <p className="muted">Use the mobile number your account was made with.</p>
 
@@ -53,6 +52,6 @@ export default function Login() {
       </form>
       <p className="login-other"><Link to="/forgot-password">Forgot your password?</Link></p>
       <p className="login-other">New builder? <Link to="/signup">Create an account</Link></p>
-    </AuthLayout>
+    </>
   );
 }

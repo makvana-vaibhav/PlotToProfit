@@ -52,12 +52,11 @@ export default function LandDetails() {
       </div>
 
       <div className="kpis">
-        <StatTile label="The land cost" value={land.totalCost}
+        <StatTile label="The land cost" value={land.totalCost} lead
           note={land.otherCharges > 0 ? `${money(land.price)} price + ${money(land.otherCharges)} charges` : inWords(land.totalCost) || "price and charges"} />
         <StatTile label="Size" count={sqyd(land.areaSqYd)} note={`${money(Math.round(land.totalCost / land.areaSqYd))} per sq yd`} />
         <StatTile label="Left to build on" count={sqyd(land.leftSqYd)} note={full ? "all of it is used" : `${percent(land.leftSqYd, land.areaSqYd)} of the land`} />
-        <StatTile label="Papers checked" count={`${land.papersVerified} of ${land.papersTotal}`} tone={land.papersTotal > 0 && land.papersVerified === land.papersTotal ? "green" : undefined}
-          note={land.papersVerified === land.papersTotal ? "all in order" : `${land.papersTotal - land.papersVerified} still to check`} />
+        <StatTile label="Papers checked" count={`${land.papersVerified} of ${land.papersTotal}`} note={land.papersVerified === land.papersTotal ? "all in order" : `${land.papersTotal - land.papersVerified} still to check`} />
       </div>
 
       <div className="two-col">

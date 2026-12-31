@@ -1,6 +1,6 @@
 // Downloads a table as a CSV file that opens in Excel.
 //
-//   downloadCsv("ledger.csv", rows, [
+//   downloadCsv("purchases.csv", rows, [
 //     { label: "Date", value: (r) => r.entryDate },
 //     { label: "Amount", value: (r) => r.amount }
 //   ]);

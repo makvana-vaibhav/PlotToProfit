@@ -64,7 +64,7 @@ export default function Workers() {
           </div>
 
           <div className="table-wrap">
-            <table>
+            <table className="stack">
               <thead><tr>
                 <th>Worker</th><th>Skill</th><th className="right">Daily wage (₹)</th><th>Last worked</th>
                 <th className="right">Earned (₹)</th><th className="right">Paid (₹)</th><th className="right">Balance (₹)</th>
@@ -73,25 +73,25 @@ export default function Workers() {
                 {rows.length === 0 && <tr><td colSpan="7" className="empty">No worker matches. Clear the search or show everyone.</td></tr>}
                 {rows.map((w) => (
                   <tr key={w.workerId} {...clickableRow(() => navigate(inArea("/workers/" + w.workerId)))} tabIndex={-1}>
-                    <td>
+                    <td className="t-main">
                       <Link className="row-link" to={inArea("/workers/" + w.workerId)} onClick={(e) => e.stopPropagation()}>{w.fullName}</Link>
                       {!w.isActive && <> <Badge text="Inactive" /></>}
                       {w.phoneNumber && <div className="muted small">{w.phoneNumber}</div>}
                     </td>
                     <td>{w.skill}</td>
-                    <td className="right">{num(w.dailyWage)}</td>
-                    <td className="nowrap">{w.lastWorkedOn ? showDate(w.lastWorkedOn) : <span className="muted">—</span>}</td>
-                    <td className="right">{num(w.earned)}</td>
-                    <td className="right">{num(w.paid)}</td>
-                    <td className={"right " + (w.balance > 0 ? "red-text" : "")}>{num(w.balance)}</td>
+                    <td className="right t-hide">{num(w.dailyWage)}</td>
+                    <td className="nowrap t-hide">{w.lastWorkedOn ? showDate(w.lastWorkedOn) : <span className="muted">—</span>}</td>
+                    <td className="right t-hide">{num(w.earned)}</td>
+                    <td className="right t-hide">{num(w.paid)}</td>
+                    <td className={"right t-amount " + (w.balance > 0 ? "red-text" : "")}>{num(w.balance)}</td>
                   </tr>
                 ))}
                 {rows.length > 1 && (
                   <tr className="total">
                     <td colSpan="4">Total, {plural(rows.length, "worker")}</td>
-                    <td className="right">{num(sum((w) => w.earned))}</td>
-                    <td className="right">{num(sum((w) => w.paid))}</td>
-                    <td className="right">{num(sum((w) => w.balance))}</td>
+                    <td className="right t-hide">{num(sum((w) => w.earned))}</td>
+                    <td className="right t-hide">{num(sum((w) => w.paid))}</td>
+                    <td className="right t-amount">{num(sum((w) => w.balance))}</td>
                   </tr>
                 )}
               </tbody>

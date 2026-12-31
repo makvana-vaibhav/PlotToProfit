@@ -9,12 +9,13 @@ import { clickableRow } from "../../../lib/rows.js";
 import { inArea, isBuilder } from "../../../lib/session.js";
 import { useToast } from "../../../components/Toast.jsx";
 import Badge from "../../../components/Badge.jsx";
+import Choice from "../../../components/Choice.jsx";
 import EmptyState from "../../../components/EmptyState.jsx";
 import Modal from "../../../components/Modal.jsx";
 import UnitGrid, { UnitLegend } from "../../../components/UnitGrid.jsx";
 import EditUnitsForm from "./EditUnitsForm.jsx";
 
-// Every unit, under its building and floor: the brick wall first, then the table with cost and price.
+// Every unit, under its building and floor: the drawing first, then the table with cost and price.
 // The builder can tick units (or a whole floor) and change them together.
 export default function UnitsTab({ project, buildings, units, reload }) {
   const navigate = useNavigate();
@@ -52,22 +53,24 @@ export default function UnitsTab({ project, buildings, units, reload }) {
     <>
       {buildings.length > 1 && (
         <div className="toolbar">
-          <div className="choice" role="group" aria-label="Building">
+          <Choice view label="Building">
             <button type="button" aria-pressed={!building} onClick={() => setFilter("building", "")}>All</button>
             {buildings.map((b) => (
               <button key={b.buildingId} type="button" aria-pressed={building === String(b.buildingId)} onClick={() => setFilter("building", String(b.buildingId))}>{b.buildingName}</button>
             ))}
-          </div>
+          </Choice>
         </div>
       )}
 
       <div className="card">
-        {shownBuildings.map((b) => (
-          <div key={b.buildingId} className="wall-block">
-            {buildings.length > 1 && <h4>{b.buildingName}</h4>}
-            <UnitGrid units={units.filter((u) => u.buildingId === b.buildingId)} linkTo={openUnit} legend={shownBuildings.length === 1} />
-          </div>
-        ))}
+        <div className="wall-blocks">
+          {shownBuildings.map((b) => (
+            <div key={b.buildingId} className="wall-block">
+              {buildings.length > 1 && <h4>{b.buildingName}</h4>}
+              <UnitGrid units={units.filter((u) => u.buildingId === b.buildingId)} linkTo={openUnit} legend={shownBuildings.length === 1} />
+            </div>
+          ))}
+        </div>
         {shownBuildings.length > 1 && <UnitLegend units={shown} />}
       </div>
 
@@ -85,7 +88,7 @@ export default function UnitsTab({ project, buildings, units, reload }) {
       )}
 
       <div className="table-wrap">
-        <table>
+        <table className={"stack" + (builder ? " with-ticks" : "")}>
           <thead><tr>
             {builder && <th className="tick"><input type="checkbox" aria-label="Tick every unit" checked={allTicked(shown)} onChange={() => tick(shown)} /></th>}
             <th>Unit</th><th>Kind</th><th className="right">Area</th><th>Status</th>
@@ -111,15 +114,15 @@ export default function UnitsTab({ project, buildings, units, reload }) {
                         </td>
                       )}
                       {/* A real link too, so the unit can be opened in a new tab */}
-                      <td className="nowrap"><Link className="row-link" to={openUnit(u)} onClick={(e) => e.stopPropagation()}>{u.unitNumber}</Link></td>
+                      <td className="nowrap t-main"><Link className="row-link" to={openUnit(u)} onClick={(e) => e.stopPropagation()}>{u.unitNumber}</Link></td>
                       <td>{unitKind(u)}</td>
-                      <td className="right nowrap">{sqft(u.areaSqFt)}</td>
-                      <td><Badge text={u.status} />{u.buyerName && <div className="muted small">{u.buyerName}</div>}</td>
-                      <td className="right">{num(tidy(u.totalCost))}</td>
-                      <td className="right">{u.askingPrice ? num(u.askingPrice) : <span className="muted">—</span>}</td>
-                      <td className="right">{u.salePrice ? num(u.salePrice) : <span className="muted">—</span>}</td>
+                      <td className="right nowrap t-hide">{sqft(u.areaSqFt)}</td>
+                      <td className="t-side"><Badge text={u.status} />{u.buyerName && <div className="muted small t-hide">{u.buyerName}</div>}</td>
+                      <td className="right t-amount">{num(tidy(u.totalCost))}</td>
+                      <td className="right t-hide">{u.askingPrice ? num(u.askingPrice) : <span className="muted">—</span>}</td>
+                      <td className="right t-hide">{u.salePrice ? num(u.salePrice) : <span className="muted">—</span>}</td>
                       {builder && (
-                        <td className={"right " + (u.profit < 0 ? "red-text" : u.profit > 0 ? "green-text" : "")}>
+                        <td className={"right t-hide " + (u.profit < 0 ? "red-text" : u.profit > 0 ? "green-text" : "")}>
                           {u.profit == null ? <span className="muted">—</span> : num(tidy(u.profit))}
                         </td>
                       )}
@@ -130,12 +133,12 @@ export default function UnitsTab({ project, buildings, units, reload }) {
             }))}
             <tr className="total">
               <td colSpan={builder ? 3 : 2}>{plural(shown.length, "unit")}</td>
-              <td className="right nowrap">{sqft(sum((u) => u.areaSqFt))}</td>
-              <td />
-              <td className="right">{num(tidy(sum((u) => u.totalCost)))}</td>
-              <td className="right">{num(sum((u) => u.askingPrice))}</td>
-              <td className="right">{num(sum((u) => u.salePrice))}</td>
-              {builder && <td className="right">{num(tidy(sum((u) => u.profit)))}</td>}
+              <td className="right nowrap t-hide">{sqft(sum((u) => u.areaSqFt))}</td>
+              <td className="t-hide" />
+              <td className="right t-amount">{num(tidy(sum((u) => u.totalCost)))}</td>
+              <td className="right t-hide">{num(sum((u) => u.askingPrice))}</td>
+              <td className="right t-hide">{num(sum((u) => u.salePrice))}</td>
+              {builder && <td className="right t-hide">{num(tidy(sum((u) => u.profit)))}</td>}
             </tr>
           </tbody>
         </table>

@@ -4,7 +4,8 @@ import { get } from "../../lib/api.js";
 import { greeting, inWords, longDate, money, plural } from "../../lib/format.js";
 import { getUser } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
-import CashStatement from "../../components/CashStatement.jsx";
+import CashStatement, { cashFlow } from "../../components/CashStatement.jsx";
+import RankBars from "../../components/RankBars.jsx";
 import StatTile from "../../components/StatTile.jsx";
 import Status from "../../components/Status.jsx";
 import TodoList, { officeTodos } from "../../components/TodoList.jsx";
@@ -55,7 +56,7 @@ export default function Home() {
       <div className="quick-actions">
         {JOBS.map((job) => (
           <Link key={job.label} to={job.to}>
-            <span className="icon-tile"><job.icon size={22} aria-hidden="true" /></span>
+            <job.icon size={26} strokeWidth={1.75} aria-hidden="true" />
             <span>{job.label}<span className="muted">{job.text}</span></span>
           </Link>
         ))}
@@ -67,10 +68,11 @@ export default function Home() {
           <TodoList items={items} done="Everything is up to date." />
         </div>
         <div>
-          <div className="kpis single">
-            <StatTile label="Cash in hand" icon={Wallet} value={cash.cashInHand} tone={cash.cashInHand < 0 ? "red" : undefined} closing note={inWords(cash.cashInHand) || "worked out below"} />
+          <div className="kpis">
+            <StatTile label="Cash in hand" value={cash.cashInHand} tone={cash.cashInHand < 0 ? "red" : undefined} lead note={inWords(cash.cashInHand) || "worked out below"} />
           </div>
-          <details className="card more-fields">
+          <RankBars one rows={[["Came in", 1], ["Went out", -1]]} name={([name]) => name} value={([, sign]) => cashFlow(cash, sign)} />
+          <details className="card more-fields" style={{ marginTop: 18 }}>
             <summary>How it is worked out</summary>
             <CashStatement cash={cash} />
           </details>

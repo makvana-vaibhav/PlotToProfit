@@ -79,7 +79,7 @@ function Share({ piece, number, x0, y0, total }) {
   const box = { x: x0 + piece.x, y: y0 + piece.y, w: piece.w, h: piece.h };
   const inset = Math.min(7, box.w / 6, box.h / 6);
   return (
-    <g>
+    <g className="d3-land-piece" style={{ "--n": number - 1 }}>
       <rect className="d3-land-share" x={box.x} y={box.y} width={box.w} height={box.h} />
       <rect className="d3-land-inner" x={box.x + inset} y={box.y + inset} width={Math.max(0, box.w - 2 * inset)} height={Math.max(0, box.h - 2 * inset)} />
       <ShareText lines={[piece.project.projectName, `${num(piece.area)} sq yd`, percent(piece.area, total)]} short={String(number)} box={box} />
@@ -89,9 +89,10 @@ function Share({ piece, number, x0, y0, total }) {
 
 // Writes as much as fits: name (on two lines if needed), size and share. A small piece gets only its number in the list.
 function ShareText({ lines, short, box }) {
-  if (lines.length > 2 && lines[1].length * 6.5 > box.w - 18) lines = [lines[0], lines[2]]; // no room for the size
-  const wide = (text, size) => text.length * size * 0.5;
-  const space = box.w - 18, x = box.x + box.w / 2;
+  if (lines.length > 2 && lines[1].length * 7.4 > box.w - 18) lines = [lines[0], lines[2]]; // no room for the size
+  const wide = (text, size) => text.length * size * 0.6;
+  const space = box.w - 24, // inside the dashed line
+    x = box.x + box.w / 2;
   let name = [lines[0]];
   if (wide(lines[0], 16) > space) {
     const words = lines[0].split(" ");

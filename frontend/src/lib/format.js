@@ -45,9 +45,11 @@ export function floorName(floor) {
   return Number(floor) === 0 ? "Ground floor" : "Floor " + floor;
 }
 
-// What kind of unit it is: "2BHK flat", "Shop", "3BHK row house"
+// What kind of unit it is: "2BHK flat", "Shop", "3BHK row house". A "Corner shop" already says it is a shop.
 export function unitKind(unit) {
-  return unit.configuration ? `${unit.configuration} ${unit.unitType.toLowerCase()}` : unit.unitType;
+  const type = unit.unitType.toLowerCase(), configuration = unit.configuration || "";
+  if (!configuration) return unit.unitType;
+  return configuration.toLowerCase().endsWith(type) ? configuration : `${configuration} ${type}`;
 }
 
 // percent(1, 4) -> "25%". A share that exists but rounds to 0 shows as "<1%", never "0%".

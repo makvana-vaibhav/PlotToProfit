@@ -12,7 +12,7 @@
 import { BufferAttribute, BufferGeometry, Color, LineBasicMaterial, LineSegments, Ray, Raycaster, Spherical, Vector2, Vector3, Box3 } from "three";
 import { BoxField } from "./boxes.js";
 import { createLabels } from "./labels.js";
-import { buildingParts, ROOF_HEIGHT, siteParts, siteTrees, standing } from "./parts.js";
+import { buildingParts, ROOF_HEIGHT, siteParts, siteTrees, standing, treeCrown } from "./parts.js";
 import { buildingPlan, builtHeight, floorName, planHeight, roomsOf, sitePlan } from "./plan.js";
 import { createStage, ease } from "./stage.js";
 import { PRINT } from "./theme.js";
@@ -108,18 +108,25 @@ export function createSiteScene(box, { onPick, onHint, still = false, compact = 
     fields.ground.resize(flat.length + trees.length);
     flat.forEach((p, i) => {
       fields.ground.place(i, p.x + p.w / 2, p.y + p.h / 2, p.z + p.d / 2, p.w, p.h, p.d);
-      fields.ground.paint(i, p.colour, { ink: p.ink ?? 0.8 });
+      fields.ground.paint(i, p.colour, { ink: p.ink ?? 0.8, stuff: p.stuff, panes: p.panes });
     });
-    // Trees as in a wooden model: a ball on a stick
-    fields.tree.resize(trees.length);
+    // Trees as in a model: a few balls of foam on a stick
+    fields.tree.resize(trees.length * 3);
     trees.forEach((t, i) => {
-      const n = flat.length + i, trunk = t.size * 0.9;
-      fields.ground.place(n, t.x, trunk / 2, t.z, 0.5, trunk, 0.5);
+      const n = flat.length + i, trunk = t.size * 1.2;
+      fields.ground.place(n, t.x, trunk / 2, t.z, 0.6, trunk, 0.6);
       fields.ground.paint(n, "trunk", { ink: 0.6 });
-      fields.tree.place(i, t.x, trunk + t.size * 0.75, t.z, t.size * 1.7, t.size * 1.9, t.size * 1.7);
-      fields.tree.paint(i, "tree", { ink: 0.7 });
+      treeCrown(t, i).forEach((c, k) => {
+        fields.tree.place(i * 3 + k, t.x + c.x, c.y, t.z + c.z, c.size, c.size, c.size);
+        fields.tree.paint(i * 3 + k, "tree", { ink: k ? 0 : 0.7 });
+      });
     });
     for (const f of [fields.ground, fields.tree]) { f.moved(); f.painted(); }
+    // Where the buildings stand, for the soft dark round their foot
+    stage.look.uFeet.value.forEach((feet, i) => {
+      const m = models[i];
+      if (m) feet.set(m.x - 1.5, m.z + m.plan.slabFrom - 1.5, m.x + m.plan.length + 1.5, m.z + m.plan.depth + 1.5);
+    });
     stage.setSize({ width: site.width + 18, depth: site.depth + 70, height: Math.max(30, ...models.map((m) => planHeight(m.plan))) });
     measure();
   }
@@ -156,7 +163,8 @@ export function createSiteScene(box, { onPick, onHint, still = false, compact = 
     if (!site) return;
     if (view.print !== before.print) {
       const from = print, to = view.print ? 1 : 0;
-      stage.animate("print", { ms: ms(900), curve: ease.inOut }, (t) => { print = from + (to - from) * t; stage.setPrint(print); dimensions.show(print); });
+      // The blueprint sheet rolls down over the model, or up again
+      stage.animate("print", { ms: ms(1100), curve: ease.inOut }, (t) => { print = from + (to - from) * t; stage.setSheet(print); dimensions.show(print); });
     }
     if (view.selected !== before.selected) {
       repaint = true;
@@ -251,10 +259,10 @@ export function createSiteScene(box, { onPick, onHint, still = false, compact = 
   function frameOf(v, lift = v.spread) {
     const chosen = models.find((m) => m.id === v.building) || (models.length === 1 ? models[0] : null);
     if (!chosen) {
-      const rim = 12, edge = (list, side) => (side < 0 ? Math.min(...list) : Math.max(...list)) + side * rim;
+      const w = site.width / 2, d = site.depth / 2;
       return [
-        { x0: edge(models.map((m) => m.x), -1), x1: edge(models.map((m) => m.x + m.plan.length), 1), y0: 0, y1: 1, z0: edge(models.map((m) => m.z), -1), z1: edge(models.map((m) => m.z + m.plan.depth), 1) },
-        ...models.map((m) => ({ x0: m.x, x1: m.x + m.plan.length, y0: 0, y1: heightOf(m, lift) + 6, z0: m.z, z1: m.z + m.plan.depth })),
+        { x0: -w, x1: w, y0: -4, y1: 0, z0: -d - 4, z1: d + 35 }, // the plot with the road in front of it
+        ...models.map((m) => ({ x0: m.x, x1: m.x + m.plan.length, y0: 0, y1: heightOf(m, lift) + 13, z0: m.z, z1: m.z + m.plan.depth })),
       ];
     }
     const { plan, x, z } = chosen;
@@ -367,6 +375,9 @@ export function createSiteScene(box, { onPick, onHint, still = false, compact = 
       fields[p.field].place(p.slot, now[0], now[1], now[2], now[3], now[4], now[5], p.part.tilt);
     }
     fields.solid.moved(); fields.ghost.moved(); fields.drum.moved();
+    // A building that folds away takes the dark round its foot with it
+    models.slice(0, stage.look.uFeet.value.length).forEach((m, i) => { stage.look.uFeetHigh.value[i] = (m.plan.floors.some((f) => f.built) ? 1 : 0.35) * m.levels[0].grow; });
+    for (let i = models.length; i < stage.look.uFeet.value.length; i++) stage.look.uFeetHigh.value[i] = 0;
     stage.shadowsChanged();
     moved = false;
   }
@@ -378,11 +389,11 @@ export function createSiteScene(box, { onPick, onHint, still = false, compact = 
       const near = part.unit != null && part.unit === hovered && !mine;
       let colour = part.colour, fill = 0;
       const status = colour === "Booked" || colour === "Sold";
-      if (part.ghost) { fill = status ? 0.32 : 0.03; if (!status) colour = "plan"; }
+      if (part.ghost) { fill = status ? 0.24 : 0.03; if (!status) colour = "plan"; }
       // Below an open floor the units go plain, so that only the open floor carries colour
       if (status && view.floor != null && part.level < view.floor && (view.building == null || p.model.id === view.building)) colour = "Available";
       fields[p.field].paint(p.slot, colour, {
-        ink: (part.ink ?? 1) * (mine ? 2.6 : 1), panes: part.panes, fill, glow: near ? 0.35 : mine ? 0.12 : 0,
+        ink: (part.ink ?? 1) * (mine && part.body ? 1.9 : 1), panes: part.panes, stuff: part.stuff, fill, glow: near ? 0.35 : mine ? 0.12 : 0,
         from: p.oldColour, mix: p.oldColour ? morph : 1,
       });
     }
@@ -411,8 +422,8 @@ export function createSiteScene(box, { onPick, onHint, still = false, compact = 
       const top = model.levels.length - 1;
       const focus = model.id === view.building || models.length === 1;
       if (!compact && models.length > 1 && !(view.floor != null && focus)) {
-        const at = [model.x + plan.length / 2, model.bases[top] + (model.levels[top].grow > 0.5 ? (plan.type === "terrace" ? 11 : 17) : 4), model.z + plan.depth / 2];
-        if (!hiddenBehind(model, ...at)) list.push({ text: plan.building.buildingName || "Building", x: at[0], y: at[1], z: at[2], kind: "name", big: true, first: 1, always: true });
+        const at = [model.x + plan.length / 2, model.bases[top] + (model.levels[top].grow > 0.5 ? (plan.type === "terrace" ? 13 : 18) : 4), model.z + plan.depth / 2];
+        if (!hiddenBehind(model, ...at)) list.push({ text: plan.building.buildingName || "Building", x: at[0], y: at[1], z: at[2], kind: "name", big: true, first: 1, always: true, above: true });
       }
       // Floor names down one corner, once a building is looked at by itself
       if (focus && view.floor == null && !growing && plan.floors.length > 1 && (plan.type === "block" || plan.floors[0].items.length)) {

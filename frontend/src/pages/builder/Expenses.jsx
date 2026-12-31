@@ -3,15 +3,18 @@ import { useSearchParams } from "react-router-dom";
 import { Plus, Receipt, Search } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { useAddParam, useFilters } from "../../lib/filters.js";
-import { money, num, plural, showDate, today } from "../../lib/format.js";
+import { num, plural, showDate, today } from "../../lib/format.js";
 import { isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { clickableRow } from "../../lib/rows.js";
 import { costFor } from "../../components/CostFor.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
+import MoreRows from "../../components/MoreRows.jsx";
 import ExpenseForm, { EXPENSE_CATEGORIES } from "../../components/ExpenseForm.jsx";
 import Modal from "../../components/Modal.jsx";
 import NeedProject from "../../components/NeedProject.jsx";
+import RankBars from "../../components/RankBars.jsx";
+import StatTile from "../../components/StatTile.jsx";
 import Status from "../../components/Status.jsx";
 
 // Expenses: everything paid that is not a material purchase or a wage,
@@ -43,11 +46,19 @@ export default function Expenses() {
       <div className="page-head">
         <div>
           <h1>Expenses</h1>
-          <span className="sub">{plural(rows.length, "expense")}, {money(total)}</span>
+          <span className="sub">Everything paid that is not material or a wage</span>
         </div>
         <span className="spacer" />
         <button className="btn" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add expense</button>
       </div>
+
+      {/* The total of what is listed below, and what kind of expense it was */}
+      {total > 0 && (
+        <div className="breakdown">
+          <div className="kpis"><StatTile lead label="Paid" value={total} note={plural(rows.length, "expense")} /></div>
+          <RankBars rows={rows} name={(e) => e.category} value={(e) => e.amount} />
+        </div>
+      )}
 
       <div className="toolbar">
         <label className="search">Search
@@ -81,24 +92,24 @@ export default function Expenses() {
         </div>
       ) : (
         <div className="table-wrap">
-          <table>
+          <table className="stack">
             <thead><tr>
               <th>Date</th><th>Kind</th><th>What for</th><th>For</th><th>Paid to</th><th className="right">Amount (₹)</th>
             </tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan="6" className="empty">No expense matches. Clear the search or the filters.</td></tr>}
-              {rows.map((e) => (
+              <MoreRows rows={rows} columns={6}>{(e) => (
                 <tr key={e.expenseId} {...clickableRow(() => setEditing(e))} tabIndex={-1} className={"clickable" + (e.expenseId === justAdded ? " just-added" : "")}>
                   <td className="nowrap">{showDate(e.expenseDate)}</td>
                   <td>{e.category}</td>
-                  <td><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(e); }}><span className="visually-hidden">Edit </span>{e.description}</button></td>
+                  <td className="t-main"><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(e); }}><span className="visually-hidden">Edit </span>{e.description}</button></td>
                   <td>{costFor(e)}<div className="muted small">{e.projectName}</div></td>
-                  <td>{e.paidTo || <span className="muted">—</span>}</td>
-                  <td className="right">{num(e.amount)}</td>
+                  <td className={e.paidTo ? "" : "t-hide"}>{e.paidTo || <span className="muted">—</span>}</td>
+                  <td className="right t-amount">{num(e.amount)}</td>
                 </tr>
-              ))}
+              )}</MoreRows>
               {rows.length > 0 && (
-                <tr className="total"><td colSpan="5">Total, {plural(rows.length, "expense")}</td><td className="right">{num(total)}</td></tr>
+                <tr className="total"><td colSpan="5">Total, {plural(rows.length, "expense")}</td><td className="right t-amount">{num(total)}</td></tr>
               )}
             </tbody>
           </table>

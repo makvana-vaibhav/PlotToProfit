@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import App from "./App.jsx";
 import { ToastProvider } from "./components/Toast.jsx";
-// Anek Latin (with its narrow widths, and the ₹ sign), stored with the app instead of loaded from Google.
-import "@fontsource-variable/anek-latin/wdth.css";
+// Mona Sans (with its wide widths, and the ₹ sign), stored with the app instead of loaded from Google.
+import "@fontsource-variable/mona-sans/wdth.css";
 import "./styles.css";
 
 // The router gives us page URLs. The pages are listed in App.jsx and AppPages.jsx, so it has just this one entry.

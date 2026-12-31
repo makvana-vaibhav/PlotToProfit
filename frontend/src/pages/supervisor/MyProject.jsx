@@ -10,7 +10,7 @@ import EmptyState from "../../components/EmptyState.jsx";
 import Papers from "../../components/Papers.jsx";
 import Status from "../../components/Status.jsx";
 import Tabs from "../../components/Tabs.jsx";
-import UnitGrid from "../../components/UnitGrid.jsx";
+import UnitGrid, { UnitLegend } from "../../components/UnitGrid.jsx";
 import { ProjectExplorer } from "../../components/Views3D.jsx";
 
 // The word in the address (?tab=3d) and the name on the tab, as on the builder's project page
@@ -49,15 +49,18 @@ export default function MyProject() {
       ) : (
         <>
           <div className="card">
-            {buildings.filter((b) => b.unitCount > 0).map((b) => (
-              <div key={b.buildingId} className="wall-block">
-                {buildings.length > 1 && <h4>{b.buildingName}</h4>}
-                <UnitGrid units={units.filter((u) => u.buildingId === b.buildingId)} />
-              </div>
-            ))}
+            <div className="wall-blocks">
+              {buildings.filter((b) => b.unitCount > 0).map((b) => (
+                <div key={b.buildingId} className="wall-block">
+                  {buildings.length > 1 && <h4>{b.buildingName}</h4>}
+                  <UnitGrid units={units.filter((u) => u.buildingId === b.buildingId)} legend={false} />
+                </div>
+              ))}
+            </div>
+            <UnitLegend units={units} />
           </div>
           <div className="table-wrap">
-            <table>
+            <table className="stack">
               <thead><tr><th>Unit</th><th>Kind</th><th className="right">Area</th><th>Status</th></tr></thead>
               <tbody>
                 {buildings.map((b) => groupByFloor(units.filter((u) => u.buildingId === b.buildingId)).map((group) => (
@@ -65,12 +68,12 @@ export default function MyProject() {
                     <tr className="group"><th colSpan="4" scope="rowgroup">{[b.buildingName, group.floor != null && floorName(group.floor)].filter(Boolean).join(", ")}</th></tr>
                     {group.units.map((u) => (
                       <tr key={u.unitId}>
-                        <td><b>{u.unitNumber}</b></td><td>{unitKind(u)}</td><td className="right">{sqft(u.areaSqFt)}</td><td><Badge text={u.status} /></td>
+                        <td className="t-main"><b>{u.unitNumber}</b></td><td>{unitKind(u)}</td><td className="right t-side">{sqft(u.areaSqFt)}</td><td className="t-amount no-sign"><Badge text={u.status} /></td>
                       </tr>
                     ))}
                   </Fragment>
                 )))}
-                <tr className="total"><td colSpan="2">{plural(units.length, "unit")}</td><td className="right">{sqft(units.reduce((t, u) => t + u.areaSqFt, 0))}</td><td /></tr>
+                <tr className="total"><td colSpan="2">{plural(units.length, "unit")}</td><td className="right t-amount no-sign">{sqft(units.reduce((t, u) => t + u.areaSqFt, 0))}</td><td className="t-hide" /></tr>
               </tbody>
             </table>
           </div>

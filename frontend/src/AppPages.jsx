@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { getUser, homePath } from "./lib/session.js";
 import { menuFor } from "./lib/menus.js";
 import AppLayout from "./components/AppLayout.jsx";
+import AuthLayout from "./components/AuthLayout.jsx";
 import RequireRole from "./components/RequireRole.jsx";
 import ForgotPassword from "./pages/ForgotPassword.jsx";
 import Login from "./pages/Login.jsx";
@@ -80,9 +81,11 @@ const sharedPages = (
 export default function AppPages() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/signup" element={<SignUp />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<SignUp />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+      </Route>
 
       <Route path="/builder" element={<Area role="Builder" />}>
         <Route index element={<Dashboard />} />

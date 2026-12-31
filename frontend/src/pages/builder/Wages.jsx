@@ -6,6 +6,7 @@ import { useFilters } from "../../lib/filters.js";
 import { addDays, money, num, plural, showDate, today, weekStart } from "../../lib/format.js";
 import { inArea } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
+import Choice from "../../components/Choice.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Modal from "../../components/Modal.jsx";
 import PayForm from "../../components/PayForm.jsx";
@@ -46,12 +47,12 @@ export default function Wages() {
       </div>
 
       <div className="toolbar">
-        <div className="choice" role="group" aria-label="Dates">
+        <Choice view label="Dates">
           {ranges.map((r) => (
             <button key={r.label} type="button" aria-pressed={filters.from === r.from && filters.to === r.to}
               onClick={() => { setFilter("from", r.from); setFilter("to", r.to); }}>{r.label}</button>
           ))}
-        </div>
+        </Choice>
         <label>From
           <input type="date" name="from" value={filters.from} max={filters.to} onChange={(e) => setFilter("from", e.target.value || weekStart())} />
         </label>
@@ -68,9 +69,9 @@ export default function Wages() {
       </div>
 
       <div className="kpis">
+        <StatTile label="Still to pay" value={owed} tone={owed > 0 ? "red" : undefined} lead note={`${plural(data.filter((w) => w.balance > 0).length, "worker")}, counting every date`} />
         <StatTile label="Earned" value={data.reduce((t, w) => t + w.earned, 0)} note="from attendance on these dates" />
         <StatTile label="Paid" value={data.reduce((t, w) => t + w.paid, 0)} note="advances and wages on these dates" />
-        <StatTile label="Still to pay" value={owed} tone={owed > 0 ? "red" : undefined} closing note={`${plural(data.filter((w) => w.balance > 0).length, "worker")}, counting every date`} />
       </div>
 
       {rows.length === 0 ? (
@@ -80,7 +81,7 @@ export default function Wages() {
         </div>
       ) : (
         <div className="table-wrap">
-          <table>
+          <table className="stack">
             <thead><tr>
               <th>Worker</th><th className="right">Days</th><th className="right">Earned (₹)</th>
               <th className="right">Advances (₹)</th><th className="right">Wages paid (₹)</th><th className="right">Balance now (₹)</th><th><span className="visually-hidden">Pay</span></th>
@@ -88,28 +89,28 @@ export default function Wages() {
             <tbody>
               {rows.map((w) => (
                 <tr key={w.workerId}>
-                  <td>
+                  <td className="t-main">
                     <Link className="row-link" to={inArea("/workers/" + w.workerId)}>{w.fullName}</Link>
                     <div className="muted small">{w.skill}, {money(w.dailyWage)} a day</div>
                   </td>
-                  <td className="right">{num(w.presentDays + w.halfDays / 2)}</td>
-                  <td className="right">{num(w.earned)}</td>
-                  <td className="right">{num(w.advances)}</td>
-                  <td className="right">{num(w.wagesPaid)}</td>
-                  <td className={"right " + (w.balance > 0 ? "red-text" : "")}>{num(w.balance)}</td>
-                  <td className="right">
+                  <td className="right t-hide">{num(w.presentDays + w.halfDays / 2)}</td>
+                  <td className="right" data-label="Earned">{num(w.earned)}</td>
+                  <td className="right t-hide">{num(w.advances)}</td>
+                  <td className="right t-hide">{num(w.wagesPaid)}</td>
+                  <td className={"right t-amount " + (w.balance > 0 ? "red-text" : "")}>{num(w.balance)}</td>
+                  <td className="right t-side">
                     {w.balance > 0 && <button className="btn btn-light btn-sm" onClick={() => setPaying(w)} aria-label={`Pay ${w.fullName}`}>Pay</button>}
                   </td>
                 </tr>
               ))}
               <tr className="total">
                 <td>Total, {plural(rows.length, "worker")}</td>
-                <td className="right">{num(sum((w) => w.presentDays + w.halfDays / 2))}</td>
-                <td className="right">{num(sum((w) => w.earned))}</td>
-                <td className="right">{num(sum((w) => w.advances))}</td>
-                <td className="right">{num(sum((w) => w.wagesPaid))}</td>
-                <td className="right">{num(sum((w) => w.balance))}</td>
-                <td />
+                <td className="right t-hide">{num(sum((w) => w.presentDays + w.halfDays / 2))}</td>
+                <td className="right t-hide">{num(sum((w) => w.earned))}</td>
+                <td className="right t-hide">{num(sum((w) => w.advances))}</td>
+                <td className="right t-hide">{num(sum((w) => w.wagesPaid))}</td>
+                <td className="right t-amount">{num(sum((w) => w.balance))}</td>
+                <td className="t-hide" />
               </tr>
             </tbody>
           </table>

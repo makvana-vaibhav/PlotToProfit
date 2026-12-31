@@ -3,6 +3,7 @@ import { CircleAlert } from "lucide-react";
 import { post } from "../lib/api.js";
 import { money, today } from "../lib/format.js";
 import { useToast } from "./Toast.jsx";
+import Choice from "./Choice.jsx";
 import Field from "./Field.jsx";
 
 // Pay a worker: a Wage (settles what they earned) or an Advance (cash before it is earned).
@@ -47,10 +48,10 @@ export default function PayForm({ worker, type = "Wage", onSaved, onCancel }) {
         <span>{worker.balance >= 0 ? "Owed " : "Paid ahead "}<b className={worker.balance > 0 ? "red-text" : ""}>{money(Math.abs(worker.balance))}</b></span>
       </div>
       <Field label="Kind" group>
-        <div className="choice">
+        <Choice>
           <button type="button" aria-pressed={form.paymentType === "Wage"} onClick={() => setForm({ ...form, paymentType: "Wage", amount: form.amount || (owed ? String(owed) : "") })}>Wage</button>
           <button type="button" aria-pressed={form.paymentType === "Advance"} onClick={() => setForm({ ...form, paymentType: "Advance" })}>Advance</button>
-        </div>
+        </Choice>
       </Field>
       <div className="form-grid">
         <Field label="Amount (₹)" required>

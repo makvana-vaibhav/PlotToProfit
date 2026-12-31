@@ -19,7 +19,7 @@ export default function Money({ value, countUp, className }) {
       return;
     }
 
-    const duration = 800;
+    const duration = 700;
     const start = performance.now();
     let frame;
     const step = (now) => {

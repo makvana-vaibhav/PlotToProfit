@@ -3,11 +3,13 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { CalendarDays, CircleAlert, HandCoins, House, MapPin, Pencil, Phone, Plus, Printer, Stamp, Trash2 } from "lucide-react";
 import { del, get, post, put } from "../../lib/api.js";
 import { profitName, SO_FAR_NOTE, stillBuilding } from "../../lib/costs.js";
-import { money, num, plural, showDate, tidy, today } from "../../lib/format.js";
+import { floorName, money, num, percent, plural, showDate, tidy, today, unitKind } from "../../lib/format.js";
 import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { useToast } from "../../components/Toast.jsx";
 import Badge from "../../components/Badge.jsx";
+import Choice from "../../components/Choice.jsx";
+import Elevation from "../../components/Elevation.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Field from "../../components/Field.jsx";
 import Modal from "../../components/Modal.jsx";
@@ -27,19 +29,22 @@ export default function SaleDetails() {
   const [paying, setPaying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [justAdded, setJustAdded] = useState(null);
+  const [leaving, setLeaving] = useState(null); // the payment that was just deleted, fading out
 
   const { data, loading, error, reload } = useLoad(async () => {
     const sale = await get("/sales/" + id);
-    const [payments, unit, project] = await Promise.all([
+    const [payments, unit, project, buildings, neighbours] = await Promise.all([
       get(`/sales/${id}/payments`),
       get("/units/" + sale.unitId),
-      get("/projects/" + sale.projectId)
+      get("/projects/" + sale.projectId),
+      get("/buildings", { projectId: sale.projectId }),
+      get("/units", { projectId: sale.projectId })
     ]);
-    return { sale, payments, unit, project };
+    return { sale, payments, unit, project, building: buildings.find((b) => b.buildingId === unit.buildingId), neighbours };
   }, [id]);
 
   if (!data) return <Status loading={loading} error={error} />;
-  const { sale, payments, unit, project } = data;
+  const { sale, payments, unit, project, building, neighbours } = data;
   const builder = isBuilder();
 
   async function markSold() {
@@ -58,7 +63,8 @@ export default function SaleDetails() {
     try {
       await del("/sale-payments/" + p.salePaymentId);
       toast("Payment deleted.");
-      reload();
+      setLeaving(p.salePaymentId);
+      setTimeout(reload, 180);
     } catch (err) {
       toast(err.message, true);
     }
@@ -89,46 +95,60 @@ export default function SaleDetails() {
       </div>
 
       <div className="kpis">
+        {builder && <StatTile label={profitName([project], "Profit on this unit")} value={unit.profit} tone={unit.profit < 0 ? "red" : "green"} lead
+          note={stillBuilding(project) ? SO_FAR_NOTE : `price − cost (${money(tidy(unit.totalCost))})`} />}
         <StatTile label="Sale price" value={sale.salePrice} note={`${unit.unitType}, ${num(sale.areaSqFt)} sq ft`} />
         <StatTile label="Received" value={sale.received} tone="green" note={plural(payments.length, "payment")} />
         <StatTile label="Balance" value={sale.balance} tone={sale.balance > 0 ? "red" : undefined}
-          closing={!builder} note={sale.balance > 0 ? "the buyer still owes" : "paid in full"} />
-        {builder && <StatTile label={profitName([project], "Profit on this unit")} value={unit.profit} tone={unit.profit < 0 ? "red" : "green"} closing
-          note={stillBuilding(project) ? SO_FAR_NOTE : `price − cost (${money(tidy(unit.totalCost))})`} />}
+          note={sale.balance > 0 ? "the buyer still owes" : "paid in full"} />
       </div>
 
-      <h2 className="section-title">Payments received</h2>
+      <div className="two-col">
+      <section className="card">
+      <h3>Payments received <span className="muted small">{percent(sale.received, sale.salePrice)} of the price</span></h3>
+      <div className="bar split-bar" aria-hidden="true">
+        {sale.received > 0 && <span className="received" style={{ flexGrow: sale.received }} />}
+        {sale.balance > 0 && <span className="to-come" style={{ flexGrow: sale.balance }} />}
+      </div>
       {payments.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={HandCoins} title="No payment yet" text="Add the booking amount when it comes in." />
-        </div>
+        <EmptyState icon={HandCoins} title="No payment yet" text="Add the booking amount when it comes in." />
       ) : (
       <div className="table-wrap">
-        <table>
+        <table className="stack">
           <thead><tr><th>Date</th><th>Mode</th><th>Notes</th><th className="right">Amount (₹)</th><th className="right">Balance after (₹)</th><th className="no-print"><span className="visually-hidden">Delete</span></th></tr></thead>
           <tbody>
             {balanceAfterEach(sale.salePrice, payments).map((p) => (
-              <tr key={p.salePaymentId} className={p.salePaymentId === justAdded ? "just-added" : ""}>
+              <tr key={p.salePaymentId} className={p.salePaymentId === justAdded ? "just-added" : p.salePaymentId === leaving ? "leaving" : ""}>
                 <td className="nowrap">{showDate(p.paymentDate)}</td>
-                <td>{p.paymentMode}</td>
-                <td>{p.notes || <span className="muted">—</span>}</td>
-                <td className="right green-text">{num(p.amount)}</td>
-                <td className={"right " + (p.balanceAfter > 0 ? "" : "green-text")}>{num(p.balanceAfter)}</td>
-                <td className="right no-print">
+                <td className="t-main">{p.paymentMode}</td>
+                <td className={p.notes ? "" : "t-hide"}>{p.notes || <span className="muted">—</span>}</td>
+                <td className="right green-text t-amount">{num(p.amount)}</td>
+                <td className={"right t-hide " + (p.balanceAfter > 0 ? "" : "green-text")}>{num(p.balanceAfter)}</td>
+                <td className="right no-print t-side">
                   {builder && <button className="icon-btn" onClick={() => deletePayment(p)} aria-label={`Delete the payment of ${money(p.amount)}`}><Trash2 size={16} aria-hidden="true" /></button>}
                 </td>
               </tr>
             ))}
             <tr className="total">
               <td colSpan="3">Total received</td>
-              <td className="right">{num(sale.received)}</td>
-              <td className="right">{num(sale.balance)}</td>
-              <td className="no-print" />
+              <td className="right t-amount">{num(sale.received)}</td>
+              <td className="right t-hide">{num(sale.balance)}</td>
+              <td className="no-print t-hide" />
             </tr>
           </tbody>
         </table>
       </div>
       )}
+      </section>
+
+      <section className="card no-print">
+        <h3>Where {sale.unitNumber} is</h3>
+        <div className="key-plan">
+          <div className="drawing"><Elevation buildings={[building]} units={neighbours} here={sale.unitId} /></div>
+          <p className="muted small">{unitKind(unit)} in {unit.buildingName}{unit.floorNumber != null && `, ${floorName(unit.floorNumber).toLowerCase()}`}. The other units are drawn lighter.</p>
+        </div>
+      </section>
+      </div>
 
       {paying && (
         <Modal title="Add payment" onClose={() => setPaying(false)}>
@@ -146,7 +166,7 @@ export default function SaleDetails() {
   );
 }
 
-// Oldest first, each payment with the balance left after it (like a bank passbook).
+// Oldest first, each payment with the balance left after it.
 function balanceAfterEach(price, payments) {
   let left = price;
   return [...payments]
@@ -189,9 +209,9 @@ function PaymentForm({ sale, onSaved, onCancel }) {
         </Field>
       </div>
       <Field label="Mode" group>
-        <div className="choice">
+        <Choice>
           {MODES.map((m) => <button key={m} type="button" aria-pressed={form.paymentMode === m} onClick={() => setForm({ ...form, paymentMode: m })}>{m}</button>)}
-        </div>
+        </Choice>
       </Field>
       <Field label="Notes" hint="Cheque or UPI reference, bank name">
         <input name="notes" value={form.notes} onChange={set("notes")} maxLength={255} autoComplete="off" />

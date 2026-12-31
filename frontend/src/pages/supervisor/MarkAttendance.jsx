@@ -4,6 +4,7 @@ import { getUser } from "../../lib/session.js";
 import { useFilters } from "../../lib/filters.js";
 import { addDays, showDate, today } from "../../lib/format.js";
 import AttendanceSheet, { confirmLeave } from "../../components/AttendanceSheet.jsx";
+import Choice from "../../components/Choice.jsx";
 
 // Mark attendance: today's sheet for the supervisor's project. Every worker gets
 // Present, Half Day or Absent; one Save at the bottom. Yesterday can be fixed too.
@@ -26,10 +27,10 @@ export default function MarkAttendance() {
       </div>
 
       <div className="toolbar">
-        <div className="choice" role="group" aria-label="Day">
+        <Choice view label="Day">
           <button type="button" aria-pressed={filters.date === today()} onClick={() => pickDate(today())}>Today</button>
           <button type="button" aria-pressed={filters.date === yesterday} onClick={() => pickDate(yesterday)}>Yesterday</button>
-        </div>
+        </Choice>
         <label>Date
           <input type="date" name="date" value={filters.date} max={today()} onChange={(e) => pickDate(e.target.value || today())} />
         </label>
@@ -37,7 +38,7 @@ export default function MarkAttendance() {
 
       <div className="card" style={{ maxWidth: 760 }}>
         <h3>{showDate(filters.date)}</h3>
-        {/* After saving today's sheet, go back home where the card turns green */}
+        {/* After saving today's sheet, go back home, where the panel says it is done */}
         <AttendanceSheet projectId={user.projectId} date={filters.date} unsavedRef={unsaved}
           onSaved={() => filters.date === today() && navigate("/supervisor")} />
       </div>

@@ -10,7 +10,7 @@ import { useId } from "react";
 // label text press the first button, so the group is named with aria-labelledby instead.
 //
 //   <Field label="Type" group>
-//     <div className="choice">...buttons with aria-pressed...</div>
+//     <Choice>...buttons with aria-pressed...</Choice>
 //   </Field>
 export default function Field({ label, required, hint, group, children }) {
   const id = useId();

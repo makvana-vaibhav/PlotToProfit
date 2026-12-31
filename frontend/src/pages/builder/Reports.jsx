@@ -8,7 +8,9 @@ import { num, plural, showDate, tidy, today } from "../../lib/format.js";
 import { isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import CashStatement, { CASH_LINES } from "../../components/CashStatement.jsx";
+import { COST_GROUPS } from "../../components/CostSplit.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
+import RankBars from "../../components/RankBars.jsx";
 import Status from "../../components/Status.jsx";
 import Tabs from "../../components/Tabs.jsx";
 
@@ -18,10 +20,12 @@ import Tabs from "../../components/Tabs.jsx";
 //   filters  - which filters it uses: "project" (needProject = one project must be picked), "dates"
 //   columns  - label, value(row), and type: "money" (₹ in the heading, added up in the total row),
 //              "count" (added up), "date", or plain text. A column with keep: true is never added up.
+//   chart    - (optional) the main figure of each row drawn as bars above the table
 const REPORTS = [
   {
     key: "project-cost", name: "Project cost", builderOnly: true, path: "/reports/project-cost", filters: ["project"],
     text: "What each project cost, split into land, materials, labour and other, and what it sold for.",
+    chart: (rows) => <CostBars rows={rows} />,
     columns: [
       { label: "Project", value: (r) => r.projectName },
       { label: "Land", value: (r) => r.landCost, type: "money" },
@@ -59,6 +63,7 @@ const REPORTS = [
   {
     key: "materials", name: "Materials bought", path: "/reports/materials", filters: ["project", "dates"],
     text: "How much of each material was bought, at what average rate, and for how much.",
+    chart: (rows) => <RankBars rows={rows} name={(r) => r.materialName} value={(r) => r.totalAmount} most={10} />,
     columns: [
       { label: "Material", value: (r) => r.materialName },
       { label: "Measured in", value: (r) => r.measureUnit },
@@ -73,6 +78,7 @@ const REPORTS = [
   {
     key: "worker-dues", name: "Worker dues", path: "/reports/worker-dues", filters: ["dates"],
     text: "Days worked, earned and paid on the dates picked, and what each worker is owed now.",
+    chart: (rows) => <RankBars rows={rows} name={(r) => r.fullName} value={(r) => r.balance} most={10} />,
     columns: [
       { label: "Worker", value: (r) => r.fullName },
       { label: "Skill", value: (r) => r.skill },
@@ -88,6 +94,7 @@ const REPORTS = [
   {
     key: "buyer-dues", name: "Buyer dues", path: "/reports/buyer-dues", filters: ["project"],
     text: "Every sale with what the buyer has paid and still owes.",
+    chart: (rows) => <RankBars rows={rows} name={(r) => `${r.unitNumber}, ${r.buyerName}`} value={(r) => r.balance} most={10} />,
     columns: [
       { label: "Unit", value: (r) => r.unitNumber },
       { label: "Project", value: (r) => r.projectName },
@@ -176,7 +183,7 @@ export default function Reports() {
 
       <Tabs tabs={mine.map((r) => r.name)} value={report.name}
         onChange={(name) => setFilter("report", mine.find((r) => r.name === name).key)} />
-      <p className="muted" style={{ marginTop: -6 }}>
+      <p className="muted lead-text">
         <span className="no-print">{report.text} </span>{soFar && `Profit so far is ${SO_FAR_NOTE}.`}
       </p>
 
@@ -209,7 +216,9 @@ export default function Reports() {
       ) : !rows ? <Status loading={(loading || !projects) && !projectsError} error={error || projectsError} /> : report.statement ? (
         <div className="card narrow"><CashStatement cash={data.cash} /></div>
       ) : (
-        <div className="table-wrap report-table">
+        <>
+        {rows.length > 1 && report.chart && <div className="report-chart">{report.chart(rows)}</div>}
+        <div className={"table-wrap report-table " + report.key}>
           <table>
             <thead><tr>{report.columns.map((c) => <th key={c.label} className={isNumber(c) ? "right" : ""}>{heading(c)}</th>)}</tr></thead>
             <tbody>
@@ -235,7 +244,26 @@ export default function Reports() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
+  );
+}
+
+// The cost of every project as one bar on one scale, split into its four groups
+function CostBars({ rows }) {
+  const largest = Math.max(...rows.map((r) => r.totalCost), 1);
+  return (
+    <div className="cost-bars">
+      {rows.map((r) => (
+        <div key={r.projectId}>
+          <span>{r.projectName}</span>
+          <div className="bar" style={{ width: `${(r.totalCost / largest) * 100}%` }} aria-hidden="true">
+            {COST_GROUPS.filter((g) => r[g.key] > 0).map((g) => <span key={g.key} className={g.className} style={{ flexGrow: r[g.key] }} />)}
+          </div>
+        </div>
+      ))}
+      <p className="money-key">{COST_GROUPS.map((g) => <span key={g.key}><i className={"split-key " + g.className} aria-hidden="true" />{g.name}</span>)}</p>
+    </div>
   );
 }

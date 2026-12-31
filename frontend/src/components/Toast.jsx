@@ -18,8 +18,10 @@ export function ToastProvider({ children }) {
     if (!isError) setTimeout(() => close(id), 3500);
   }, []);
 
+  // First it slides away (.leaving in styles.css), then it is taken off the list
   function close(id) {
-    setMessages((list) => list.filter((m) => m.id !== id));
+    setMessages((list) => list.map((m) => (m.id === id ? { ...m, leaving: true } : m)));
+    setTimeout(() => setMessages((list) => list.filter((m) => m.id !== id)), 220);
   }
 
   return (
@@ -28,7 +30,7 @@ export function ToastProvider({ children }) {
       {/* Screen readers read new messages out loud: errors at once (alert), others politely (status) */}
       <div className="toasts">
         {messages.map((m) => (
-          <div key={m.id} className={"toast" + (m.isError ? " error" : "")} role={m.isError ? "alert" : "status"}>
+          <div key={m.id} className={"toast" + (m.isError ? " error" : "") + (m.leaving ? " leaving" : "")} role={m.isError ? "alert" : "status"}>
             {m.isError ? <CircleAlert size={18} aria-hidden="true" /> : <CircleCheck size={18} aria-hidden="true" />}
             {m.text}
             {m.isError && (

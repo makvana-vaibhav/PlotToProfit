@@ -9,8 +9,8 @@ import { inArea } from "../lib/session.js";
 export default function TodoList({ items, done }) {
   if (items.length === 0) return <p className="all-done"><CircleCheck size={18} aria-hidden="true" />{done}</p>;
   return items.map((item) => (
-    <Link key={item.title} to={item.to} className="list-item todo">
-      <span className={"icon-tile small-tile" + (item.urgent ? " urgent" : "")}><item.icon size={17} aria-hidden="true" /></span>
+    <Link key={item.title} to={item.to} className={"list-item todo" + (item.urgent ? " urgent" : "")}>
+      <item.icon size={20} aria-hidden="true" />
       <div><b>{item.title}</b><div className="muted small">{item.text}</div></div>
       <ChevronRight className="chevron" size={17} aria-hidden="true" />
     </Link>

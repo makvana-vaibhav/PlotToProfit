@@ -242,11 +242,12 @@ function bestSplit({ list, ground, split }, length, depth, corePlace, coreWidth,
 
   const tryOrder = (order, bias) => {
     const n = order.length;
+    // Somebody has to look out on the road: a front row without any unit only wins when nothing else fits
     for (let k = 0; k <= n; k++) {
       if (Math.abs(k - n / 2) > 3 && k !== n) continue;
       const back = order.slice(k);
       const middle = Math.round(back.length * corePlace);
-      for (let j = Math.max(0, middle - 2); j <= Math.min(back.length, middle + 2); j++) attempt(order.slice(0, k), back.slice(0, j), back.slice(j), bias);
+      for (let j = Math.max(0, middle - 2); j <= Math.min(back.length, middle + 2); j++) attempt(order.slice(0, k), back.slice(0, j), back.slice(j), k ? bias : bias + 60);
     }
   };
   tryOrder(list, 0);

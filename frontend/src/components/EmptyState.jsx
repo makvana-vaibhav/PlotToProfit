@@ -3,7 +3,7 @@
 export default function EmptyState({ icon: Icon, title, text, action }) {
   return (
     <div className="empty-state">
-      {Icon && <span className="icon-tile"><Icon size={20} aria-hidden="true" /></span>}
+      {Icon && <Icon size={30} strokeWidth={1.5} aria-hidden="true" />}
       <b>{title}</b>
       {text && <span>{text}</span>}
       {action}

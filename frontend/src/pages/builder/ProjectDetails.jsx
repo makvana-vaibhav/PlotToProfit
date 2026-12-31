@@ -8,6 +8,7 @@ import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { ApprovalPanel } from "../../components/ApprovalList.jsx";
 import Badge from "../../components/Badge.jsx";
+import Choice from "../../components/Choice.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Modal from "../../components/Modal.jsx";
 import Papers from "../../components/Papers.jsx";
@@ -80,7 +81,7 @@ export default function ProjectDetails() {
         {builder && (
           <>
             <button type="button" className="btn btn-light" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" />Edit</button>
-            {/* Light on the overview of a new project, where the next step has the brick button */}
+            {/* Light on the overview of a new project, where the next step has the cobalt button */}
             <Link className={"btn" + (project.unitCount === 0 ? " btn-light" : "")} to={addBuilding}><Plus size={16} aria-hidden="true" />Add building</Link>
           </>
         )}
@@ -89,9 +90,9 @@ export default function ProjectDetails() {
       <Tabs tabs={TABS.map((t) => t.name)} value={tab.name} onChange={(name) => open(TABS.find((t) => t.name === name).parts[0].key)}
         counts={{ Buildings: buildings.length, Sales: sales.length }} />
       {tab.parts.length > 1 && (
-        <div className="choice sub-tabs" role="group" aria-label={tab.name}>
+        <Choice view className="sub-tabs" label={tab.name}>
           {tab.parts.map((p) => <button key={p.key} type="button" aria-pressed={p === part} onClick={() => open(p.key)}>{p.name}</button>)}
-        </div>
+        </Choice>
       )}
 
       {part.key === "overview" && <Overview data={data} />}
@@ -104,6 +105,7 @@ export default function ProjectDetails() {
       {part.key === "approvals" && (
         <div className="card narrow">
           <h3>Government approvals <span className="muted small">{project.approvalsApproved} of {project.approvalsTotal} approved</span></h3>
+          {project.approvalsTotal > 0 && <div className="floors" style={{ marginBottom: 14 }} aria-hidden="true">{Array.from({ length: project.approvalsTotal }, (_, i) => <i key={i} className={i < project.approvalsApproved ? "built" : ""} />)}</div>}
           <ApprovalPanel projectId={project.projectId} onChanged={reload} />
         </div>
       )}

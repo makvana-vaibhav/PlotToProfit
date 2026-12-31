@@ -76,7 +76,7 @@ export default function Projects() {
           </div>
 
           <div className="table-wrap">
-            <table>
+            <table className="stack">
               <thead><tr>
                 <th>Project</th><th>Land</th><th>Status</th><th className="right">Units</th><th className="right">Approvals</th>
                 {builder && <><th className="right">Total cost (₹)</th><th className="right">Received (₹)</th><th className="right">{profitName(rows)} (₹)</th></>}
@@ -85,19 +85,19 @@ export default function Projects() {
                 {rows.length === 0 && <tr><td colSpan={columns} className="empty">No project matches. Clear the search or the status.</td></tr>}
                 {rows.map((p) => (
                   <tr key={p.projectId} {...clickableRow(() => navigate(inArea("/projects/" + p.projectId)))} tabIndex={-1}>
-                    <td>
+                    <td className="t-main">
                       <Link className="row-link" to={inArea("/projects/" + p.projectId)} onClick={(e) => e.stopPropagation()}>{p.projectName}</Link>
                       <div className="muted small">{[p.projectType, p.location].filter(Boolean).join(", ")}</div>
                     </td>
-                    <td>{p.landName}<div className="muted small">{sqyd(p.landAreaUsedSqYd)}</div></td>
+                    <td className="t-hide">{p.landName}<div className="muted small">{sqyd(p.landAreaUsedSqYd)}</div></td>
                     <td><Badge text={p.status} /></td>
-                    <td className="right nowrap">{p.unitCount}<div className="muted small">{p.unitCount > 0 ? `${p.availableCount} to sell` : "none yet"}</div></td>
-                    <td className="right nowrap">{p.approvalsApproved} of {p.approvalsTotal}</td>
+                    <td className="right nowrap t-hide">{p.unitCount}<div className="muted small">{p.unitCount > 0 ? `${p.availableCount} to sell` : "none yet"}</div></td>
+                    <td className="right nowrap t-hide">{p.approvalsApproved} of {p.approvalsTotal}</td>
                     {builder && (
                       <>
-                        <td className="right">{num(tidy(p.cost?.totalCost))}</td>
-                        <td className="right green-text">{num(tidy(p.cost?.received))}</td>
-                        <td className={"right " + (p.cost?.profit < 0 ? "red-text" : p.cost?.profit > 0 ? "green-text" : "")}>{num(tidy(p.cost?.profit))}</td>
+                        <td className="right t-hide">{num(tidy(p.cost?.totalCost))}</td>
+                        <td className="right green-text t-hide">{num(tidy(p.cost?.received))}</td>
+                        <td className={"right t-amount " + (p.cost?.profit < 0 ? "red-text" : p.cost?.profit > 0 ? "green-text" : "")}>{num(tidy(p.cost?.profit))}</td>
                       </>
                     )}
                   </tr>
@@ -105,13 +105,13 @@ export default function Projects() {
                 {rows.length > 1 && (
                   <tr className="total">
                     <td colSpan="3">Total, {plural(rows.length, "project")}</td>
-                    <td className="right">{sum((p) => p.unitCount)}</td>
-                    <td className="right">{sum((p) => p.approvalsApproved)} of {sum((p) => p.approvalsTotal)}</td>
+                    <td className="right t-hide">{sum((p) => p.unitCount)}</td>
+                    <td className="right t-hide">{sum((p) => p.approvalsApproved)} of {sum((p) => p.approvalsTotal)}</td>
                     {builder && (
                       <>
-                        <td className="right">{num(tidy(sum((p) => p.cost?.totalCost)))}</td>
-                        <td className="right">{num(tidy(sum((p) => p.cost?.received)))}</td>
-                        <td className="right">{num(tidy(sum((p) => p.cost?.profit)))}</td>
+                        <td className="right t-hide">{num(tidy(sum((p) => p.cost?.totalCost)))}</td>
+                        <td className="right t-hide">{num(tidy(sum((p) => p.cost?.received)))}</td>
+                        <td className="right t-amount">{num(tidy(sum((p) => p.cost?.profit)))}</td>
                       </>
                     )}
                   </tr>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { get } from "../lib/api.js";
 import { useLoad } from "../lib/useLoad.js";
+import Choice from "./Choice.jsx";
 import Field from "./Field.jsx";
 
 // Says what a purchase or an expense was for: the whole project, one building, or one unit.
@@ -30,11 +31,11 @@ export default function CostFor({ projectId, buildingId, unitId, onChange }) {
         building: "Shared by the units of that building only, like a lift",
         unit: "Counted for that one unit, like its tiles"
       }[kind]}>
-        <div className="choice">
+        <Choice>
           <button type="button" aria-pressed={kind === "project"} onClick={() => pickKind("project")}>Whole project</button>
           <button type="button" aria-pressed={kind === "building"} onClick={() => pickKind("building")} disabled={buildings.length === 0}>One building</button>
           <button type="button" aria-pressed={kind === "unit"} onClick={() => pickKind("unit")} disabled={units.length === 0}>One unit</button>
-        </div>
+        </Choice>
       </Field>
       {kind === "building" && (
         <Field label="Which building" required>

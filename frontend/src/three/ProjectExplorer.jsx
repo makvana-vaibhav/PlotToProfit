@@ -98,7 +98,7 @@ export default function ProjectExplorer({ project, buildings = [], units = [], u
   return (
     <section className={`d3-view ${mode}`} aria-label={`${project?.projectName || "Project"}, drawings`}>
       <div className="d3-bar">
-        <div className="d3-switch" role="group" aria-label="Kind of drawing">
+        <div className="d3-switch" role="group" aria-label="Kind of drawing" style={{ "--i": MODES.findIndex(([key]) => key === mode) }}>
           {MODES.map(([key, name]) => <button key={key} type="button" aria-pressed={mode === key} onClick={() => changeMode(key)} disabled={noBuildings && key === "plan"}>{name}</button>)}
         </div>
         {buildings.length > 1 && (
@@ -112,7 +112,7 @@ export default function ProjectExplorer({ project, buildings = [], units = [], u
         {units.length > 0 && (
           <label className="d3-pick">Unit
             <select name="unit" value={selected ?? ""} onChange={(e) => choose(e.target.value === "" ? null : unitKey(units.find((u) => String(unitKey(u)) === e.target.value)))}>
-              <option value="">Choose a unit…</option>
+              <option value="">Choose a unit</option>
               {buildings.map((b) => (
                 <optgroup key={b.buildingId} label={b.buildingName}>
                   {units.filter((u) => u.buildingId === b.buildingId).map((u) => <option key={unitKey(u)} value={unitKey(u)}>{u.unitNumber}, {(u.status || "Available").toLowerCase()}</option>)}
@@ -207,7 +207,7 @@ function Details({ panelRef, unit, soFar, building, unitPath, onClose, onPlan })
         <Badge text={status} />
         <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={18} aria-hidden="true" /></button>
       </div>
-      <dl>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      <dl>{facts.map(([name, value]) => <div key={name} className={name === "Building" ? "d3-fact-building" : undefined}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       {(amounts.length > 0 || has(unit.profit)) && (
         <dl className="d3-money">
           {amounts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{money(value)}</dd></div>)}

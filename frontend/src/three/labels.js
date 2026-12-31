@@ -13,8 +13,11 @@ export function createLabels(box) {
   box.append(layer);
   const pool = [];
 
-  // list: [{ text, x, y, z, kind, first, room }]. `first`: the lower, the more important.
+  // list: [{ text, x, y, z, kind, first, room }]. `kind`: one or more words, "unit Sold" gets the classes is-unit is-Sold.
+  // `first`: the lower, the more important.
   // beside: -1 or 1 puts the text to the left or right of its point instead of over it.
+  // above: stands on its point, like a pin (three.css draws the tip).
+  // upright: read from below to above. fade: 0 to 1. low: hidden when it is lower in the picture than this.
   // room: { x, y, z } a vector along the wall; the label needs its length on the screen.
   function update(list, camera, width, height) {
     const taken = [];
@@ -25,7 +28,8 @@ export function createLabels(box) {
     const shown = [];
     for (const label of [...list].sort((a, b) => a.first - b.first)) {
       const p = project(label.x, label.y, label.z);
-      if (p.behind) continue;
+      if (p.behind || p.y > label.low - 12) continue;
+      if (label.above) p.y -= 22;
       const w = label.text.length * (label.big ? 8.2 : 6.7) + 12, h = label.big ? 24 : 19;
       if (label.room) {
         const q = project(label.x + label.room.x, label.y + (label.room.y || 0), label.z + label.room.z);
@@ -36,7 +40,7 @@ export function createLabels(box) {
       if (rect[0] < 0 || rect[2] > width || rect[1] < 0 || rect[3] > height) continue; // half a word is no use
       if (!label.always && taken.some((t) => rect[0] < t[2] && rect[2] > t[0] && rect[1] < t[3] && rect[3] > t[1])) continue;
       taken.push(rect);
-      shown.push({ label, x: p.x, y: p.y });
+      shown.push({ label, x: p.x, y: p.y, fade: label.fade ?? 1 });
       if (shown.length > 90) break;
     }
     while (pool.length < shown.length) { const span = document.createElement("span"); layer.append(span); pool.push({ span, text: null, kind: null }); }
@@ -45,8 +49,9 @@ export function createLabels(box) {
       if (!s) { if (item.text !== null) { item.span.hidden = true; item.text = null; } return; }
       if (item.text === null) item.span.hidden = false;
       if (item.text !== s.label.text) { item.span.textContent = s.label.text; item.text = s.label.text; }
-      if (item.kind !== s.label.kind) { item.span.className = "d3-label " + s.label.kind; item.kind = s.label.kind; }
-      item.span.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px) translate(-50%, -50%)`;
+      if (item.kind !== s.label.kind) { item.span.className = "d3-label " + s.label.kind.split(" ").map((k) => "is-" + k).join(" "); item.kind = s.label.kind; }
+      item.span.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px) translate(-50%, -50%)${s.label.upright ? " rotate(-90deg)" : ""}`;
+      if (item.fade !== s.fade) { item.span.style.opacity = s.fade === 1 ? "" : s.fade; item.fade = s.fade; }
     });
   }
 

@@ -3,7 +3,6 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { CircleAlert } from "lucide-react";
 import { post } from "../lib/api.js";
 import { getUser, homePath } from "../lib/session.js";
-import AuthLayout from "../components/AuthLayout.jsx";
 import CodeField from "../components/CodeField.jsx";
 import Field from "../components/Field.jsx";
 import PasswordField from "../components/PasswordField.jsx";
@@ -56,7 +55,7 @@ export default function ForgotPassword() {
 
   if (sent) {
     return (
-      <AuthLayout>
+      <>
         <h1>Check your email</h1>
         <p className="muted">If <b className="break">{email}</b> has an account, we sent a code to it.</p>
 
@@ -69,12 +68,12 @@ export default function ForgotPassword() {
           <button className="btn btn-block" disabled={busy}>{busy ? "Saving…" : "Set new password"}</button>
         </form>
         <p className="login-other">Wrong email? <button type="button" className="btn-link" onClick={() => { setSent(false); setError(""); }}>Change it</button></p>
-      </AuthLayout>
+      </>
     );
   }
 
   return (
-    <AuthLayout>
+    <>
       <h1>Forgot your password?</h1>
       <p className="muted">We'll email you a code to set a new one.</p>
 
@@ -89,6 +88,6 @@ export default function ForgotPassword() {
       </form>
       <p className="login-other"><Link to="/login">Back to log in</Link></p>
       <p className="login-other muted small">Supervisor without an email? Your builder can set a new password for you.</p>
-    </AuthLayout>
+    </>
   );
 }

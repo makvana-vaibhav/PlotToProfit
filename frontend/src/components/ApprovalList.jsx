@@ -8,6 +8,7 @@ import { inArea, isBuilder } from "../lib/session.js";
 import { useLoad } from "../lib/useLoad.js";
 import { useToast } from "./Toast.jsx";
 import Badge from "./Badge.jsx";
+import Choice from "./Choice.jsx";
 import Field from "./Field.jsx";
 import FormError from "./FormError.jsx";
 import Modal from "./Modal.jsx";
@@ -154,11 +155,11 @@ function ApprovalForm({ approval, owner, onSaved, onCancel }) {
         </Field>
       )}
       <Field label="Where does it stand?" group>
-        <div className="choice">
+        <Choice>
           {APPROVAL_STATUSES.map((s) => (
             <button key={s} type="button" aria-pressed={form.status === s} onClick={() => pickStatus(s)}>{s}</button>
           ))}
-        </div>
+        </Choice>
       </Field>
       <div className="form-grid">
         <Field label="Office" hint={applied ? undefined : "Who gives it, for example the municipal corporation"}>

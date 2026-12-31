@@ -9,6 +9,7 @@ import { useLoad } from "../../lib/useLoad.js";
 import { useToast } from "../../components/Toast.jsx";
 import Badge from "../../components/Badge.jsx";
 import Modal from "../../components/Modal.jsx";
+import MoreRows from "../../components/MoreRows.jsx";
 import PayForm from "../../components/PayForm.jsx";
 import StatTile from "../../components/StatTile.jsx";
 import Status from "../../components/Status.jsx";
@@ -27,6 +28,7 @@ export default function WorkerDetails() {
   const setTab = (value) => setFilter("tab", value);
   const [editing, setEditing] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [leaving, setLeaving] = useState(null); // the payment that was just deleted, fading out
 
   const { data, loading, error, reload } = useLoad(async () => {
     const [worker, attendance, payments] = await Promise.all([
@@ -47,7 +49,8 @@ export default function WorkerDetails() {
     try {
       await del("/worker-payments/" + p.paymentId);
       toast("Payment deleted.");
-      reload();
+      setLeaving(p.paymentId);
+      setTimeout(reload, 180);
     } catch (err) {
       toast(err.message, true);
     }
@@ -71,27 +74,27 @@ export default function WorkerDetails() {
       </div>
 
       <div className="kpis">
+        <StatTile label="Balance" value={worker.balance} tone={worker.balance > 0 ? "red" : undefined} lead
+          note={worker.balance > 0 ? "still owed to the worker" : worker.balance < 0 ? "paid ahead (advance)" : "settled"} />
         <StatTile label="Earned" value={worker.earned} note={`${num(days)} ${days === 1 ? "day" : "days"} worked`} />
         <StatTile label="Paid" value={worker.paid} note={plural(payments.length, "payment")} />
-        <StatTile label="Balance" value={worker.balance} tone={worker.balance > 0 ? "red" : undefined} closing
-          note={worker.balance > 0 ? "still owed to the worker" : worker.balance < 0 ? "paid ahead (advance)" : "settled"} />
       </div>
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} counts={{ Attendance: attendance.length, Payments: payments.length }} />
 
       {tab === "Attendance" && (
         <div className="table-wrap">
-          <table>
+          <table className="stack">
             <thead><tr><th>Date</th><th>Project</th><th>Status</th><th className="right">Day's wage (₹)</th><th className="right">Earned (₹)</th></tr></thead>
             <tbody>
               {attendance.length === 0 && <tr><td colSpan="5" className="empty">No day marked yet.</td></tr>}
-              {attendance.map((a) => (
+              <MoreRows rows={attendance} columns={5}>{(a) => (
                 <tr key={a.attendanceId}>
-                  <td className="nowrap">{showDate(a.attendanceDate)}</td><td>{a.projectName}</td><td><Badge text={a.status} /></td>
-                  <td className="right">{num(a.dailyWage)}</td><td className="right">{num(a.wageEarned)}</td>
+                  <td className="nowrap t-main">{showDate(a.attendanceDate)}</td><td>{a.projectName}</td><td><Badge text={a.status} /></td>
+                  <td className="right t-hide">{num(a.dailyWage)}</td><td className="right t-amount">{num(a.wageEarned)}</td>
                 </tr>
-              ))}
-              {attendance.length > 0 && <tr className="total"><td colSpan="4">Total earned</td><td className="right">{num(worker.earned)}</td></tr>}
+              )}</MoreRows>
+              {attendance.length > 0 && <tr className="total"><td colSpan="4">Total earned</td><td className="right t-amount">{num(worker.earned)}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -99,18 +102,18 @@ export default function WorkerDetails() {
 
       {tab === "Payments" && (
         <div className="table-wrap">
-          <table>
+          <table className="stack">
             <thead><tr><th>Date</th><th>Kind</th><th>Notes</th><th className="right">Amount (₹)</th><th><span className="visually-hidden">Delete</span></th></tr></thead>
             <tbody>
               {payments.length === 0 && <tr><td colSpan="5" className="empty">Nothing paid yet.</td></tr>}
-              {payments.map((p) => (
-                <tr key={p.paymentId}>
-                  <td className="nowrap">{showDate(p.paymentDate)}</td><td><Badge text={p.paymentType} /></td>
-                  <td>{p.notes || <span className="muted">—</span>}</td><td className="right">{num(p.amount)}</td>
-                  <td className="right">{builder && <button className="icon-btn" onClick={() => deletePayment(p)} aria-label={`Delete the payment of ${money(p.amount)}`}><Trash2 size={16} aria-hidden="true" /></button>}</td>
+              <MoreRows rows={payments} columns={5}>{(p) => (
+                <tr key={p.paymentId} className={p.paymentId === leaving ? "leaving" : ""}>
+                  <td className="nowrap t-main">{showDate(p.paymentDate)}</td><td><Badge text={p.paymentType} /></td>
+                  <td className={p.notes ? "" : "t-hide"}>{p.notes || <span className="muted">—</span>}</td><td className="right t-amount">{num(p.amount)}</td>
+                  <td className="right t-side">{builder && <button className="icon-btn" onClick={() => deletePayment(p)} aria-label={`Delete the payment of ${money(p.amount)}`}><Trash2 size={16} aria-hidden="true" /></button>}</td>
                 </tr>
-              ))}
-              {payments.length > 0 && <tr className="total"><td colSpan="3">Total paid</td><td className="right">{num(worker.paid)}</td><td /></tr>}
+              )}</MoreRows>
+              {payments.length > 0 && <tr className="total"><td colSpan="3">Total paid</td><td className="right t-amount">{num(worker.paid)}</td><td className="t-hide" /></tr>}
             </tbody>
           </table>
         </div>

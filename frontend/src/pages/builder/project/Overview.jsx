@@ -1,10 +1,9 @@
 import { Link } from "react-router-dom";
-import { Box } from "lucide-react";
 import { profitName, SO_FAR_NOTE, stillBuilding } from "../../../lib/costs.js";
 import { inWords, money, plural, sqft, sqyd, tidy } from "../../../lib/format.js";
 import { inArea, isBuilder } from "../../../lib/session.js";
+import BlueprintCard from "../../../components/BlueprintCard.jsx";
 import CostSplit from "../../../components/CostSplit.jsx";
-import Elevation from "../../../components/Elevation.jsx";
 import StatTile from "../../../components/StatTile.jsx";
 import NextSteps from "./NextSteps.jsx";
 
@@ -22,28 +21,19 @@ export default function Overview({ data }) {
       {builder && <NextSteps project={project} hasCosts={hasCosts} hasSales={sales.length > 0} />}
 
       <div className="kpis">
+        {builder ? (
+          <StatTile label={profitName([project], "Profit on units sold")} value={cost.profit} tone={cost.profit < 0 ? "red" : "green"} lead
+            note={stillBuilding(project) ? SO_FAR_NOTE : `sale price − cost of those units (${money(tidy(cost.costOfUnitsSold))})`} />
+        ) : (
+          <StatTile label="Buyers still owe" value={owed} tone={owed > 0 ? "red" : undefined} lead note={plural(sales.filter((s) => s.balance > 0).length, "buyer")} />
+        )}
         <StatTile label="Total cost" value={cost.totalCost}
           note={cost.costPerSqFt ? `${money(Math.round(cost.costPerSqFt))} per sq ft built` : inWords(cost.totalCost) || "land and everything after it"} />
         <StatTile label="Sales value" value={salesValue} note={`${plural(sales.length, "unit")} booked or sold`} />
         <StatTile label="Received" value={received} tone="green" note={owed > 0 ? `${money(owed)} still to come` : "nothing due from buyers"} />
-        {builder ? (
-          <StatTile label={profitName([project], "Profit on units sold")} value={cost.profit} tone={cost.profit < 0 ? "red" : "green"} closing
-            note={stillBuilding(project) ? SO_FAR_NOTE : `sale price − cost of those units (${money(tidy(cost.costOfUnitsSold))})`} />
-        ) : (
-          <StatTile label="Buyers still owe" value={owed} tone={owed > 0 ? "red" : undefined} closing note={plural(sales.filter((s) => s.balance > 0).length, "buyer")} />
-        )}
       </div>
 
-      {buildings.length > 0 && (
-        <Link to="?tab=3d" className="blueprint-card">
-          <div>
-            <b>See {project.projectName} in 3D</b>
-            <span>Turn it around, open a floor, or switch to the blueprint.</span>
-            <span className="open"><Box size={16} aria-hidden="true" />Open the 3D view</span>
-          </div>
-          <Elevation buildings={buildings} units={units} />
-        </Link>
-      )}
+      {buildings.length > 0 && <BlueprintCard name={project.projectName} to="?tab=3d" buildings={buildings} units={units} />}
 
       <div className="two-col">
         <div className="card">

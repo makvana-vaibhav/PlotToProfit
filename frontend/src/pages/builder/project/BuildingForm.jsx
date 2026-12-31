@@ -3,6 +3,7 @@ import { Trash2 } from "lucide-react";
 import { del, put } from "../../../lib/api.js";
 import { BUILDING_STATUSES, BUILDING_TYPES, MAX_FLOORS } from "../../../lib/building.js";
 import { useToast } from "../../../components/Toast.jsx";
+import Choice from "../../../components/Choice.jsx";
 import Field from "../../../components/Field.jsx";
 import FormError from "../../../components/FormError.jsx";
 import MoreFields from "../../../components/MoreFields.jsx";
@@ -60,9 +61,9 @@ export default function BuildingForm({ building, onSaved, onCancel }) {
   return (
     <form className="m-form" onSubmit={handleSubmit}>
       <Field label="Status" group>
-        <div className="choice">
+        <Choice>
           {BUILDING_STATUSES.map((s) => <button key={s} type="button" aria-pressed={form.status === s} onClick={() => pickStatus(s)}>{s}</button>)}
-        </div>
+        </Choice>
       </Field>
       <Field label={word === "floors" ? "Floors built" : "Storeys built"} group hint={`of ${form.floorCount} ${word}. In 3D, the rest is drawn as an outline.`}>
         <Stepper id="floorsBuilt" label="Floors built" value={form.floorsBuilt} min={0} max={Number(form.floorCount) || 0} onChange={setBuilt} />
@@ -73,9 +74,9 @@ export default function BuildingForm({ building, onSaved, onCancel }) {
           <input name="buildingName" value={form.buildingName} onChange={(e) => change({ buildingName: e.target.value })} maxLength={50} required autoComplete="off" />
         </Field>
         <Field label="Type" group hint={building.unitCount > 0 ? "A building with units can't change between row houses and a block" : undefined}>
-          <div className="choice">
+          <Choice>
             {BUILDING_TYPES.map((t) => <button key={t} type="button" aria-pressed={form.buildingType === t} disabled={fixedType(t)} onClick={() => change({ buildingType: t })}>{t}</button>)}
-          </div>
+          </Choice>
         </Field>
         <Field label={word === "floors" ? "Number of floors" : "Storeys of each house"} group hint="Count the ground floor too">
           <Stepper id="floorCount" label="Number of floors" value={form.floorCount} min={1} max={MAX_FLOORS} onChange={(floorCount) => change({ floorCount })} />

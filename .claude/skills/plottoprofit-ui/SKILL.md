@@ -1,206 +1,152 @@
 ---
 name: plottoprofit-ui
-description: PlotToProfit's own design system and page patterns for the React frontend (frontend/src). Use whenever adding or changing a page, component or style in PlotToProfit, so new screens match the approved "brick and ledger" look - colours, Anek Latin type, side menu, money and ledger rules, the unit wall, tables, forms, phone layout and copy rules.
+description: PlotToProfit's own design system and page patterns for the React frontend (frontend/src). Use whenever adding or changing a page, component or style in PlotToProfit, so new screens match the approved "drawing set" look - white sheet on a blue-grey desk, cobalt and marigold, Mona Sans, blueprint drawings, the solid/outline rule, charts, money rules, tables, forms, motion, phone layout and copy rules.
 ---
 
 # PlotToProfit UI
 
 PlotToProfit is used by an Indian **builder** (mostly on a computer, reading money), their **accountant**
-(on a computer, entering bills) and their site **supervisors** (on phones, outdoors, one thumb, often in sunlight). Every screen works on a computer,
-a tablet and a phone. The look is **"brick and ledger"**: a builder's account book (khata) - warm paper,
-blue-black ink, one fired-brick accent, green ink for money in, red ink for money owed - and one bold
-element, a project's units drawn as a **brick wall** that fills in as units are booked and sold.
+(on a computer, entering bills) and their site **supervisors** (on phones, outdoors, one thumb, often in sunlight).
+Every screen works on a computer, a tablet and a phone.
 
-All styles live in one file, `frontend/src/styles.css`. Pages use its class names; avoid inline styles
-except for one-off spacing. Keep code simple and commented: this is a college project the author must
-be able to read and explain.
+The look is **"the drawing set"**: an architect's sheets. The page is one white sheet lying on a cool blue-grey
+desk; the menu is on the desk and the open page has an index tab joined to the sheet. The one bold thing is the
+**building drawn from the builder's own units** on blueprint blue. Everything around it is quiet, spacious and
+aligned to one left edge.
+
+All styles live in one file, `frontend/src/styles.css` (the landing page and `src/three/` have their own). Pages use
+its class names; avoid inline styles except for one-off spacing. Keep code simple and commented: this is a college
+project the author must be able to read and explain.
+
+## The one rule: solid or outline
+
+**Solid = done or real. Outline or dashed = still to come.** It holds in every drawing, bar and status mark:
+
+- a unit: outline = available, marigold = booked, cobalt = sold;
+- a floor: solid line = built, dashed = still to build;
+- money: solid = received, dashed = still to come; land: solid = used, dashed = left;
+- a status (`Badge`): empty box = not started, half = on its way, full = done.
 
 ## Tokens (CSS variables in styles.css)
 
 | Role | Variable | Value |
 |---|---|---|
-| Page background (paper) | `--paper` | `#f4f2ee` |
-| Panels, inputs | `--sheet` | `#fffefb` |
-| Table headers, hovered rows, quiet boxes | `--sheet-2` | `#f8f6f1` |
-| Borders / input borders | `--rule` / `--rule-strong` | `#e6e1d8` / `#cfc7ba` |
-| Text, dark panels | `--ink` | `#1f2633` (blue-black) |
-| Secondary text / hints | `--pencil` / `--faint` | `#5b6270` / `#8b909a` |
-| The one accent | `--brick` (+ `-hover`, `-soft`) | `#a44a2a` |
-| Money in, profit, present | `--green` + `-soft` | `#1e6b45` |
-| Money owed, loss, absent | `--red` + `-soft` | `#b4232f` |
-| Booked, half day, advance | `--ochre` + `-soft` | `#8a5a00` |
-| Completed, wage | `--blue` + `-soft` | `#2d5596` |
-| Unit wall | `--wall-empty` / `--wall-booked` / `--wall-sold` | sheet / `#e8b04b` / brick |
+| Behind the menu / the sheet / quiet panels on it | `--desk` / `--sheet` / `--paper` | `#e6ebf5` / `#ffffff` / `#f3f5f9` |
+| Thin lines / input borders, outlines | `--rule` / `--rule-strong` | `#e1e6ef` / `#c3ccdb` |
+| Text / secondary / hints | `--ink` / `--pencil` / `--faint` | `#0f1e3d` / `#55617a` / `#626d84` |
+| The one accent (+ `-hover`, `-soft`) | `--accent` | `#1f4bd8` cobalt |
+| Booked, and the one highlight on blueprint blue | `--marigold` | `#f6b73c` |
+| Blueprint surface, its text and smaller text | `--print` / `--print-ink` / `--print-soft` | `#0d2a5c` / `#eaf1ff` / `#b3c4e6` |
+| Sold units on blueprint blue | `--print-sold` | `#6f9cff` |
+| Profit, received / owed, loss, absent | `--green` / `--red` | `#0f7a4d` / `#c22f3a` |
+| Something missing or running out | `--ochre` + `-soft` | `#8a5a00` |
 
-Radius: `--radius` 6px (buttons, inputs, bricks), `--radius-lg` 10px (panels), 99px for badges.
-Shadow (`--shadow`) only on things that float: popups and toasts. Panels use a 1px border, no shadow.
+Radius: 8 for controls and units, 14 for panels, 20 for the sheet, blueprint panels and popups.
+`--shadow` only on things that float (popups, toasts). Never a border and a shadow around every section.
+
+**Colour is rationed.** Cobalt: the **one** main button of a screen (`.btn`), the selected thing, sold units, money
+received in a bar. Every other button is `.btn-light`; deletes are `.btn-danger`. Green and red are money words, not
+decoration (`.green-text`, `.red-text`, a StatTile `tone`); a zero due is plain ink. No gradients, no glass blur.
+
+**Cost groups**, always in this order and colour: Land `.land` `#00919f`, Materials `.materials` `#d9662a`,
+Labour `.labour` `#6f5bd0`, Other `.other` `#7f8ba3` (grey on purpose). They were checked for colour blindness, and the
+amount is always written beside the bar.
 
 ## Type
 
-- One family: **Anek Latin Variable** (`@fontsource-variable/anek-latin/wdth.css`, loaded in `main.jsx`).
-  It has a real ₹ sign and a width axis.
-- Headings and big numbers are condensed: `font-stretch: var(--condensed)` (80%). h1 is 34px (30px on phones).
-- Body 15px; labels 13px in `--pencil`. Sentence case everywhere; **no ALL-CAPS labels**.
-- Every number that sits in a column uses `tabular-nums` (already on `table`, `.num`, `.kpi .value`,
-  `.figures b`, `.sum-list b`, `.panel-total b` and numeric inputs). Put `.num` on any other amount.
+One family, **Mona Sans Variable** (loaded in `main.jsx`): body 15px at 400, labels 500, buttons and names 600.
+Headings and big figures are wide (`font-stretch: var(--display)`, 112%), 650, tight. h1 is 40px (31 on phones), the
+main figure 46 (40). Numbers use the font's normal figures: its tabular ones have slashed zeros and are hard to read
+in rupees. Sentence case everywhere; no ALL-CAPS labels.
 
-## Colour is rationed
+## Money, dates and roles
 
-- **Brick** only for: the **one** main button of a screen (`.btn`), the selected menu item (ribbon in the
-  side menu, bar over the bottom tab), the active tab underline, the logo, and sold bricks in the wall.
-  Every other button is `.btn-light`; deletes are `.btn-danger`.
-- **Green and red are money words, not decoration.** Green = received, profit, paid. Red = still owed
-  (buyer dues, wages to pay), loss, absent. A zero due is plain ink, not red. Use `.green-text` / `.red-text`
-  or a StatTile `tone`.
-- **Cost groups** (the four parts of a cost, always in this order and colour, validated for colour
-  blindness): Land `.land` `#2d5596`, Materials `.materials` `#b8532e`, Labour `.labour` `#d49a1f`,
-  Other `.other` `#6b5ca5`. They appear only in the cost split bar and its `.split-key` swatches, and
-  the amounts are always written next to the bar (the colours alone never carry the number).
+- `money()` in `lib/format.js`: Indian grouping, `₹12,50,000`; paise only when there are any; negatives as `−₹5,000`.
+  Table cells use `num()` with the ₹ in the column header (`Amount (₹)`). `inWords()` gives "2.03 crore".
+- Dates show with `showDate()` (dd-mm-yyyy); send `toIsoDate()` / `today()` to the API. Counts use `plural(3, "unit")`,
+  areas `sqft()` / `sqyd()`, shares `percent()` (a tiny share reads "<1%").
+- Supervisor screens never show any amount, not even a "₹". Accountant screens never show the word "profit".
+  The API leaves those fields empty for that login anyway, and `tests/ui-smoke.mjs` checks both.
+- Profit and cost of a project that isn't Completed are only "so far": use `profitName()` and `SO_FAR_NOTE` from `lib/costs.js`.
 
-## The ledger rules
+## Frame
 
-- A final total is **closed with a double rule**, the way an accountant closes a column:
-  `tr.total` in tables (single rule above, double below), `.sum-list .total`, and a StatTile with `closing`
-  (used once per screen, for the figure that matters most, usually profit).
-- Money comes from `money()` in `lib/format.js`: Indian grouping, `₹12,50,000`; paise only when there are
-  any (`₹8,33,333.34`); negatives as `−₹5,000`. Table cells use `num()` with the ₹ in the column header
-  (`Amount (₹)`). `inWords()` gives "2.03 crore" for a note under a big figure.
-- Dates show as dd-mm-yyyy with `showDate()`; send `toIsoDate()` / `today()` to the API.
-  Counts use `plural(3, "unit")`; never build "1 units" by hand. Areas use `sqft()`; shares use `percent()`
-  (a tiny share reads "<1%", never "0%").
-
-## Layout
-
-One layout for every role: `components/AppLayout.jsx`, with the menus in `lib/menus.js` (`menuFor(role)`).
-The builder and the accountant **share pages**: link with `inArea("/projects/5")` from `lib/session.js`, never a
-fixed `/builder/...`, and hide the builder's own parts with `isBuilder()`.
-
-- **Computer**: a side menu (236px) with groups (Site costs, Labour, Selling, Settings), the user chip and
-  Log out at the bottom. The active item gets a brick ribbon on its left edge.
-- **Tablet and phone (≤960px)**: a top bar (logo + avatar to the profile) and **bottom tabs** (5 at most).
-  The builder's fifth tab is **More** (`/builder/more`) listing the rest; the supervisor's tabs are Home
-  and their jobs (`SUPERVISOR_JOBS`).
-- To add a page: add its route in `AppPages.jsx`, then add it to the role's menu (`groups`, and `tabs` if it
-  is one of the five). `also` lists other paths that light up an item (e.g. Projects for `/builder/units`).
+`components/AppLayout.jsx` for every role, with the menus in `lib/menus.js` (`menuFor(role)`). The builder and the
+accountant **share pages**: link with `inArea("/projects/5")` from `lib/session.js`, never a fixed `/builder/...`, and hide
+the builder's own parts with `isBuilder()`. To add a page: its route in `AppPages.jsx`, then the role's menu (`groups`,
+and `tabs` if it is one of the five on phones; `also` lists other paths that light up an item).
 
 | Width | What changes |
 |---|---|
-| ≤1100px | `.kpis` go two per row (an odd last one takes the whole row) |
-| ≤960px | side menu → top bar + bottom tabs; `.two-col` and `.grid-2` stack; page-title buttons move to their own row under the title; `.quick-actions` two per row |
-| ≤640px | one-column forms; inputs 48px tall with 16px text; the main form button fills the width; title buttons share one row equally; popups become bottom sheets; table rows stay on one line and scroll sideways inside `.table-wrap` |
+| over 1400px | the sheet fills the screen; side-by-side parts get more room |
+| ≤1160px | smaller key figures, bars in one column |
+| ≤960px | side menu → top bar + bottom tabs; `.two-col`, `.grid-2`, `.thirds` stack; page-title buttons go under the title |
+| ≤640px | one-column forms, inputs 48px tall with 16px text, popups become bottom sheets, `table.stack` becomes a list |
 
-Write the markup once and let CSS rearrange it. Use `.hide-phone` / `.phone-only` only when the sizes
-really need different things. Nothing may make the page wider than the screen.
+Write the markup once and let CSS rearrange it. Nothing may make the page wider than the screen.
 
 ## Page patterns
 
-- **List screen** (Purchases, Expenses, Sales, Workers…): `.page-head` (h1 + `.sub` count/total, then the
-  main "Add" button), a `.toolbar` of filters (project, dates, search that filters as you type), then a
-  `.table-wrap` table closed with a `tr.total`. Add / edit open in a `Modal`. Filters live in the URL
-  (`?projectId=&from=&to=`), so the page can be linked and Back keeps them. `?add=1` opens the add form
-  (used by the dashboard buttons).
-- **Details screen** (Project, Unit, Worker, Sale): `.page-head` with a `Badge` after the name and a
-  `.meta` row of facts, then `.kpis`, then `.two-col` panels and/or `Tabs`. The open tab is kept in the
-  URL (`?tab=units`).
-- **Entry screen** (supervisor's material received): `.two-col` with the form on the left and
-  "Entered today" on the right (below on a phone). After saving: toast, clear the form, `reload()` the list,
-  stay on the page for the next entry.
-- **Home screen**: `.page-head` greeting + `longDate()`, a `.hero-card` for the day's main job (ink while
-  pending, `.done` green when done), `.quick-actions` tiles, then panels.
-- **Live results**: anything worked out from what is typed (quantity × rate, balance after a payment,
-  "Adds RH-01 to RH-20") shows in a `.live-result` box under the fields, with `aria-live="polite"`.
-- **Changing many rows at once** (Units tab): a first column of checkboxes (`th.tick` / `td.tick`, each with an
-  `aria-label` such as "Tick A-101", the cell stops the row click), ticked rows get `tr.ticked`, and a `.select-bar`
-  above the table says how many are ticked with the action button. A form for many leaves a box empty to keep each value.
+- **List screen**: `.page-head` (h1 + `.sub`, then the main "Add" button), the total as a lead figure with
+  `.breakdown` (figure + `RankBars`) or `.kpis`, a `.toolbar` of filters, then a table with a `tr.total`. Add and edit open
+  in a `Modal`. Filters live in the URL (`lib/filters.js`); `?add=1` opens the add form.
+- **Details screen**: `.page-head` with a `Badge` after the name and a `.meta` row of facts (16px icon each), then
+  `.kpis`, then `.two-col` and/or `Tabs`. The open tab is kept in the URL (`?tab=units`). Parts of a tab: `<Choice view className="sub-tabs">`.
+- **Home screen**: greeting + `longDate()`, the day's main thing on blueprint blue, `.quick-actions`, then what needs doing (`TodoList`).
+- **Entry screen** (material received): the form at the left, "Entered today" at the right. After saving: toast, clear, reload, stay.
+- **Dashboard** (`pages/builder/Dashboard.jsx`): the one figure over a `Street` of every building, the money on one scale, then projects and dues.
 
 ## Building blocks
 
-- Title row: `.page-head` > `div` (h1 + `.sub` or `.meta`) + `.spacer` + buttons (light ones first, main last).
-- Facts: `.meta` with a 16px icon per item, never "A · B · C" strings.
-- Key figures: `.kpis` > `StatTile` (`label`, `icon`, `value` for money or `count`, `note`, `tone`,
-  `closing`, `countUp`). One panel split by lines; six tiles sit three by two. `countUp` only on the
-  dashboard's first view.
-- Panel: `.card` with an `h3`; a small link at the right of the title says what it opens ("Buyer dues"),
-  no arrows. `.panel-total` for a "Total …" line at the top of a list. `.list-item` rows.
-- Small fact grid: `.details` (`<div><span>Label</span>value</div>`). Sum of parts: `.sum-list`.
-- Tables: `.table-wrap` > `table`; numbers `.right`; totals `tr.total`. Rows that open something use
-  `{...clickableRow(() => navigate(...))}` from `lib/rows.js` **and** make the first cell a real
-  `<Link className="row-link">` (with `onClick={(e) => e.stopPropagation()}`) and give the row
-  `tabIndex={-1}`, so it opens in a new tab and has one keyboard stop.
-- Tabs: `components/Tabs.jsx` (arrow keys move between tabs; `counts` adds "Units 20").
-- Status: `components/Badge.jsx` (colour picked from the word: Available, Booked, Sold, Planning,
-  Under Construction, Completed, Present, Half Day, Absent, Advance, Wage, Active, Inactive, Paid, Due).
-- **Unit wall**: `components/UnitGrid.jsx` - units as bricks in running bond with a legend of counts.
-  `compact` for cards; `linkTo={(u) => "/builder/units/" + u.unitId}` makes each brick a link.
-  Use it wherever a project's units are shown as a whole; use a table when prices matter.
-- Forms: `components/Field.jsx` inside `.m-form`; `.form-grid` pairs fields on a computer (Amount + Date);
-  `.choice` for either/or options (buttons with `aria-pressed`); actions in `.form-actions` (Delete left,
-  then `<span style={{ flex: 1 }} />`, Cancel, Save). Inputs get the API's `maxLength`, a `name`,
-  `inputMode` for numbers, and `autoComplete="off"` (except login). The submit button stays enabled until
-  the request starts ("Saving…"); a problem is shown inline and the cursor goes to the field to fix.
-  Errors: `.error-text` with `CircleAlert` and `role="alert"`.
-- Passwords: `components/PasswordField.jsx` instead of `Field` + `input` (has the show/hide eye; `startShown`
-  for a password the builder makes for someone else).
-- Popups: `components/Modal.jsx` (Esc and backdrop close it; a bottom sheet on phones).
-- Messages: `useToast()` from `components/Toast.jsx` ("Purchase saved."). Loading and errors:
-  `components/Status.jsx` (skeleton rows, never spinners). Empty lists: `components/EmptyState.jsx`
-  with the next action as its button.
-- Supervisor screens never show any amount, not even a "₹". Accountant screens never show the word "profit".
-  The API leaves those fields empty for that login anyway, and `tests/ui-smoke.mjs` checks both.
-- Profit and cost of a project that isn't Completed are only "so far": use `profitName()` and `SO_FAR_NOTE`
-  from `lib/costs.js`, so the builder is never shown a finished-looking profit on a half-built block.
-
-## Version 2 building blocks
-
-- **What to do next**: `components/TodoList.jsx` (home screens) and `pages/builder/project/NextSteps.jsx` (a new project).
-  Every screen has one obvious next step.
-- **Land**: `components/AreaBar.jsx` for used and left; `LandPlan` for the plot drawn to scale.
-- **Papers and approvals**: `components/Papers.jsx` is the one checklist for a land, a project or an approval;
-  `components/ApprovalList.jsx` with the rules in `lib/approvals.js`.
-- **What a cost is for** (project, one building, one unit): `components/CostFor.jsx`.
-- **Layout builder**: its own page, with the numbering in `lib/building.js` as plain functions. Long work that isn't
-  saved yet is protected with `useLeaveWarning`.
-- **3D**: import the views from `components/Views3D.jsx`, which loads them only when shown. The code is in `src/three/`,
-  with its own `three.css`.
-
-## Model and blueprint
-
-The 3D view is an **architect's scale model on a drafting table**: paper-white card, thin ink edges, soft shadow, and units
-filled with the wall colours. The **blueprint** is the same model in white line on deep blue. Blueprint blue is only for
-drawings (the model, floor plan, land plan, the way into the 3D view), never for buttons or panels. What isn't built yet is
-always a dashed outline. Every drawing of rooms carries "Drawn from your unit list, for illustration. Not an approved plan."
-Nothing may be reachable only through the 3D picture, and it stands still under `prefers-reduced-motion`.
-
-## Icons
-
-`lucide-react` only, never emojis. 16px in buttons and meta rows, 22px in home tiles. Decorative icons get
-`aria-hidden="true"`; icon-only buttons get an `aria-label`. Common ones: Building2 (project), LandPlot
-(land), Blocks / Home (unit), PackageOpen (purchase), Receipt (expense), HardHat (worker), ClipboardCheck
-(attendance), Banknote (advance), Wallet (wages, received), HandCoins (buyer dues), IndianRupee (sales),
-TrendingUp (profit), BarChart3 (reports), Users (users), Plus (add), Pencil (edit), Trash2 (delete).
+- Key figures: `.kpis` > `StatTile`, hung on a dimension line. **One** has `lead`, first: the figure the page is about.
+- A section is `.card` with an `h3`: it has no box, only space and a thin line. `.panel-total`, `.list-item`, `.details`, `.sum-list` inside it.
+- Drawings: `Elevation` (buildings from the front, or with `here` the key plan of one unit), `Street` (all projects side by side),
+  `UnitGrid` (floors with the top one first; `compact` for cards) + `UnitLegend`, `BlueprintCard` (the way into 3D). They are
+  pictures: the numbers are always written next to them.
+- Charts, plain HTML/SVG: `.bar` with coloured parts, `CostSplit`, `MoneyPicture`, `MonthChart`, `RankBars`, `AreaBar`, `CashStatement`,
+  `.floors` (steps done of steps). One scale per chart, amounts written out, 2px between parts, no legend for one series.
+- Either/or: `Choice` with `aria-pressed` buttons (cobalt in forms; `view` = white plate, switches what the page shows).
+- Lists that can grow to hundreds (bills, sales, attendance): `<MoreRows rows columns>` shows 50 rows and a button for the next 50. Totals still count all.
+- Tables: `.table-wrap` > `table.stack`; numbers `.right`. On a phone a row becomes a list item: `.t-main` (the name) and
+  `.t-amount` (gets the ₹; `.no-sign` without) on the first line, the rest small under it, `.t-side` at the right, `.t-hide` left out,
+  `data-label` for a cell that needs its heading. Wide reports keep their columns and scroll (`.report-table`).
+- Rows that open something: `{...clickableRow(() => navigate(...))}` from `lib/rows.js`, `tabIndex={-1}` **and** a real
+  `<Link className="row-link">` in the first cell (with `onClick={(e) => e.stopPropagation()}`).
+- Changing many rows (Units tab): `th.tick` / `td.tick` with an `aria-label` each, ticked rows `tr.ticked`, a `.select-bar` above.
+- Forms: `Field` inside `.m-form`; `.form-grid` pairs fields; actions in `.form-actions` (Delete left, an empty flex span, Cancel, Save).
+  Inputs get the API's `maxLength`, a `name`, `inputMode` for numbers, `autoComplete="off"` (except login). The submit button stays
+  enabled until the request starts ("Saving…"); problems show inline (`.error-text`, `role="alert"`). Anything worked out while
+  typing shows in `.live-result` with `aria-live="polite"`. Passwords: `PasswordField`.
+- `Modal` (Esc and backdrop close it; a sheet at the right with `wide`, a bottom sheet on phones), `useToast()`, `Status` (skeletons,
+  never spinners), `EmptyState` (with the next action as its button).
+- `Papers`, `ApprovalList`, `CostFor`, `NextSteps`, `lib/building.js` (layout numbering), `useLeaveWarning` (long unsaved work).
+- 3D: import from `components/Views3D.jsx`, which loads it only when shown. The code is in `src/three/` with its own `three.css`. What isn't
+  built yet is dashed; every drawing of rooms says it is an illustration, not an approved plan. Nothing is reachable only through 3D.
+- Icons: `lucide-react` only, 16px in buttons and meta rows, 22 to 26 in tiles, no box behind them. Decorative ones get
+  `aria-hidden="true"`, icon-only buttons an `aria-label`.
 
 ## Motion
 
-Quiet and quick: 150–250ms with `--ease-out`, `transform`/`opacity` only (plus the brick colour change
-when a unit is booked or sold). Dashboard figures count up once. Saved entries slide into their list.
-Popups fade and rise (sheet up on phones). Everything stops under `prefers-reduced-motion` (a global rule
-at the top of styles.css). Never `transition: all`.
+Every movement explains something: where the selection went, that a row was added, how a total is made up. One entrance per
+page; the drawing goes up once, the bars grow once. Never fade up every section, never lift cards on hover.
+
+- 150 to 300ms for controls, `--ease-out` when something arrives, `--ease-in-out` when it moves from here to there; only
+  `transform`, `opacity`, `clip-path` and `stroke-dashoffset`. Never `transition: all`.
+- **A selection slides**: `lib/useGlide.js` moves the one `.glide` element (menu tab, tabs, choices). It is a CSS transition,
+  so picking again halfway turns it around.
+- Popups enter in 280ms and leave faster; a saved row flashes (`.just-added`), a deleted one fades (`tr.leaving`).
+- Everything is simply in its final place under `prefers-reduced-motion` (one rule at the top of styles.css; JavaScript movement checks it too).
 
 ## Copy
 
-- The builder's words: "project", "unit", "row house", "purchase", "expense", "advance", "wages",
-  "buyer", "booked", "sold", "still owe".
-- Buttons say what happens: "Save purchase", "Add payment", "Mark as sold", "Pay ₹4,800". The toast
-  repeats it: "Payment added."
-- Errors say what went wrong and what to do. Empty lists invite the next action.
-- `…` not `...` ("Loading…", "Saving…", placeholders "e.g. Ramesh…").
-- Avoid the generated-UI tells: no "→" after link text, no "A · B · C" strings, no ALL-CAPS eyebrows,
-  no identical card grids with the same shadow, no gradients.
+- The builder's words: "project", "unit", "row house", "purchase", "expense", "advance", "wages", "buyer", "booked", "sold", "still owe".
+- Buttons say what happens: "Save purchase", "Mark as sold", "Pay ₹4,800". The toast repeats it: "Payment added."
+- Errors say what went wrong and what to do. Empty lists invite the next action. `…` not `...`.
+- No "→" after link text, no "A · B · C" strings, no ALL-CAPS eyebrows, no identical card grids, no emojis.
 
 ## Before you finish a UI change
 
-1. `cd frontend && npm run build`, then run the app (API on 5041, `npm run dev` on 5174) and look at the
-   screen at 1366px, 820px and 375px. Check that money matches the API and nothing overflows sideways.
-2. Review the changed files with the `web-interface-guidelines` skill.
-3. For a new kind of screen, read the `frontend-design` skill first and keep the choices above unless
-   there is a real reason to change them.
+1. `cd frontend && npm run build`, then look at the screen at 1920, 1366, 820 and 375px (API on 5041, `npm run dev` on 5174).
+   Check that money matches the API and nothing overflows sideways.
+2. `cd tests && node ui-smoke.mjs`: every screen for every role, and that every button is really on top and can be pressed.
+3. Review the changed files with the `web-interface-guidelines` skill. For a new kind of screen, read `frontend-design` first.

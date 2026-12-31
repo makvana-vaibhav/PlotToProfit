@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Landmark, Plus, Trash2, Wallet } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { del, get, post, put } from "../../lib/api.js";
 import { useAddParam, useFilters } from "../../lib/filters.js";
 import { inWords, money, num, plural, showDate, today } from "../../lib/format.js";
@@ -9,7 +9,9 @@ import { useLoad } from "../../lib/useLoad.js";
 import { useToast } from "../../components/Toast.jsx";
 import Badge from "../../components/Badge.jsx";
 import CashStatement from "../../components/CashStatement.jsx";
+import Choice from "../../components/Choice.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
+import MoreRows from "../../components/MoreRows.jsx";
 import Field from "../../components/Field.jsx";
 import FormError from "../../components/FormError.jsx";
 import Modal from "../../components/Modal.jsx";
@@ -57,9 +59,9 @@ export default function Funds() {
       </div>
 
       <div className="kpis">
-        <StatTile label="Cash in hand" icon={Wallet} value={cash.cashInHand} tone={cash.cashInHand < 0 ? "red" : undefined} closing
+        <StatTile label="Cash in hand" value={cash.cashInHand} tone={cash.cashInHand < 0 ? "red" : undefined} lead
           note={cash.cashInHand < 0 ? "more went out than came in: is an entry missing?" : inWords(cash.cashInHand) || "worked out below"} />
-        <StatTile label="Loans still to repay" icon={Landmark} value={cash.loanBalance} tone={cash.loanBalance > 0 ? "red" : undefined} note={`${money(cash.loanInterest)} interest paid so far`} />
+        <StatTile label="Loans still to repay" value={cash.loanBalance} tone={cash.loanBalance > 0 ? "red" : undefined} note={`${money(cash.loanInterest)} interest paid so far`} />
         <StatTile label="Your own money in it" value={cash.ownMoneyIn - cash.ownMoneyOut} note="put in − taken out" />
       </div>
 
@@ -82,25 +84,25 @@ export default function Funds() {
             <label>To<input type="date" name="to" value={filters.to} max={today()} onChange={(e) => setFilter("to", e.target.value)} /></label>
           </div>
           {funds.length === 0 && !filtered ? (
-            <EmptyState icon={Landmark} title="No entries yet" text="Add the money you put in and any loan. Then the cash in hand is right." action={addButton} />
+            <EmptyState title="No entries yet" text="Add the money you put in and any loan. Then the cash in hand is right." action={addButton} />
           ) : (
             <div className="table-wrap">
-              <table>
+              <table className="stack">
                 <thead><tr><th>Date</th><th>Kind</th><th>From or to</th><th className="right">Amount (₹)</th></tr></thead>
                 <tbody>
                   {funds.length === 0 && <tr><td colSpan="4" className="empty">No entry matches these filters.</td></tr>}
-                  {funds.map((f) => {
+                  <MoreRows rows={funds} columns={4}>{(f) => {
                     const kind = typeOf(f.entryType);
                     return (
                       <tr key={f.fundId} {...clickableRow(() => setEditing(f))} tabIndex={-1} className={"clickable" + (f.fundId === justAdded ? " just-added" : "")}>
-                        <td className="nowrap"><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(f); }}><span className="visually-hidden">Edit </span>{showDate(f.entryDate)}</button></td>
-                        <td><Badge text={kind.label} colour={kind.adds ? "green" : "grey"} /></td>
-                        <td>{f.partyName || <span className="muted">—</span>}{f.notes && <div className="muted small">{f.notes}</div>}</td>
-                        <td className={"right " + (kind.adds ? "green-text" : "")}>{kind.adds ? "" : "−"}{num(f.amount)}</td>
+                        <td className="nowrap t-main"><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(f); }}><span className="visually-hidden">Edit </span>{showDate(f.entryDate)}</button></td>
+                        <td><Badge text={kind.label} colour={kind.adds ? "sold" : "ink"} /></td>
+                        <td>{f.partyName || f.notes || <span className="muted">—</span>}{f.partyName && f.notes && <div className="muted small">{f.notes}</div>}</td>
+                        <td className={"right t-amount no-sign " + (kind.adds ? "green-text" : "")}>{kind.adds ? "" : "−"}{num(f.amount)}</td>
                       </tr>
                     );
-                  })}
-                  {funds.length > 0 && <tr className="total"><td colSpan="3">In − out, {plural(funds.length, "entry", "entries")}</td><td className="right">{num(net)}</td></tr>}
+                  }}</MoreRows>
+                  {funds.length > 0 && <tr className="total"><td colSpan="3">In − out, {plural(funds.length, "entry", "entries")}</td><td className="right t-amount">{num(net)}</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -155,9 +157,9 @@ function FundForm({ fund, onSaved, onCancel }) {
   return (
     <form className="m-form" onSubmit={handleSubmit}>
       <Field label="What happened?" group>
-        <div className="choice wrap">
+        <Choice wrap>
           {TYPES.map((t) => <button key={t.type} type="button" aria-pressed={form.entryType === t.type} onClick={() => setForm({ ...form, entryType: t.type })}>{t.label}</button>)}
-        </div>
+        </Choice>
       </Field>
       <div className="form-grid">
         <Field label="Amount (₹)" required hint={Number(form.amount) > 0 ? inWords(form.amount) || undefined : undefined}>

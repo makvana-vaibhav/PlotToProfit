@@ -7,6 +7,7 @@ import { useLoad } from "../../lib/useLoad.js";
 import { clickableRow } from "../../lib/rows.js";
 import { useToast } from "../../components/Toast.jsx";
 import Badge from "../../components/Badge.jsx";
+import Choice from "../../components/Choice.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Field from "../../components/Field.jsx";
 import FormError from "../../components/FormError.jsx";
@@ -55,18 +56,18 @@ export default function Users() {
         </div>
       ) : (
         <div className="table-wrap">
-          <table>
+          <table className="stack">
             <thead><tr><th>Name</th><th>Works as</th><th>Mobile (login)</th><th>Project</th><th>Status</th><th>Added</th><th><span className="visually-hidden">Password</span></th></tr></thead>
             <tbody>
               {users.map((u) => (
                 <tr key={u.userId} {...clickableRow(() => setEditing(u))} tabIndex={-1}>
-                  <td><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(u); }}><span className="visually-hidden">Edit </span>{u.fullName}</button></td>
+                  <td className="t-main"><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(u); }}><span className="visually-hidden">Edit </span>{u.fullName}</button></td>
                   <td>{u.role}</td>
                   <td>{u.phoneNumber}</td>
                   <td>{u.role === "Accountant" ? "All projects" : u.projectName || <span className="muted">—</span>}</td>
-                  <td><Badge text={u.isActive ? "Active" : "Inactive"} /></td>
-                  <td className="nowrap">{showDate(u.createdAt.slice(0, 10))}</td>
-                  <td className="right">
+                  <td className="t-amount no-sign"><Badge text={u.isActive ? "Active" : "Inactive"} /></td>
+                  <td className="nowrap t-hide">{showDate(u.createdAt.slice(0, 10))}</td>
+                  <td className="right t-side">
                     <button className="btn btn-light btn-sm" onClick={(e) => { e.stopPropagation(); setResetting(u); }}>
                       <KeyRound size={15} aria-hidden="true" />Reset password
                     </button>
@@ -139,9 +140,9 @@ function UserForm({ user, projects, onSaved, onCancel }) {
   return (
     <form className="m-form" onSubmit={handleSubmit}>
       <Field label="Works as" group hint={ROLES.find((r) => r.role === form.role)?.text}>
-        <div className="choice">
+        <Choice>
           {ROLES.map((r) => <button key={r.role} type="button" aria-pressed={form.role === r.role} onClick={() => { setForm({ ...form, role: r.role }); setError(""); }}>{r.role}</button>)}
-        </div>
+        </Choice>
       </Field>
       <Field label="Name" required>
         <input name="fullName" value={form.fullName} onChange={set("fullName")} maxLength={100} required autoComplete="off" />

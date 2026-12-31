@@ -8,6 +8,7 @@ import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import Badge from "../../components/Badge.jsx";
 import CostSplit from "../../components/CostSplit.jsx";
+import Elevation from "../../components/Elevation.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Modal from "../../components/Modal.jsx";
 import StatTile from "../../components/StatTile.jsx";
@@ -16,6 +17,7 @@ import UnitForm from "./UnitForm.jsx";
 
 // Unit details: what this one unit cost, in three steps (its own costs, its share of its building's
 // and its share of the project's), what it sold for and, for the builder, the profit.
+// A small drawing of its building shows where it is.
 export default function UnitDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -24,17 +26,18 @@ export default function UnitDetails() {
   const { data, loading, error, reload } = useLoad(async () => {
     const unit = await get("/units/" + id);
     // Its own costs are the purchases and expenses tagged with this unit
-    const [project, building, purchases, expenses] = await Promise.all([
+    const [project, building, neighbours, purchases, expenses] = await Promise.all([
       get("/projects/" + unit.projectId),
       get("/buildings/" + unit.buildingId),
+      get("/units", { projectId: unit.projectId }),
       get("/purchases", { unitId: id }),
       get("/expenses", { unitId: id })
     ]);
-    return { unit, project, building, purchases, expenses };
+    return { unit, project, building, neighbours, purchases, expenses };
   }, [id]);
 
   if (!data) return <Status loading={loading} error={error} />;
-  const { unit, project, building, purchases, expenses } = data;
+  const { unit, project, building, neighbours, purchases, expenses } = data;
   const builder = isBuilder();
   const listPage = inArea(`/projects/${unit.projectId}?tab=units`);
   const sold = unit.saleId != null;
@@ -66,17 +69,17 @@ export default function UnitDetails() {
       </div>
 
       <div className="kpis">
+        {builder && (sold
+          ? <StatTile label={profitName([project])} value={unit.profit} tone={unit.profit < 0 ? "red" : "green"} lead note={stillBuilding(project) ? SO_FAR_NOTE : "sale price − total cost"} />
+          : <StatTile label="Profit at the asking price" value={unit.askingPrice ? unit.askingPrice - unit.totalCost : undefined} count={unit.askingPrice ? undefined : "—"} lead
+              note={!unit.askingPrice ? "shows once a price is set" : stillBuilding(project) ? "price − cost so far; it falls as you build" : "if it sells at that price"} />)}
         <StatTile label="Total cost" value={unit.totalCost} note={`${money(unit.totalCost / unit.areaSqFt)} per sq ft`} />
         {sold
-          ? <StatTile label="Sold for" value={unit.salePrice} note={`to ${unit.buyerName}, ${showDate(unit.saleDate)}`} />
+          ? <StatTile label="Sold for" value={unit.salePrice} note={<>to {unit.buyerName}, <span className="nowrap">{showDate(unit.saleDate)}</span></>} />
           : <StatTile label="Asking price" value={unit.askingPrice || undefined} count={unit.askingPrice ? undefined : "Not set"}
               note={unit.askingPrice ? "not sold yet" : "a new sale starts at this price"} />}
         <StatTile label="Received" value={unit.received || 0} tone={sold ? "green" : undefined}
           note={sold ? (balance > 0 ? `${money(balance)} still to come` : "paid in full") : "nothing yet"} />
-        {builder && (sold
-          ? <StatTile label={profitName([project])} value={unit.profit} tone={unit.profit < 0 ? "red" : "green"} closing note={stillBuilding(project) ? SO_FAR_NOTE : "sale price − total cost"} />
-          : <StatTile label="Profit at the asking price" value={unit.askingPrice ? unit.askingPrice - unit.totalCost : undefined} count={unit.askingPrice ? undefined : "—"} closing
-              note={!unit.askingPrice ? "shows once a price is set" : stillBuilding(project) ? "price − cost so far; it falls as you build" : "if it sells at that price"} />)}
       </div>
 
       <div className="two-col">
@@ -85,6 +88,16 @@ export default function UnitDetails() {
           <CostSplit cost={unit} />
         </div>
 
+        <div className="card">
+          <h3>Where it is</h3>
+          <div className="key-plan">
+            <div className="drawing"><Elevation buildings={[building]} units={neighbours} here={unit.unitId} /></div>
+            <p className="muted small">{unit.unitNumber} in {unit.buildingName}{unit.floorNumber != null && `, ${floorName(unit.floorNumber).toLowerCase()}`}. The other units are drawn lighter.</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid-2">
         <div className="card">
           <h3>How it adds up</h3>
           {/* Three steps, from the unit outwards. A share is by size: the unit's area ÷ the area of all units there. */}
@@ -107,28 +120,28 @@ export default function UnitDetails() {
             Shares go by size: this unit is {sqft(unit.areaSqFt)} of {sqft(building.totalAreaSqFt)} in {unit.buildingName} and {sqft(project.totalAreaSqFt)} in the project.
           </p>
         </div>
-      </div>
 
-      <h2 className="section-title">Its own costs</h2>
-      {ownCosts.length === 0 ? (
         <div className="card">
-          <EmptyState title="No costs for this unit alone" text={`When a purchase or expense is only for this unit, like its tiles, pick “One unit” and ${unit.unitNumber} in its form.`} />
+          <h3>Its own costs</h3>
+          {ownCosts.length === 0 ? (
+            <EmptyState title="No costs for this unit alone" text={`When a purchase or expense is only for this unit, like its tiles, pick “One unit” and ${unit.unitNumber} in its form.`} />
+          ) : (
+            <div className="table-wrap">
+              <table className="stack">
+                <thead><tr><th>Date</th><th>What</th><th>Kind</th><th className="right">Amount (₹)</th></tr></thead>
+                <tbody>
+                  {ownCosts.map((c) => (
+                    <tr key={c.key}>
+                      <td className="nowrap">{showDate(c.date)}</td><td className="t-main">{c.what}</td><td>{c.kind}</td><td className="right t-amount">{c.amount == null ? "—" : num(c.amount)}</td>
+                    </tr>
+                  ))}
+                  <tr className="total"><td colSpan="3">Total of its own costs</td><td className="right t-amount">{num(unit.ownCost)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Date</th><th>What</th><th>Kind</th><th className="right">Amount (₹)</th></tr></thead>
-            <tbody>
-              {ownCosts.map((c) => (
-                <tr key={c.key}>
-                  <td className="nowrap">{showDate(c.date)}</td><td>{c.what}</td><td>{c.kind}</td><td className="right">{c.amount == null ? "—" : num(c.amount)}</td>
-                </tr>
-              ))}
-              <tr className="total"><td colSpan="3">Total of its own costs</td><td className="right">{num(unit.ownCost)}</td></tr>
-            </tbody>
-          </table>
-        </div>
-      )}
+      </div>
 
       {editing && (
         <Modal title={"Edit " + unit.unitNumber} onClose={() => setEditing(false)}>

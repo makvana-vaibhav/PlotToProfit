@@ -7,6 +7,7 @@ import { plural } from "../../lib/format.js";
 import { inArea, isBuilder } from "../../lib/session.js";
 import { useLoad } from "../../lib/useLoad.js";
 import ApprovalList from "../../components/ApprovalList.jsx";
+import Choice from "../../components/Choice.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Status from "../../components/Status.jsx";
 
@@ -19,20 +20,21 @@ export default function Approvals() {
 
   const shows = {
     work: { label: "Still to do", rows: data.filter(needsWork) },
-    applied: { label: "Waiting for an answer", rows: data.filter((a) => a.status === "Applied") },
+    applied: { label: "Waiting", rows: data.filter((a) => a.status === "Applied") },
     expiring: { label: "Running out", rows: data.filter(expiryFlag) },
     all: { label: "All", rows: data }
   };
   const show = shows[filters.show] || shows.work;
 
-  // One group per project or land: { name, to, rows }
+  // One group per project or land: { name, kind, to, rows, every }
   const groups = new Map();
   for (const a of show.rows) {
     const key = a.projectId ? "p" + a.projectId : "l" + a.landId;
     if (!groups.has(key)) {
       groups.set(key, {
         name: a.projectId ? a.projectName : a.landName, kind: a.projectId ? "Project" : "Land",
-        to: a.projectId ? inArea(`/projects/${a.projectId}?tab=approvals`) : inArea("/lands/" + a.landId), rows: []
+        to: a.projectId ? inArea(`/projects/${a.projectId}?tab=approvals`) : inArea("/lands/" + a.landId), rows: [],
+        every: data.filter((x) => x.projectId === a.projectId && x.landId === a.landId) // also the ones not shown now
       });
     }
     groups.get(key).rows.push(a);
@@ -57,11 +59,11 @@ export default function Approvals() {
       ) : (
         <>
           <div className="toolbar">
-            <div className="choice" role="group" aria-label="Show">
+            <Choice view label="Show">
               {Object.entries(shows).map(([key, s]) => (
                 <button key={key} type="button" aria-pressed={s === show} onClick={() => setFilter("show", key)}>{s.label} <span className="count">{s.rows.length}</span></button>
               ))}
-            </div>
+            </Choice>
           </div>
 
           {groups.size === 0 && (
@@ -73,7 +75,9 @@ export default function Approvals() {
           <div className="approval-groups">
             {[...groups.values()].map((g) => (
               <section key={g.to} className="card">
-                <h3><span>{g.name} <span className="muted small">{g.kind}</span></span><Link to={g.to}>Open</Link></h3>
+                <h3><span>{g.name} <span className="muted small">{g.every.filter((a) => a.status === "Approved").length} of {g.every.length} approved</span></span><Link to={g.to} aria-label={`Open ${g.name}`}>Open {g.kind.toLowerCase()}</Link></h3>
+                {/* One step per approval, solid when it is in hand */}
+                <div className="floors" aria-hidden="true">{[...g.every].sort((a, b) => (b.status === "Approved") - (a.status === "Approved")).map((a) => <i key={a.approvalId} className={a.status === "Approved" ? "built" : ""} />)}</div>
                 <ApprovalList approvals={g.rows} onChanged={reload} />
               </section>
             ))}

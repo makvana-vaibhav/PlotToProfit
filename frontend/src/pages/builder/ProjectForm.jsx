@@ -6,6 +6,7 @@ import { money, percent, round2, sqyd } from "../../lib/format.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { useToast } from "../../components/Toast.jsx";
 import AreaBar from "../../components/AreaBar.jsx";
+import Choice from "../../components/Choice.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import Field from "../../components/Field.jsx";
 import FormError from "../../components/FormError.jsx";
@@ -103,11 +104,11 @@ function Form({ lands, startLandId, project, onSaved, onDeleted, onCancel }) {
         <input name="projectName" value={form.projectName} onChange={set("projectName")} maxLength={150} required autoComplete="off" placeholder="e.g. Shivam Heights…" />
       </Field>
       <Field label="What are you building?" group>
-        <div className="choice">
+        <Choice>
           {PROJECT_TYPES.map((t) => (
             <button key={t} type="button" aria-pressed={form.projectType === t} onClick={() => pick("projectType", t)}>{t}</button>
           ))}
-        </div>
+        </Choice>
       </Field>
 
       <div className="form-grid">
@@ -146,11 +147,11 @@ function Form({ lands, startLandId, project, onSaved, onDeleted, onCancel }) {
       </div>
       {project && (
         <Field label="Status" group>
-          <div className="choice">
+          <Choice>
             {PROJECT_STATUSES.map((s) => (
               <button key={s} type="button" aria-pressed={form.status === s} onClick={() => pick("status", s)}>{s}</button>
             ))}
-          </div>
+          </Choice>
         </Field>
       )}
 

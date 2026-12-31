@@ -149,7 +149,7 @@ export default function Papers({ landId, projectId, approvalId, empty = "No pape
       )}
 
       {photo && (
-        <Modal title={photo.title} wide onClose={() => setPhoto(null)}>
+        <Modal title={photo.title} photo onClose={() => setPhoto(null)}>
           <img className="paper-photo" src={photo.url} alt={photo.title} />
         </Modal>
       )}

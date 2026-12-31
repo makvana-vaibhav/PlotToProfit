@@ -1,336 +1,366 @@
 /* The 3D model, the floor plan, the land plan and the previews (src/three/).
-   Every class starts with "d3-". Colours, type and radius come from styles.css.
-   The blueprint colours are the same as PRINT in theme.js. */
+   Every class starts with "d3-". Colours, type and radius come from styles.css; the colours inside the 3D
+   picture itself are in theme.js.
+   On a drawing, --line is its ink, --fill the colour of a unit, and --rim the paper around a letter. */
 
 .d3-plan, .d3-land, .d3-view, .d3-preview {
-  --print: #133a63;         /* Prussian blue */
-  --print-2: #1c4b7b;       /* a room, a panel on the blueprint */
-  --print-line: #eef5fc;
-  --print-soft: #b5cbe2;    /* small letters on the blueprint */
+  --line: var(--print-ink);
+  --room: #143876;          /* a unit nobody has booked, on blueprint blue */
+  --print-booked: #f6b73c;
+  --print-cobalt: #2a5cf0;  /* sold: a little lighter than the cobalt on white paper */
+  --hair: rgba(179, 196, 230, 0.32);
 }
 
 /* ---------- Floor plan ---------- */
 
-.d3-plan { margin: 0; border-radius: var(--radius-lg); overflow: hidden; background: var(--print); color: var(--print-line); }
-.d3-plan-note { margin: 0; padding: 8px 16px; border-bottom: 1px solid rgba(238, 245, 252, 0.25); font-size: 13px; color: var(--print-soft); }
-.d3-plan-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-color: #4d779f transparent; }
+.d3-plan { margin: 0; border-radius: var(--radius-lg); overflow: hidden; background: var(--print); color: var(--line); }
+.d3-plan-note { margin: 0; padding: 14px 22px 0; font-size: 13px; color: var(--print-soft); }
+.d3-plan-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-color: #4a6cab transparent; }
 .d3-plan-scroll:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 .d3-plan svg { display: block; margin: 0 auto; font-family: var(--font); }
-.d3-plan svg text { fill: var(--print-line); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.d3-plan svg text { fill: var(--line); text-anchor: middle; }
 
-.d3-grid { fill: none; stroke: #fff; stroke-opacity: 0.05; }
-.d3-grid.strong { stroke-opacity: 0.1; }
-.d3-hatch { stroke: #fff; stroke-opacity: 0.16; }
-.d3-slab { fill: rgba(255, 255, 255, 0.03); stroke: var(--print-line); stroke-width: 1; stroke-dasharray: 7 4; stroke-opacity: 0.7; }
-.d3-corridor { fill: rgba(255, 255, 255, 0.07); }
-.d3-open { stroke: var(--print-line); stroke-opacity: 0.4; stroke-dasharray: 4 4; }
-.d3-yard { fill: none; stroke: var(--print-line); stroke-opacity: 0.45; stroke-dasharray: 5 4; }
-.d3-core-fill { fill: #16406c; }
-.d3-lift { fill: none; stroke: var(--print-line); }
+.d3-grid { fill: none; stroke: var(--print-line); stroke-opacity: 0.32; }
+.d3-grid.strong { stroke-opacity: 0.62; }
+.d3-hatch { stroke: var(--print-soft); stroke-opacity: 0.28; }
+.d3-slab { fill: var(--print); stroke: var(--print-soft); stroke-width: 1; stroke-dasharray: 7 4; stroke-opacity: 0.7; }
+.d3-corridor { fill: #113068; }
+.d3-open { stroke: var(--print-soft); stroke-opacity: 0.5; stroke-dasharray: 4 4; }
+.d3-yard { fill: none; stroke: var(--print-soft); stroke-opacity: 0.5; stroke-dasharray: 5 4; }
+.d3-core-fill { fill: #0b2450; }
+.d3-lift { fill: none; stroke: var(--line); }
 
-.d3-wall { fill: none; stroke: var(--print-line); stroke-linecap: square; }
-.d3-glass { fill: none; stroke: var(--print-line); stroke-width: 1; }
-.d3-door { fill: none; stroke: var(--print-line); stroke-width: 1; stroke-opacity: 0.75; }
-.d3-things { fill: none; stroke: var(--print-soft); stroke-width: 0.8; stroke-opacity: 0.6; }
-.d3-things.strong { stroke-opacity: 0.85; }
-.d3-balcony { fill: rgba(255, 255, 255, 0.04); stroke: var(--print-line); stroke-width: 1.2; }
+.d3-wall { fill: none; stroke: var(--line); stroke-linecap: square; }
+.d3-wall.outer { stroke: var(--print-ink); } /* the walls of the building look the same all round, whoever bought what is inside */
+.d3-glass { fill: none; stroke: var(--print-ink); stroke-width: 1; }
+.d3-door { fill: none; stroke: var(--line); stroke-width: 1; stroke-opacity: 0.7; }
+.d3-things { fill: none; stroke: var(--line); stroke-width: 0.8; stroke-opacity: 0.42; }
+.d3-things.strong { stroke-opacity: 0.6; }
+.d3-balcony { fill: var(--print); stroke: var(--line); stroke-width: 1.2; }
 
 /* Letters keep a rim of the paper colour, so a line under them never cuts through a word */
-.d3-plan .d3-room, .d3-plan .d3-unit-name, .d3-dims text, .d3-plan-empty, .d3-road-name { paint-order: stroke; stroke: var(--rim, var(--print)); stroke-width: 3.5px; stroke-linejoin: round; }
-.d3-plan .d3-room { font-size: 11px; font-weight: 500; fill: #d5e3f1; }
-.d3-plan .d3-room.outdoors { --rim: var(--print); stroke: var(--print); }
-.d3-plan .d3-room-size { font-size: 10px; font-weight: 400; fill: var(--print-soft); }
+.d3-plan .d3-room, .d3-plan .d3-unit-name, .d3-dims text, .d3-plan-empty, .d3-road-name { paint-order: stroke; stroke: var(--rim, var(--print)); stroke-width: 4px; stroke-linejoin: round; }
+.d3-plan .d3-room { font-size: 11px; font-weight: 500; fill-opacity: 0.82; }
+.d3-plan .d3-room.outdoors { fill: var(--print-soft); stroke: var(--print); }
+.d3-plan .d3-room-size { font-size: 10px; font-weight: 400; }
 .d3-plan .d3-unit-name { font-size: 11.5px; font-weight: 500; }
-.d3-unit-name .number { font-weight: 700; font-stretch: 85%; }
-.d3-unit-name .room { fill: #d5e3f1; }
+.d3-unit-name .number { font-weight: 700; font-stretch: 106%; letter-spacing: -0.02em; }
+.d3-unit-name .room { fill-opacity: 0.82; }
 .d3-unit-name .status { font-weight: 700; }
-.d3-road-name { font-size: 12px; font-weight: 500; fill: var(--print-soft) !important; }
-.d3-plan-empty { font-size: 15px; font-weight: 600; }
+.d3-road-name { font-size: 12.5px; font-weight: 500; fill: var(--print-soft) !important; }
+.d3-plan-empty { font-size: 16px; font-weight: 600; }
 
-/* Booked and sold units are washed in, like coloured pencil on the print. The word is always written too. */
-.d3-unit-fill { fill: #17436f; transition: fill 0.2s; }
-.d3-unit { --rim: #17436f; }
-.d3-unit.Booked { --rim: #8a6a2f; }
-.d3-unit.Booked .d3-unit-fill { fill: #8a6a2f; }
-.d3-unit.Booked .status { fill: #ffe3a3; }
-.d3-unit.Sold { --rim: #87412f; }
-.d3-unit.Sold .d3-unit-fill { fill: #87412f; }
-.d3-unit.Sold .status { fill: #ffd2bd; }
-.d3-unit-edge { fill: none; stroke: transparent; stroke-width: 0; }
+/* A booked unit is a piece of marigold paper with dark lines, a sold one cobalt with white lines.
+   The word is always written too. */
+.d3-unit { --fill: var(--room); --rim: var(--room); }
+.d3-unit.Booked { --fill: var(--print-booked); --rim: var(--print-booked); --line: var(--ink); }
+.d3-unit.Sold { --fill: var(--print-cobalt); --rim: var(--print-cobalt); --line: #fff; }
+.d3-unit.Booked .d3-balcony, .d3-unit.Sold .d3-balcony { stroke: var(--print-ink); }
+.d3-unit-fill { fill: var(--fill); transition: fill 0.18s; }
+.d3-unit-edge { fill: none; stroke: none; pointer-events: none; }
 .d3-unit.can-press { cursor: pointer; }
 .d3-unit.can-press:focus { outline: none; }
-.d3-unit.selected .d3-unit-edge { stroke: #fff; stroke-width: 5; }
-.d3-unit.can-press:focus-visible .d3-unit-edge { stroke: #ffd98a; stroke-width: 5; }
-@media (hover: hover) {
-  .d3-unit.can-press:hover .d3-unit-fill { fill: #215488; }
-  .d3-unit.can-press.Booked:hover .d3-unit-fill { fill: #9a783a; }
-  .d3-unit.can-press.Sold:hover .d3-unit-fill { fill: #984b37; }
-}
+.d3-unit.selected .d3-unit-edge { stroke: #fff; stroke-width: 6; }
+.d3-unit.selected .d3-unit-fill { fill: color-mix(in srgb, var(--fill), #fff 16%); }
+.d3-unit.selected { --rim: color-mix(in srgb, var(--fill), #fff 16%); }
+.d3-unit.can-press:focus-visible .d3-unit-edge { stroke: #fff; stroke-width: 6; stroke-dasharray: 10 6; }
+@media (hover: hover) { .d3-unit.can-press:not(.selected):hover { --rim: color-mix(in srgb, var(--fill), #fff 10%); } .d3-unit.can-press:not(.selected):hover .d3-unit-fill { fill: var(--rim); } }
 
-.d3-dims path { fill: none; stroke: var(--print-soft); stroke-width: 1; }
-.d3-plan .d3-dims text { font-size: 11px; font-weight: 500; }
-.d3-plan .d3-dims .strong { font-size: 12.5px; font-weight: 700; }
-.d3-north circle, .d3-north path { fill: none; stroke: var(--print-line); stroke-width: 1.1; }
-.d3-north .solid { fill: var(--print-line); }
+/* A floor is drawn when it opens: the pen goes along every wall, then the rest is filled in.
+   --pen is the length of the longest wall (FloorPlan.jsx); shorter ones are simply finished sooner. */
+.d3-floor .d3-wall { stroke-dasharray: var(--pen); animation: d3-pen 0.62s var(--ease-in-out) backwards; }
+.d3-floor .d3-unit-fill { animation: fade-in 0.36s 0.16s backwards; }
+.d3-floor :is(.d3-things, .d3-glass, .d3-door, .d3-balcony, .d3-lift), .d3-floor text, .d3-dims { animation: fade-in 0.3s 0.34s backwards; }
+@keyframes d3-pen { from { stroke-dashoffset: var(--pen); } }
+
+.d3-dims path { fill: none; stroke: var(--print-soft); stroke-width: 1; stroke-opacity: 0.8; }
+.d3-plan .d3-dims text { font-size: 11.5px; font-weight: 500; fill: var(--print-soft); }
+.d3-plan .d3-dims .strong { font-size: 13px; font-weight: 600; fill: var(--line); }
+.d3-north circle, .d3-north path { fill: none; stroke: var(--print-soft); stroke-width: 1.1; }
+.d3-north .solid { fill: var(--line); stroke: var(--line); }
 .d3-plan .d3-north text { font-size: 12px; font-weight: 700; }
 
 /* The title strip at the foot of the sheet */
-.d3-title { display: flex; flex-wrap: wrap; border-top: 1px solid rgba(238, 245, 252, 0.55); font-size: 14px; }
-.d3-title > div { padding: 10px 16px; border-right: 1px solid rgba(238, 245, 252, 0.25); min-width: 0; }
-.d3-title > div > span { display: block; font-size: 12px; color: var(--print-soft); }
-.d3-title > div > b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.d3-title .d3-title-name { flex: 1 1 170px; }
-.d3-title-name b { display: block; font-size: 18px; font-stretch: var(--condensed); line-height: 1.15; overflow-wrap: anywhere; }
-.d3-scale rect { fill: none; stroke: var(--print-line); }
-.d3-scale .solid { fill: var(--print-line); }
+.d3-title { display: flex; flex-wrap: wrap; border-top: 1px solid var(--hair); font-size: 14.5px; }
+.d3-title > div { padding: 14px 22px; border-right: 1px solid var(--hair); min-width: 0; }
+.d3-title > div:last-child { border-right: 0; }
+.d3-title > div > span { display: block; font-size: 13px; color: var(--print-soft); }
+.d3-title > div > b { font-weight: 600; }
+.d3-title .d3-title-name { flex: 1 1 190px; }
+.d3-title-name b { display: block; font-size: 19px; font-weight: 650; font-stretch: var(--display); letter-spacing: -0.015em; line-height: 1.2; overflow-wrap: anywhere; }
+.d3-scale rect { fill: none; stroke: var(--line); }
+.d3-scale .solid { fill: var(--line); }
 .d3-plan .d3-scale { margin: 3px 0 0; }
 .d3-plan .d3-scale text { font-size: 10px; fill: var(--print-soft); }
 .d3-plan .d3-scale text:first-of-type { text-anchor: start; }
 
 /* ---------- The 3D view ---------- */
 
-.d3-view, .d3-preview { font-family: var(--font); }
+.d3-view, .d3-preview { font-family: var(--font); color: var(--ink); }
 .d3-view { border: 1px solid var(--rule); border-radius: var(--radius-lg); background: var(--sheet); overflow: clip; }
 
 /* The bar on top: kind of drawing, building, unit */
-.d3-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 14px; border-bottom: 1px solid var(--rule); }
-.d3-switch { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--sheet-2); margin-right: auto; }
+.d3-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 14px; container: d3-bar / inline-size; }
+/* Three equal parts with one white plate behind the picked one, which slides (--i: its place) */
+.d3-switch { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 11px; background: var(--desk); margin-right: auto; }
+.d3-switch::before {
+  content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: 8px; background: var(--sheet);
+  box-shadow: 0 1px 2px rgba(13, 42, 92, 0.14); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform 0.3s var(--ease-in-out), background-color 0.3s;
+}
+.d3-view.print .d3-switch::before, .d3-view.plan .d3-switch::before { background: var(--print); }
 .d3-switch button {
-  min-height: 34px; padding: 0 16px; border: 0; border-radius: 5px; background: none; color: var(--pencil);
-  font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color 0.2s, color 0.2s;
+  position: relative; min-height: 36px; padding: 0 18px; border: 0; border-radius: 8px; background: none; color: var(--pencil);
+  font-size: 14.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 0.2s;
 }
 .d3-switch button:hover { color: var(--ink); }
-.d3-switch button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-.d3-view.print .d3-switch button[aria-pressed="true"], .d3-view.plan .d3-switch button[aria-pressed="true"] { background: #133a63; }
+.d3-switch button[aria-pressed="true"] { color: var(--ink); }
+.d3-view.print .d3-switch button[aria-pressed="true"], .d3-view.plan .d3-switch button[aria-pressed="true"] { color: #fff; }
 .d3-switch button:disabled { opacity: 0.45; cursor: not-allowed; }
-.d3-pick { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--pencil); min-width: 0; }
-.d3-pick select { width: auto; min-width: 130px; max-width: 220px; height: 40px; color: var(--ink); font-weight: 500; }
+.d3-pick { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; color: var(--pencil); min-width: 0; }
+.d3-pick select { width: auto; min-width: 130px; max-width: 220px; height: 44px; color: var(--ink); font-size: 14.5px; font-weight: 500; }
+/* A narrow bar: the lists say "All buildings" and "Choose a unit" themselves, so their names are only read aloud */
+@container d3-bar (min-width: 600px) and (max-width: 800px) { .d3-pick { gap: 0; font-size: 0; } }
 
 .d3-body { position: relative; }
-.d3-stage { position: relative; height: clamp(420px, 66vh, 640px); overflow: hidden; background: #e8e3d9; transition: background-color 0.9s; }
+.d3-stage { position: relative; height: clamp(440px, 68vh, 700px); overflow: hidden; background: var(--paper); }
 .d3-stage[hidden] { display: none; }
-.print .d3-stage { background: #133a63; }
+.print .d3-stage { background: var(--print); }
 .d3-box { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; }
 .d3-canvas { display: block; width: 100%; height: 100%; cursor: grab; }
 .d3-canvas:active { cursor: grabbing; }
 
 /* Names and numbers on the model (labels.js) */
 .d3-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.d3-label { position: absolute; top: 0; left: 0; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; color: var(--ink); }
-.d3-label.unit { padding: 3px 5px 2px; border-radius: 3px; background: rgba(255, 254, 251, 0.94); box-shadow: 0 0 0 1px rgba(31, 38, 51, 0.28); font-size: 12px; font-weight: 600; }
-.d3-label.unit.Booked { background: #fff4da; }
-.d3-label.unit.Sold { background: #fbe9e1; }
-.d3-label.unit.picked { background: var(--ink); color: #fff; font-size: 13px; padding: 5px 8px 4px; box-shadow: none; z-index: 1; }
-.d3-label.name { padding: 5px 10px 4px; border-radius: 4px; background: var(--sheet); box-shadow: 0 0 0 1px var(--ink); font-size: 15px; font-weight: 700; font-stretch: 85%; z-index: 1; }
-.d3-label.floor { font-size: 12.5px; font-weight: 600; color: #574f43; text-shadow: 0 0 3px #e8e3d9, 0 0 3px #e8e3d9, 0 0 5px #e8e3d9; }
-.d3-label.room { font-size: 11.5px; font-weight: 500; color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff; }
-.d3-label.measure { font-size: 12.5px; font-weight: 700; color: var(--print-line); padding: 2px 6px; background: var(--print); }
-.print .d3-label.unit { background: #1c4b7b; color: #fff; box-shadow: 0 0 0 1px rgba(238, 245, 252, 0.75); }
-.print .d3-label.unit.Booked { background: #7d6231; }
-.print .d3-label.unit.Sold { background: #87412f; }
-.print .d3-label.unit.picked { background: #fff; color: #133a63; }
-.print .d3-label.name { background: var(--print); color: #fff; box-shadow: 0 0 0 1px var(--print-line); }
-.print .d3-label.floor, .print .d3-label.room { color: var(--print-line); text-shadow: 0 0 3px #133a63, 0 0 3px #133a63, 0 0 5px #133a63; }
+.d3-label { position: absolute; top: 0; left: 0; white-space: nowrap; line-height: 1; color: var(--ink); }
+.d3-label.is-unit { padding: 4px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.95); box-shadow: 0 0 0 1px rgba(15, 30, 61, 0.14); font-size: 11.5px; font-weight: 600; }
+.d3-label.is-unit.is-Booked { background: var(--marigold); box-shadow: 0 0 0 1px rgba(15, 30, 61, 0.2); }
+.d3-label.is-unit.is-Sold { background: var(--accent); color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); }
+.d3-label.is-unit.is-picked { background: var(--ink); color: #fff; font-size: 14px; font-weight: 650; padding: 7px 10px; border-radius: 7px; box-shadow: 0 0 0 1.5px #fff; z-index: 1; }
+.d3-label.is-name { padding: 7px 11px; border-radius: 7px; background: var(--sheet); box-shadow: 0 0 0 1px rgba(15, 30, 61, 0.1), 0 6px 16px -6px rgba(13, 42, 92, 0.35); font-size: 14px; font-weight: 650; font-stretch: 106%; z-index: 1; }
+.d3-label.is-floor { font-size: 12.5px; font-weight: 550; color: var(--pencil); text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 6px var(--paper); }
+.d3-label.is-room { font-size: 11.5px; font-weight: 500; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff; }
+.d3-label.is-measure { padding: 2px 7px; background: var(--print); color: var(--print-ink); font-size: 12.5px; font-weight: 600; }
+.print .d3-label.is-unit { background: var(--print); color: var(--print-ink); box-shadow: 0 0 0 1px rgba(234, 241, 255, 0.55); }
+.print .d3-label.is-unit.is-Booked { background: var(--print-booked); color: var(--ink); box-shadow: none; }
+.print .d3-label.is-unit.is-Sold { background: var(--print-cobalt); color: #fff; box-shadow: none; }
+.print .d3-label.is-unit.is-picked { background: #fff; color: var(--print); box-shadow: none; }
+.print .d3-label.is-name { background: var(--print-ink); color: var(--print); box-shadow: none; }
+.print .d3-label.is-floor, .print .d3-label.is-room { color: var(--print-ink); text-shadow: 0 0 3px var(--print), 0 0 3px var(--print), 0 0 5px var(--print); }
 
 /* Floors, like the buttons in a lift: the top floor on top */
 .d3-floors {
-  position: absolute; z-index: 3; left: 12px; top: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 4px;
-  width: 58px; height: fit-content; max-height: calc(100% - 24px); overflow-y: auto; scrollbar-width: thin; padding: 5px;
-  border: 1px solid var(--rule-strong); border-radius: 9px; background: var(--sheet);
+  position: absolute; z-index: 3; left: 14px; top: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 2px;
+  width: 54px; height: fit-content; max-height: calc(100% - 28px); overflow-y: auto; scrollbar-width: thin; padding: 5px;
+  border-radius: 12px; background: var(--sheet); box-shadow: 0 0 0 1px rgba(15, 30, 61, 0.08), 0 8px 24px -12px rgba(13, 42, 92, 0.4);
 }
 .d3-floors button {
-  flex: none; height: 32px; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--ink);
-  font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+  position: relative; flex: none; height: 32px; border: 0; border-radius: 7px; background: none; color: var(--ink);
+  font-size: 14.5px; font-weight: 600; cursor: pointer; transition: background-color 0.15s, color 0.15s;
 }
-.d3-floors button:hover { background: var(--sheet-2); }
-.d3-floors button.planned { border: 1px dashed #8ea6c2; color: #2d5596; }
-.d3-floors button[aria-pressed="true"] { background: var(--ink); color: #fff; border: 1px solid var(--ink); }
-.plan .d3-floors { position: static; flex-direction: row-reverse; justify-content: flex-end; width: auto; max-height: none; height: auto; overflow: auto hidden; border-width: 0 0 1px; border-radius: 0; padding: 8px 14px; }
+.d3-floors button:hover { background: var(--paper); }
+.d3-floors button.planned { color: var(--accent); box-shadow: none; outline: 1px dashed #9db3ec; outline-offset: -3px; } /* a floor still to come */
+.d3-floors button[aria-pressed="true"] { background: var(--accent); color: #fff; outline: 0; }
+.d3-floors button.planned:focus-visible, .d3-floors button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.d3-floors button[aria-pressed="true"]:focus-visible { outline-color: #fff; outline-offset: -4px; }
+.plan .d3-floors { position: static; flex-direction: row-reverse; justify-content: flex-end; width: auto; max-height: none; height: auto; overflow: auto hidden; border-radius: 0; box-shadow: none; border-top: 1px solid var(--rule); padding: 8px 14px; }
 .plan .d3-floors button { min-width: 40px; }
 .plan .d3-plan { border-radius: 0; }
 
 /* Buttons to move the model */
-.d3-tools { position: absolute; z-index: 2; right: 12px; bottom: 12px; display: flex; border: 1px solid var(--rule-strong); border-radius: 9px; overflow: hidden; background: var(--sheet); }
-.d3-tools button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-left: 1px solid var(--rule); background: none; color: var(--ink); cursor: pointer; }
-.d3-tools button:first-child { border-left: 0; }
-.d3-tools button:hover { background: var(--sheet-2); }
-.d3-tools button:focus-visible, .d3-floors button:focus-visible { outline-offset: -2px; }
+.d3-tools { position: absolute; z-index: 2; right: 14px; bottom: 14px; display: flex; gap: 2px; padding: 4px; border-radius: 12px; background: var(--sheet); box-shadow: 0 0 0 1px rgba(15, 30, 61, 0.08), 0 8px 24px -12px rgba(13, 42, 92, 0.4); }
+.d3-tools button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: var(--ink); cursor: pointer; transition: background-color 0.15s, transform 0.12s var(--ease-out); }
+.d3-tools button:hover { background: var(--paper); }
+.d3-tools button:active { transform: scale(0.94); }
+.d3-tools button:focus-visible { outline-offset: -2px; }
+
+/* On the blueprint the controls belong to the sheet: the same blue, with a drawn edge */
+.print .d3-stage ~ .d3-stamp, .print .d3-floors, .print .d3-tools { background: var(--print); color: var(--print-ink); box-shadow: 0 0 0 1px var(--print-line); }
+@media (min-width: 761px) {
+  .d3-floors, .d3-tools, .d3-floors button, .d3-tools button { transition: background-color 0.35s, color 0.35s, box-shadow 0.35s, transform 0.12s; }
+  .print .d3-floors button { color: var(--print-ink); }
+  .print .d3-floors button.planned { outline-color: #6b8bcb; }
+  .print .d3-floors button[aria-pressed="true"] { background: var(--print-ink); color: var(--print); }
+  .print .d3-floors button:not([aria-pressed="true"]):hover { background: #1a3f80; }
+}
+.print .d3-tools button { color: var(--print-ink); }
+.print .d3-tools button:hover { background: #1a3f80; }
+.print .d3-tools button:focus-visible, .print .d3-floors button:focus-visible { outline-color: #fff; }
 
 .d3-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--pencil); font-weight: 500; }
 .print .d3-wait { color: var(--print-soft); }
-.d3-empty { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 12px 18px; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--sheet); text-align: center; color: var(--pencil); }
-.d3-empty b { display: block; color: var(--ink); font-size: 16px; }
-.d3-hint { position: absolute; left: 50%; top: 14px; margin: 0; padding: 7px 14px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 500; white-space: nowrap; opacity: 0; transform: translate(-50%, -6px); transition: opacity 0.2s, transform 0.2s var(--ease-out); pointer-events: none; }
+.d3-empty { position: absolute; left: 50%; top: 28px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 14px 20px; border-radius: 12px; background: var(--sheet); box-shadow: 0 0 0 1px rgba(15, 30, 61, 0.08), 0 8px 24px -12px rgba(13, 42, 92, 0.4); text-align: center; color: var(--pencil); }
+.d3-empty b { display: block; color: var(--ink); font-size: 17px; font-weight: 650; }
+.d3-hint { position: absolute; left: 50%; top: 16px; margin: 0; padding: 9px 16px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 500; white-space: nowrap; opacity: 0; transform: translate(-50%, -6px); transition: opacity 0.2s, transform 0.2s var(--ease-out); pointer-events: none; }
 .d3-hint.on { opacity: 1; transform: translate(-50%, 0); }
 
-/* The corner stamp of the blueprint */
-.d3-stamp { position: absolute; left: 12px; bottom: 12px; max-width: min(300px, calc(100% - 320px)); padding: 8px 12px; border: 1px solid var(--print-line); outline: 1px solid rgba(238, 245, 252, 0.35); outline-offset: 2px; background: var(--print); color: var(--print-line); pointer-events: none; }
-.d3-floors ~ .d3-stamp { left: 82px; }
-.d3-stamp b { display: block; font-size: 17px; font-stretch: var(--condensed); line-height: 1.2; overflow-wrap: anywhere; }
-.d3-stamp span { display: block; font-size: 12.5px; line-height: 1.35; color: var(--print-soft); }
+/* The corner stamp of the blueprint. It arrives when the sheet has rolled down to the bottom. */
+.d3-stamp { position: absolute; left: 14px; bottom: 14px; max-width: min(320px, calc(100% - 320px)); padding: 12px 16px; color: var(--print-ink); pointer-events: none; animation: fade-in 0.3s 0.85s backwards; }
+.d3-floors ~ .d3-stamp { left: 84px; }
+.d3-stamp b { display: block; font-size: 17px; font-weight: 650; font-stretch: var(--display); letter-spacing: -0.01em; line-height: 1.25; overflow-wrap: anywhere; }
+.d3-stamp span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--print-soft); }
 
 /* The chosen unit */
-.d3-details { position: absolute; z-index: 4; right: 12px; top: 12px; width: 264px; padding: 14px 16px 16px; border: 1px solid var(--rule-strong); border-radius: var(--radius-lg); background: var(--sheet); box-shadow: var(--shadow); animation: d3-in 0.22s var(--ease-out); }
-@keyframes d3-in { from { opacity: 0; transform: translateX(10px); } }
-.d3-details-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.d3-details h3 { font-size: 24px; font-stretch: var(--condensed); line-height: 1.1; overflow-wrap: anywhere; }
-.d3-details-head .icon-btn { margin: -6px -8px -6px auto; }
-.d3-details dl { margin: 0; font-size: 14px; }
-.d3-money dd { white-space: nowrap; }
-.d3-details dl > div { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; border-top: 1px solid var(--rule); }
-.d3-details dl > div:first-child { border-top: 0; }
+.d3-details { position: absolute; z-index: 4; right: 14px; top: 14px; width: 276px; padding: 18px 20px 20px; border-radius: var(--radius-lg); background: var(--sheet); box-shadow: 0 0 0 1px rgba(15, 30, 61, 0.06), var(--shadow); animation: d3-in 0.26s var(--ease-out); }
+@keyframes d3-in { from { opacity: 0; transform: translateX(14px); } }
+.d3-details-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.d3-details h3 { font-size: 26px; font-weight: 650; font-stretch: var(--display); letter-spacing: -0.02em; line-height: 1.1; overflow-wrap: anywhere; }
+.d3-details-head .icon-btn { margin: -8px -10px -8px auto; }
+.d3-details dl { margin: 0; font-size: 14.5px; }
+.d3-details dl > div { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; }
 .d3-details dt { color: var(--pencil); }
-.d3-details dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.d3-details .d3-money { margin-top: 4px; border-top: 1px solid var(--ink); }
-.d3-details .d3-money .total { border-top: 1.5px solid var(--ink); border-bottom: 3px double var(--ink); }
-.d3-details-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.d3-details dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.d3-money dd { white-space: nowrap; }
+.d3-details .d3-money { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.d3-details .d3-money .total { align-items: baseline; padding-top: 8px; }
+.d3-details .d3-money .total dd { font-size: 20px; font-weight: 650; font-stretch: 106%; letter-spacing: -0.015em; }
+.d3-details-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .d3-details-actions .btn { flex: 1; }
 
 /* On the floor plan it is a strip along the bottom edge of the window, so that it never covers the unit itself */
 .plan .d3-chosen { position: sticky; bottom: 0; z-index: 4; }
-.plan .d3-details { position: relative; right: auto; top: auto; width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 12px 60px 12px 16px; border-width: 1px 0 0; border-radius: 0; box-shadow: 0 -8px 20px rgba(31, 38, 51, 0.1); animation-name: d3-up; }
+.plan .d3-details { position: relative; right: auto; top: auto; width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; padding: 14px 60px 14px 20px; border-radius: 0; box-shadow: 0 -10px 30px -10px rgba(13, 42, 92, 0.25); animation-name: d3-up; }
 .plan .d3-details-head { margin: 0; }
-.plan .d3-details-head .icon-btn { position: absolute; right: 10px; top: 14px; margin: 0; }
-.plan .d3-details dl, .plan .d3-details .d3-money { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; border: 0; }
-.plan .d3-details dl > div, .plan .d3-details .d3-money .total { flex-direction: column; justify-content: flex-start; gap: 0; padding: 0; border: 0; }
-.plan .d3-details dt { font-size: 12.5px; line-height: 1.3; }
-.plan .d3-details dd { text-align: left; }
+.plan .d3-details-head .icon-btn { position: absolute; right: 10px; top: 16px; margin: 0; }
+.plan .d3-details dl, .plan .d3-details .d3-money { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 0; padding: 0; border: 0; }
+.plan .d3-details dl > div, .plan .d3-details .d3-money .total { flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 0; padding: 0; }
+.plan .d3-details .d3-fact-building { display: none; } /* it is in the title of the drawing */
+.plan .d3-details dt { font-size: 13px; line-height: 1.35; }
+.plan .d3-details dd, .plan .d3-details .d3-money .total dd { text-align: left; font-size: 15px; font-stretch: 100%; letter-spacing: 0; }
 .plan .d3-details-actions { margin: 0 0 0 auto; }
-@media (max-width: 960px) { .plan .d3-chosen { bottom: calc(61px + env(safe-area-inset-bottom)); } } /* above the app's menu */
+@media (max-width: 960px) { .app .plan .d3-chosen { bottom: calc(61px + env(safe-area-inset-bottom)); } } /* above the app's menu */
 @keyframes d3-up { from { opacity: 0; transform: translateY(24px); } }
 
-.d3-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; min-height: 58px; padding: 10px 16px; border-top: 1px solid var(--rule); }
-.d3-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--pencil); }
-.d3-legend li { display: flex; align-items: center; gap: 6px; }
-.d3-legend b { color: var(--ink); font-variant-numeric: tabular-nums; }
-.d3-legend i { width: 20px; height: 13px; border: 1.5px solid var(--rule-strong); border-radius: 3px; background: var(--wall-empty); }
-.d3-legend i.Booked { background: var(--wall-booked); border-color: var(--wall-booked); }
-.d3-legend i.Sold { background: var(--wall-sold); border-color: var(--wall-sold); }
-.d3-legend i.planned { border: 1.5px dashed #2d5596; background: #e3ebf5; }
-.print .d3-legend i.Available, .plan .d3-legend i.Available { background: #1c4b7b; border-color: #1c4b7b; }
-.plan .d3-legend i.Booked { background: #8a6a2f; border-color: #8a6a2f; }
-.plan .d3-legend i.Sold { background: #87412f; border-color: #87412f; }
+.d3-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; min-height: 60px; padding: 10px 20px; }
+.d3-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; color: var(--pencil); }
+.d3-legend li { display: flex; align-items: center; gap: 7px; }
+.d3-legend b { color: var(--ink); font-weight: 650; }
+.d3-legend i { width: 14px; height: 14px; border: 1.5px solid var(--rule-strong); border-radius: 4px; background: var(--sheet); }
+.d3-legend i.Booked { background: var(--marigold); border-color: var(--marigold); }
+.d3-legend i.Sold { background: var(--accent); border-color: var(--accent); }
+.d3-legend i.planned { border: 1.5px dashed var(--accent); background: var(--accent-soft); }
 
-.d3-slider { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 500; }
-.d3-slider input { appearance: none; -webkit-appearance: none; width: 190px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+.d3-slider { display: flex; align-items: center; gap: 14px; font-size: 14.5px; font-weight: 500; white-space: nowrap; }
+.d3-slider input { appearance: none; -webkit-appearance: none; width: 190px; height: 30px; padding: 0; border: 0; background: none; box-shadow: none; cursor: pointer; }
 .d3-slider input:focus { box-shadow: none; }
-.d3-slider input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.d3-slider input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--ink) var(--at), var(--rule-strong) var(--at)); }
-.d3-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 16px; margin-top: -6px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--sheet); }
+.d3-slider input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.d3-slider input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--at), var(--rule-strong) var(--at)); }
+.d3-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border: 5px solid var(--accent); border-radius: 50%; background: var(--sheet); transition: transform 0.14s var(--ease-out); }
+.d3-slider input:active::-webkit-slider-thumb { transform: scale(1.15); }
 .d3-slider input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--rule-strong); }
-.d3-slider input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--ink); }
-.d3-slider input::-moz-range-thumb { width: 20px; height: 14px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--sheet); }
+.d3-slider input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.d3-slider input::-moz-range-thumb { width: 10px; height: 10px; border: 5px solid var(--accent); border-radius: 50%; background: var(--sheet); }
 
 /* The flat drawing, where there is no 3D */
-.d3-flat { height: 100%; overflow: auto; padding: 18px 18px 18px 84px; }
+.d3-flat { height: 100%; overflow: auto; padding: 22px 22px 22px 86px; }
 .d3-flat svg { display: block; width: 100%; max-width: 860px; margin: 0 auto; font-family: var(--font); }
 .d3-flat text { font-size: 12px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
-.d3-flat text.name { font-size: 15px; font-weight: 700; text-anchor: start; }
+.d3-flat text.name { font-size: 16px; font-weight: 650; font-stretch: var(--display); text-anchor: start; }
 .d3-flat text.floor { font-size: 11.5px; font-weight: 500; text-anchor: end; fill: var(--pencil); }
-.d3-flat rect { fill: var(--wall-empty); stroke: var(--ink); stroke-width: 1; }
-.d3-flat .Booked rect { fill: var(--wall-booked); }
-.d3-flat .Sold rect { fill: var(--wall-sold); }
+.d3-flat rect { fill: var(--sheet); stroke: var(--rule-strong); stroke-width: 1.2; }
+.d3-flat .Booked rect { fill: var(--marigold); stroke: var(--marigold); }
+.d3-flat .Sold rect { fill: var(--accent); stroke: var(--accent); }
 .d3-flat .Sold text { fill: #fff; }
-.d3-flat .planned rect { stroke: #2d5596; stroke-dasharray: 4 3; }
-.d3-flat .unit[role="button"] { cursor: pointer; }
-.d3-flat .unit:focus { outline: none; }
-.d3-flat .unit:focus-visible rect, .d3-flat .selected rect { stroke-width: 3; stroke-dasharray: none; }
+.d3-flat .planned rect { stroke: var(--accent); stroke-dasharray: 4 3; }
+.d3-flat .d3-flat-unit[role="button"] { cursor: pointer; }
+.d3-flat .d3-flat-unit:focus { outline: none; }
+.d3-flat .d3-flat-unit:focus-visible rect, .d3-flat .selected rect { stroke: var(--ink); stroke-width: 3; stroke-dasharray: none; }
 .d3-flat .quiet { opacity: 0.35; }
 .d3-flat .ground { stroke: var(--ink); stroke-width: 2; }
-.d3-flat.print text, .d3-flat.print text.floor { fill: var(--print-line); }
-.d3-flat.print .Available rect { fill: #1c4b7b; }
-.d3-flat.print rect, .d3-flat.print .ground { stroke: var(--print-line); }
+.d3-flat.print text, .d3-flat.print text.floor { fill: var(--print-ink); }
+.d3-flat.print rect { fill: #143876; stroke: var(--print-soft); }
+.d3-flat.print .Booked rect { fill: var(--print-booked); stroke: var(--print-booked); }
+.d3-flat.print .Booked text { fill: var(--ink); }
+.d3-flat.print .Sold rect { fill: var(--print-cobalt); stroke: var(--print-cobalt); }
+.d3-flat.print .d3-flat-unit:focus-visible rect, .d3-flat.print .selected rect, .d3-flat.print .ground { stroke: #fff; }
 
 @media (pointer: coarse) {
   .d3-switch button { min-height: 42px; }
   .d3-tools button, .d3-floors button { min-height: 44px; }
   .d3-tools button { width: 46px; height: 46px; }
   .d3-pick select { height: 46px; }
+  .d3-slider input { height: 44px; }
 }
 
 @media (max-width: 760px) {
   .d3-bar { padding: 10px; gap: 10px; }
   .d3-switch { flex: 1 1 100%; }
-  .d3-switch button { flex: 1; padding: 0 6px; }
+  .d3-switch button { padding: 0 4px; }
   .d3-pick { flex: 1 1 0; flex-direction: column; align-items: stretch; gap: 4px; font-size: 13px; }
   .d3-pick select { width: 100%; min-width: 0; max-width: none; }
   .d3-stage { height: clamp(380px, 58svh, 520px); }
   /* The floors become a row over the picture, that slides sideways */
-  .d3-floors, .plan .d3-floors { position: static; flex-direction: row-reverse; justify-content: flex-end; width: auto; max-height: none; height: auto; overflow: auto hidden; border-width: 0 0 1px; border-radius: 0; padding: 7px 10px; }
+  .d3-floors, .plan .d3-floors, .print .d3-floors { position: static; flex-direction: row-reverse; justify-content: flex-end; gap: 4px; width: auto; max-height: none; height: auto; overflow: auto hidden; border-radius: 0; border-top: 1px solid var(--rule); background: var(--sheet); color: var(--ink); box-shadow: none; padding: 7px 10px; }
   .d3-floors button { min-width: 44px; }
   .d3-floors button.all { order: 1; }
-  .d3-stamp { position: static; max-width: none; padding: 8px 14px; border-width: 1px 0 0; outline: 0; }
+  .d3-stamp, .d3-floors ~ .d3-stamp, .print .d3-stage ~ .d3-stamp { position: static; max-width: none; padding: 12px 16px; box-shadow: none; border-top: 1px solid var(--print-line); }
+  .d3-tools { right: 10px; bottom: 10px; }
+  .d3-foot { padding: 12px 16px; }
   .d3-slider { width: 100%; }
   .d3-slider input { flex: 1; width: auto; }
-  .d3-flat { padding: 12px; }
+  .d3-flat { padding: 14px; }
+  .d3-plan-note { padding: 12px 16px 0; }
+  .d3-title > div { padding: 12px 16px; }
   /* The chosen unit slides up from the bottom */
-  .d3-view:not(.plan) .d3-details { position: absolute; left: 0; right: 0; top: auto; bottom: 0; width: auto; border-width: 1px 0 0; border-radius: 14px 14px 0 0; animation-name: d3-up; }
+  .d3-view:not(.plan) .d3-details { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 16px 18px 18px; border-radius: 16px 16px 0 0; animation-name: d3-up; }
   .d3-view:not(.plan) .d3-details dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
-  .d3-details dl > div:nth-child(2) { border-top: 0; }
-  .d3-details .d3-money > div:nth-child(2):not(.total) { border-top: 0; }
-  .d3-details .d3-money .total { grid-column: 1 / -1; }
+  .d3-view:not(.plan) .d3-details .d3-money .total { grid-column: 1 / -1; }
+  .d3-view:not(.plan) .d3-details-actions { margin-top: 12px; }
   /* Two short rows: kind, size and floor are on the drawing already */
-  .plan .d3-details { gap: 8px 14px; padding: 10px 14px; }
+  .plan .d3-details { gap: 8px 14px; padding: 12px 16px; }
   .plan .d3-details dl:not(.d3-money) { display: none; }
-  .plan .d3-details .d3-money { order: 3; flex: 1 1 100%; gap: 4px 18px; }
+  .plan .d3-details .d3-money { order: 3; flex: 1 1 100%; gap: 4px 20px; }
   .plan .d3-details-head { flex: 1; }
-  .plan .d3-details-head .icon-btn { right: 6px; top: 10px; }
+  .plan .d3-details-head .icon-btn { right: 6px; top: 12px; }
   .plan .d3-details-actions { flex: none; margin: 0 40px 0 0; }
 }
 
 /* ---------- Live preview in the layout form ---------- */
 
-.d3-preview { position: relative; height: 360px; border: 1px solid var(--rule); border-radius: var(--radius-lg); overflow: hidden; background: #e8e3d9; }
-.d3-preview .d3-tools button { width: 36px; height: 36px; }
-@media (pointer: coarse) { .d3-preview .d3-tools button { width: 44px; height: 44px; } }
+.d3-preview { position: relative; height: 380px; border-radius: var(--radius-lg); overflow: hidden; background: var(--paper); }
 @media (max-width: 760px) { .d3-preview { height: 300px; } }
 
 /* ---------- Land plan ---------- */
 
-.d3-land { margin: 0; border-radius: var(--radius-lg); overflow: hidden; background: var(--print); color: var(--print-line); }
+.d3-land { margin: 0; border-radius: var(--radius-lg); overflow: hidden; background: var(--print); color: var(--line); }
 .d3-land svg { display: block; font-family: var(--font); }
-.d3-land svg text { fill: var(--print-line); text-anchor: middle; font-variant-numeric: tabular-nums; }
-.d3-land-share { fill: #225889; stroke: var(--print-line); stroke-width: 1.5; }
-.d3-land-inner { fill: none; stroke: var(--print-line); stroke-opacity: 0.35; stroke-dasharray: 3 3; }
+.d3-land svg text { fill: var(--line); text-anchor: middle; }
+.d3-land-share { fill: #1b4590; stroke: var(--line); stroke-width: 1.2; }
+.d3-land-inner { fill: none; stroke: #fff; stroke-opacity: 0.35; stroke-dasharray: 3 3; }
 .d3-land-left { stroke: none; }
-.d3-land-edge { fill: none; stroke: var(--print-line); stroke-width: 2.2; stroke-dasharray: 16 5 4 5; }
-.d3-land-peg circle { fill: var(--print); stroke: var(--print-line); stroke-width: 1.4; }
-.d3-land-peg .dot { fill: var(--print-line); stroke: none; }
-.d3-land-road { fill: none; stroke: var(--print-soft); stroke-width: 1; }
-.d3-land-road.middle { stroke-dasharray: 14 12; stroke-opacity: 0.7; }
-.d3-land svg .d3-land-road-name { font-size: 12px; fill: var(--print-soft); }
-.d3-land-road-name, .d3-land-total, .d3-land-text { paint-order: stroke; stroke: var(--print); stroke-width: 5px; stroke-linejoin: round; }
-.d3-land svg .d3-land-total { font-size: 14px; font-weight: 700; }
-.d3-land-text { font-size: 13px; }
-.d3-land-text.name { font-size: 16px; font-weight: 700; font-stretch: 85%; }
-.d3-land-share ~ g .d3-land-text { stroke: #225889; }
-.d3-land figcaption { border-top: 1px solid rgba(238, 245, 252, 0.55); }
-.d3-land ul { margin: 0; padding: 4px 16px 8px; list-style: none; }
-.d3-land li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(238, 245, 252, 0.2); font-size: 14px; font-variant-numeric: tabular-nums; }
-.d3-land li:first-child { border-top: 0; }
-.d3-land-no { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 1.2px solid var(--print-line); background: #225889; font-size: 12px; font-weight: 600; }
-.d3-land li.left .d3-land-no { background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(238, 245, 252, 0.5) 3px 4px); }
+.d3-land-edge { fill: none; stroke: var(--line); stroke-width: 1.8; stroke-dasharray: 16 5 4 5; }
+.d3-land-peg circle { fill: var(--print); stroke: var(--line); stroke-width: 1.4; }
+.d3-land-peg .dot { fill: var(--line); stroke: none; }
+.d3-land-road { fill: none; stroke: var(--print-soft); stroke-width: 1; stroke-opacity: 0.7; }
+.d3-land-road.middle { stroke-dasharray: 14 12; }
+.d3-land svg .d3-land-road-name { font-size: 12.5px; fill: var(--print-soft); }
+.d3-land-road-name, .d3-land-total { paint-order: stroke; stroke: var(--print); stroke-width: 6px; stroke-linejoin: round; }
+.d3-land svg .d3-land-total { font-size: 14px; font-weight: 600; }
+.d3-land-text { font-size: 13.5px; }
+.d3-land-text.name { font-size: 17px; font-weight: 650; font-stretch: 106%; letter-spacing: -0.01em; }
+.d3-land-left ~ g .d3-land-text { paint-order: stroke; stroke: var(--print); stroke-width: 5px; stroke-linejoin: round; }
+/* The projects take their part of the plot one after the other, from the left */
+.d3-land-piece { animation: grow-right 0.5s calc(var(--n) * 90ms) var(--ease-in-out) backwards; }
+.d3-land-text, .d3-land-left { animation: fade-in 0.3s 0.4s backwards; }
+.d3-land figcaption { border-top: 1px solid var(--hair); }
+.d3-land ul { margin: 0; padding: 8px 22px 12px; list-style: none; }
+.d3-land li { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 14.5px; }
+.d3-land-no { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #1b4590; font-size: 12.5px; font-weight: 650; }
+.d3-land li.left .d3-land-no { border: 1.2px dashed var(--print-soft); background: none; }
 .d3-land li a, .d3-land li .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
-.d3-land li a { padding: 4px 0; margin: -4px 0; text-decoration: underline; text-decoration-color: rgba(238, 245, 252, 0.4); text-underline-offset: 3px; }
+.d3-land li a { padding: 4px 0; margin: -4px 0; text-decoration: underline; text-decoration-color: rgba(234, 241, 255, 0.4); text-underline-offset: 3px; }
 .d3-land li a:hover { text-decoration-color: #fff; }
 .d3-land li a:focus-visible, .d3-plan .d3-title a:focus-visible { outline-color: #fff; }
 .d3-land li b { font-weight: 600; white-space: nowrap; }
-.d3-land li .part { width: 42px; text-align: right; color: var(--print-soft); }
+.d3-land li .part { width: 46px; text-align: right; color: var(--print-soft); }
 
 /* ---------- The landing page's model ---------- */
 
 .d3-story { position: relative; width: 100%; height: 100%; min-height: 240px; }
-/* The picture fades out at its edges, so the grid and the long shadow never end in a hard line */
-.d3-story .d3-box {
-  -webkit-mask: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(to bottom, transparent, #000 5%, #000 94%, transparent);
-  -webkit-mask-composite: source-in;
-  mask: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(to bottom, transparent, #000 5%, #000 94%, transparent);
-  mask-composite: intersect;
-}
+.d3-story .d3-box { opacity: 0; transition: opacity 0.3s; }
+.d3-story .d3-box.ready { opacity: 1; }
 .d3-story .d3-canvas { cursor: default; }
-.d3-story-flat { display: block; width: 100%; height: 100%; }
-.d3-story-flat rect { stroke: var(--ink); fill: var(--wall-empty); transition: fill 0.4s; }
-.d3-story-flat .planned { stroke: #2d5596; stroke-dasharray: 5 4; fill: none; }
-.d3-story-flat .Booked { fill: var(--wall-booked); }
-.d3-story-flat .Sold { fill: var(--wall-sold); }
-.d3-story-flat .ground { stroke: var(--ink); stroke-width: 3; }
+/* Its words, on the drawing: measurements, the names of the floors, and the number of the flat */
+.d3-story .d3-label.is-measure { padding: 0 8px; font-size: 13px; }
+.d3-label.is-level { font-size: 13px; font-weight: 500; color: var(--print-soft); }
+.d3-label.is-tag { padding: 7px 10px; border-radius: 7px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 30, 61, 0.1), 0 8px 18px -8px rgba(13, 42, 92, 0.5); font-size: 14px; font-weight: 650; font-stretch: 106%; }
+.d3-label:is(.is-tag, .is-name)::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 10px; height: 10px; margin-left: -5px; border-radius: 2px; background: inherit; transform: rotate(45deg); }

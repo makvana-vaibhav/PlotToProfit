@@ -1,50 +1,39 @@
-import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { plural } from "../lib/format.js";
+import { groupByFloor } from "../lib/building.js";
+import { floorName, plural } from "../lib/format.js";
 
-// A project's units drawn as a brick wall, laid in a running bond:
-// every second course (row) starts with half a brick, so the joints never line up.
-// An empty outline is an available unit, ochre is booked and brick red is sold,
-// so the wall "fills in" as the project sells.
+// Units drawn as a building seen from the front: the top floor on top, every unit a cell.
+// An outline is an available unit, marigold is booked and cobalt is sold, so the building
+// fills in as the project sells. Row houses have no floors and stand in one row.
 //
-//   <UnitGrid units={units} linkTo={(u) => "/builder/units/" + u.unitId} />   numbered bricks that open the unit
-//   <UnitGrid units={units} compact />                                        a small wall without numbers (dashboard)
+//   <UnitGrid units={units} linkTo={(u) => "/builder/units/" + u.unitId} />   numbered cells that open the unit
+//   <UnitGrid units={units} compact />                                        small cells without numbers (cards)
 //
-// units: [{ unitId, unitNumber, status }]. The half bricks are decoration and hidden from screen readers.
+// units: [{ unitId, unitNumber, status, floorNumber }]
 export default function UnitGrid({ units, linkTo, compact, legend = true }) {
-  const ref = useRef(null);
-  const perRow = useBricksPerRow(ref, compact ? 26 : 86);
-
-  // Lay the units course by course: even courses hold perRow bricks,
-  // odd courses start and end with a half brick and hold one brick less.
-  const courses = [];
-  let next = 0;
-  for (let row = 0; next < units.length; row++) {
-    const offset = row % 2 === 1;
-    const take = offset ? perRow - 1 : perRow;
-    courses.push({ offset, units: units.slice(next, next + take), full: next + take <= units.length });
-    next += take;
-  }
-
   const count = (status) => units.filter((u) => u.status === status).length;
+  // Small ones are one run of cells. The others get a line per floor, the top floor first.
+  const floors = compact ? [{ floor: null, units }] : groupByFloor(units).reverse();
+  const withFloors = floors.some((f) => f.floor != null);
 
   return (
     <div>
-      <div ref={ref} className={"wall" + (compact ? " compact" : "")} style={{ "--cols": perRow * 2 }}
+      <div className={"units" + (compact ? " compact" : "") + (withFloors ? " with-floors" : "")}
         role={linkTo ? "group" : "list"} aria-label={`Units: ${count("Available")} available, ${count("Booked")} booked, ${count("Sold")} sold`}>
-        {courses.map((course, i) => (
-          <div className="course" key={i}>
-            {course.offset && <span className="brick half" aria-hidden="true" />}
-            {course.units.map((u) => {
-              const label = `${u.unitNumber}, ${u.status}`;
-              const text = compact ? null : u.unitNumber;
-              return linkTo ? (
-                <Link key={u.unitId} to={linkTo(u)} className={"brick " + u.status} aria-label={label} title={label}>{text}</Link>
-              ) : (
-                <span key={u.unitId} role="listitem" className={"brick " + u.status} aria-label={label} title={label}>{text}</span>
-              );
-            })}
-            {course.offset && course.full && <span className="brick half" aria-hidden="true" />}
+        {floors.map(({ floor, units: onFloor }) => (
+          <div className="floor-row" key={floor ?? "none"} role="presentation">
+            {withFloors && <span title={floor == null ? undefined : floorName(floor)}>{floor == null ? "" : floor === 0 ? <>G<span className="hide-phone">round</span></> : <><span className="hide-phone">Floor </span>{floor}</>}</span>}
+            <div role="presentation">
+              {onFloor.map((u) => {
+                const label = `${u.unitNumber}, ${u.status}`;
+                const text = compact ? null : <span>{u.unitNumber}</span>;
+                return linkTo ? (
+                  <Link key={u.unitId} to={linkTo(u)} className={"unit " + u.status} aria-label={label} title={label}>{text}</Link>
+                ) : (
+                  <span key={u.unitId} role="listitem" className={"unit " + u.status} aria-label={label} title={label}>{text}</span>
+                );
+              })}
+            </div>
           </div>
         ))}
       </div>
@@ -58,34 +47,11 @@ export default function UnitGrid({ units, linkTo, compact, legend = true }) {
 export function UnitLegend({ units }) {
   const count = (status) => units.filter((u) => u.status === status).length;
   return (
-    <div className="wall-legend">
-      <span><i aria-hidden="true" /><b>{count("Available")}</b> available</span>
-      <span><i className="Booked" aria-hidden="true" /><b>{count("Booked")}</b> booked</span>
-      <span><i className="Sold" aria-hidden="true" /><b>{count("Sold")}</b> sold</span>
-      <span className="muted">of {plural(units.length, "unit")}</span>
+    <div className="units-key">
+      <span><i className="key-mark" aria-hidden="true" /><span><b>{count("Available")}</b> available</span></span>
+      <span><i className="key-mark Booked" aria-hidden="true" /><span><b>{count("Booked")}</b> booked</span></span>
+      <span><i className="key-mark Sold" aria-hidden="true" /><span><b>{count("Sold")}</b> sold</span></span>
+      <span>of {plural(units.length, "unit")}</span>
     </div>
   );
-}
-
-// How many whole bricks fit in one course, from the width of the wall.
-// It is measured again when the screen size changes (turning a phone, resizing a window).
-function useBricksPerRow(ref, brickWidth) {
-  const [perRow, setPerRow] = useState(compactGuess(brickWidth));
-
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const measure = () => setPerRow(Math.max(3, Math.floor(element.clientWidth / brickWidth)));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref, brickWidth]);
-
-  return perRow;
-}
-
-// A first guess before the wall is measured, so the first paint is close to right.
-function compactGuess(brickWidth) {
-  return brickWidth < 40 ? 12 : 8;
 }

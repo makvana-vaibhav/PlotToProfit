@@ -28,7 +28,7 @@ export default function More() {
           <div className="menu-list">
             {group.links.map((link) => (
               <Link key={link.to} to={link.to}>
-                <span className="icon-tile"><link.icon size={20} aria-hidden="true" /></span>
+                <link.icon size={22} aria-hidden="true" />
                 <div><b>{link.label}</b><span className="muted small">{link.text}</span></div>
                 <ChevronRight className="chevron" size={18} aria-hidden="true" />
               </Link>

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { plural } from "../lib/format.js";
 import { buildingPlan, floorName, unitKey } from "./plan.js";
 
-const FLOOR = 30, GAP = 34, LEFT = 74; // sizes in the drawing, in pixels
+const FLOOR = 30, GAP = 34, LEFT = 90; // sizes in the drawing, in pixels
 
 // The flat drawing for devices that can't show 3D: every building as rows of units, one row per floor,
 // each unit as wide as its area. Units can be chosen just like in the 3D model.
@@ -45,7 +45,7 @@ export default function FlatElevation({ buildings, units, floor, selected, onPic
                     const key = unitKey(item.unit), status = item.unit.status || "Available";
                     const press = onPick && (() => onPick(key, item.unit, building.buildingId));
                     return (
-                      <g key={item.key} className={`unit ${status}${key === selected ? " selected" : ""}${f.built ? "" : " planned"}`}
+                      <g key={item.key} className={`d3-flat-unit ${status}${key === selected ? " selected" : ""}${f.built ? "" : " planned"}`}
                         {...(press ? { role: "button", tabIndex: 0, "aria-pressed": key === selected, "aria-label": `${item.unit.unitNumber}, ${status}`, onClick: press, onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(); } } } : {})}>
                         <rect x={at + 1.5} y={y + 1.5} width={Math.max(1, w - 3)} height={FLOOR - 3} rx="2" />
                         {w > 46 && <text x={at + w / 2} y={y + 19}>{item.unit.unitNumber}</text>}

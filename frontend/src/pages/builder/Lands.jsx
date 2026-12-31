@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { FileCheck2, LandPlot, MapPin, Plus } from "lucide-react";
+import { LandPlot, MapPin, Plus } from "lucide-react";
 import { get } from "../../lib/api.js";
 import { useAddParam } from "../../lib/filters.js";
 import { money, plural, sqyd } from "../../lib/format.js";
@@ -53,9 +53,7 @@ export default function Lands() {
               <div className="figures">
                 <div><span>Cost</span><b>{money(l.totalCost)}</b></div>
                 <div><span>Projects</span><b>{l.projectCount}</b></div>
-                <div><span>Papers checked</span><b className={l.papersTotal > 0 && l.papersVerified === l.papersTotal ? "green-text" : ""}>
-                  {l.papersVerified} of {l.papersTotal}{l.papersTotal > 0 && l.papersVerified === l.papersTotal && <FileCheck2 size={15} aria-hidden="true" style={{ marginLeft: 5, verticalAlign: -2 }} />}
-                </b></div>
+                <div><span>Papers checked</span><b>{l.papersVerified} of {l.papersTotal}</b></div>
               </div>
             </Link>
           ))}

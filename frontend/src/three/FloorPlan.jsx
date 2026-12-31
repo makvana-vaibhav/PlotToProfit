@@ -37,6 +37,8 @@ export default function FloorPlan({ building, units = [], floor = 0, selectedKey
   const x0 = Math.max(margin.left, (sheetW - w) / 2), y0 = margin.top;
   const X = (feet) => x0 + feet * scale, Y = (feet) => y0 + feet * scale;
 
+  const pen = Math.ceil(Math.max(0, ...items.flatMap((i) => [i.w, i.d]), drawn?.core?.w || 0, drawn?.core?.d || 0) * scale) + 1; // the longest wall, for the drawing motion
+
   const title = `${floorName(floor)}${building.buildingName ? `, ${building.buildingName}` : ""}`;
 
   return (
@@ -51,20 +53,23 @@ export default function FloorPlan({ building, units = [], floor = 0, selectedKey
           </defs>
           <rect width={sheetW} height={sheetH} fill="url(#d3-coarse)" aria-hidden="true" />
 
-          <g aria-hidden="true">
-            {terrace ? <Yards plan={plan} items={items} named={floor === 0} X={X} Y={Y} scale={scale} /> : (
-              <>
-                <rect className="d3-slab" x={X(0)} y={Y(plan.slabFrom)} width={w} height={(plan.depth - plan.slabFrom) * scale} />
-                {(drawn?.open || []).map((o, i) => <OpenArea key={i} o={o} X={X} Y={Y} scale={scale} ground={floor === 0} />)}
-                <Corridor corridors={drawn?.corridors || []} core={drawn?.core} X={X} Y={Y} scale={scale} />
-                {drawn?.core && <Core core={drawn.core} lifts={plan.floors[0].lifts} depth={plan.depth} corridors={drawn.corridors} X={X} Y={Y} scale={scale} />}
-              </>
-            )}
-          </g>
+          {/* A new key for every floor, so each one is drawn again when it opens (three.css, .d3-floor) */}
+          <g key={`${building.buildingId}-${floor}`} className="d3-floor" style={{ "--pen": pen }}>
+            <g aria-hidden="true">
+              {terrace ? <Yards plan={plan} items={items} named={floor === 0} X={X} Y={Y} scale={scale} /> : (
+                <>
+                  <rect className="d3-slab" x={X(0)} y={Y(plan.slabFrom)} width={w} height={(plan.depth - plan.slabFrom) * scale} />
+                  {(drawn?.open || []).map((o, i) => <OpenArea key={i} o={o} X={X} Y={Y} scale={scale} ground={floor === 0} />)}
+                  <Corridor corridors={drawn?.corridors || []} core={drawn?.core} X={X} Y={Y} scale={scale} />
+                  {drawn?.core && <Core core={drawn.core} lifts={plan.floors[0].lifts} depth={plan.depth} corridors={drawn.corridors} X={X} Y={Y} scale={scale} />}
+                </>
+              )}
+            </g>
 
-          {items.map((item) => (
-            <Unit key={item.key} item={item} X0={x0} Y0={y0} scale={scale} selected={item.key === selectedKey} onSelect={onSelect} />
-          ))}
+            {items.map((item) => (
+              <Unit key={item.key} item={item} X0={x0} Y0={y0} scale={scale} selected={item.key === selectedKey} onSelect={onSelect} />
+            ))}
+          </g>
 
           <g aria-hidden="true">
             <Measurements plan={plan} items={items} terrace={terrace} from={Y(plan.depth) + outside} X={X} Y={Y} />
@@ -134,7 +139,7 @@ const Unit = memo(function Unit({ item, X0, Y0, scale, selected, onSelect }) {
       {inside.balcony && <Balcony balcony={inside.balcony} box={box} scale={scale} />}
       <path className="d3-things" d={things} />
       <path className="d3-wall" d={walls.inner} strokeWidth={inner} />
-      <path className="d3-wall" d={walls.outer} strokeWidth={outer} />
+      <path className="d3-wall outer" d={walls.outer} strokeWidth={outer} />
       <path className="d3-glass" d={glass} />
       <path className="d3-door" d={doors} />
       {inside.rooms.map((r, i) => r !== main && <RoomName key={i} room={r} box={box(r)} scale={scale} />)}
@@ -183,8 +188,8 @@ function Balcony({ balcony, box, scale }) {
   );
 }
 
-// About how wide a text is, without measuring it (the letters of Anek Latin are half as wide as high)
-const textWidth = (text, size) => text.length * size * 0.53;
+// About how wide a text is, without measuring it (a letter of Mona Sans is a little over half as wide as high)
+const textWidth = (text, size) => text.length * size * 0.56;
 
 function RoomName({ room, box, scale }) {
   const size = 11;
@@ -212,7 +217,7 @@ function UnitName({ unit, status, room, box, scale }) {
   const x = box.x + box.width / 2;
   const number = String(unit.unitNumber || "—");
   let size = 19;
-  while (size > 10 && textWidth(number, size) > box.width - 8) size -= 1;
+  while (size > 10 && textWidth(number, size) > box.width - 13) size -= 1;
   const upright = textWidth(number, size) > box.width - 4 && box.height > box.width; // a very narrow unit
   const rows = [
     unit.configuration, sqft(unit.areaSqFt), status,
@@ -285,7 +290,7 @@ function Core({ core, lifts, X, Y, scale }) {
           </g>
         );
       })}
-      {lifts > 0 && core.d - liftSize > 5 && <text className="d3-room" x={X(core.x + stairW + (6.5 * lifts) / 2)} y={Y((core.d - liftSize) / 2) + 4}>Services</text>}
+      {lifts > 0 && core.d - liftSize > 5 && textWidth("Services", 11) < 6.5 * lifts * scale - 4 && <text className="d3-room" x={X(core.x + stairW + (6.5 * lifts) / 2)} y={Y((core.d - liftSize) / 2) + 4}>Services</text>}
     </g>
   );
 }

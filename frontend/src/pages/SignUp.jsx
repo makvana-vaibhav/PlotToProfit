@@ -3,7 +3,6 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { CircleAlert } from "lucide-react";
 import { post } from "../lib/api.js";
 import { getUser, homePath, startSession } from "../lib/session.js";
-import AuthLayout from "../components/AuthLayout.jsx";
 import CodeField from "../components/CodeField.jsx";
 import Field from "../components/Field.jsx";
 import PasswordField from "../components/PasswordField.jsx";
@@ -66,7 +65,7 @@ export default function SignUp() {
 
   if (sent) {
     return (
-      <AuthLayout>
+      <>
         <h1>Check your email</h1>
         <p className="muted">We sent a code to <b className="break">{form.email}</b>.</p>
 
@@ -76,12 +75,12 @@ export default function SignUp() {
           <button className="btn btn-block" disabled={busy}>{busy ? "Creating…" : "Create account"}</button>
         </form>
         <p className="login-other">Wrong email? <button type="button" className="btn-link" onClick={() => { setSent(false); setError(""); }}>Change your details</button></p>
-      </AuthLayout>
+      </>
     );
   }
 
   return (
-    <AuthLayout>
+    <>
       <h1>Create your account</h1>
       <p className="muted">For builders. Your projects, costs and sales are private to you.</p>
 
@@ -106,6 +105,6 @@ export default function SignUp() {
       </form>
       <p className="login-other">Have an account? <Link to="/login">Log in</Link></p>
       <p className="login-other muted small">Accountant or supervisor? You don't need to sign up. Ask your builder for your login.</p>
-    </AuthLayout>
+    </>
   );
 }

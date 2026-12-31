@@ -12,7 +12,8 @@
 // What it does:
 //  1. Opens every screen as the builder, the accountant and the supervisor, at computer and phone sizes,
 //     and checks each one: a heading, no console errors, no failed API calls,
-//     no "Something went wrong", nothing wider than the screen.
+//     no "Something went wrong", nothing wider than the screen, and every button and link that shows can
+//     really be pressed: it is on top at its own middle, with nothing lying over it.
 //     Also that an accountant never reads the word "profit" and a supervisor never sees a ₹.
 //  2. Runs flows F1 to F5 through the screens, with a land, project, worker, supervisor and accountant
 //     of its own, and checks the numbers: what a flat and a row house cost, the profit, the wage
@@ -20,6 +21,7 @@
 //     And F0: a new builder signs up from the landing page with an emailed code, opens every screen with
 //     no data yet, changes the email and sets a new password with "Forgot your password?".
 //  3. Switches the 3D view between Model, Blueprint and Floor plan, for each role.
+//     And presses every link in the top bar of the landing page, on a computer and in the menu on a phone.
 //  4. Deletes everything it made, through the API, and checks that the demo data is as it was.
 //     Only F0's login stays (a builder account can't be deleted); no other builder sees it.
 //  Parts that don't touch each other's data run at the same time, so their lines may be mixed.
@@ -152,6 +154,23 @@ async function leaks(page, role) {
   return text.toLowerCase().includes(HIDDEN[role]);
 }
 
+// The buttons and links that show but can't be pressed, because something else lies over their middle.
+// While a popup is open only what is in it counts.
+const covered = (page) => page.evaluate(() => {
+  const popup = document.querySelector(".modal, dialog[open]") || document;
+  const seen = [...popup.querySelectorAll('a[href]:not(.skip-link), button, summary, input[type="checkbox"], select')]
+    .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.offsetWidth > 1);
+  const problems = seen.flatMap((e) => {
+    e.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+    const box = e.getClientRects()[0];   // the first line, when a link is broken over two
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    if (top && (e.contains(top) || top.closest("label")?.contains(e))) return [];
+    return `"${(e.getAttribute("aria-label") || e.textContent || e.name).trim().slice(0, 40)}" can't be pressed, ${top ? `<${top.localName} class="${top.getAttribute("class") || ""}"> is over it` : "it is off the screen"}`;
+  });
+  window.scrollTo(0, 0);
+  return problems;
+});
+
 // Opens a screen and checks it.
 async function visit(page, path, label, role) {
   page.problems.length = 0;
@@ -168,6 +187,7 @@ async function visit(page, path, label, role) {
   if (found.loadError) problems.push("load error: " + found.loadError);
   if (found.wide) problems.push("wider than the screen");
   if (await leaks(page, role)) problems.push(`shows "${HIDDEN[role]}"`);
+  problems.push(...await covered(page));
   check(`${label}: ${path}`, problems.length === 0, problems.join("; "));
 }
 
@@ -692,6 +712,36 @@ async function drawings(browser, ids) {
   }
 }
 
+// The links in the top bar of the landing page, pressed with the mouse at any place on the page.
+async function landingLinks(browser) {
+  console.log("-- The links in the top bar of the landing page");
+  for (const size of ["computer", "phone"]) {
+    const context = await browser.newContext(SIZES[size]);
+    const p = watch(await context.newPage());
+    await p.goto(APP + "/");
+    const links = p.locator(size === "computer" ? ".lp-nav a" : ".lp-menu nav a");
+    await links.first().waitFor({ state: "attached" });   // the landing page is loaded apart from the app
+    const count = await links.count();
+    const missed = [];
+    for (let i = 0; i < count; i++) {
+      if (size === "phone") await p.click(".lp-top-in > .lp-menu-btn");
+      const id = (await links.nth(i).getAttribute("href")).slice(1);
+      await links.nth(i).click({ timeout: 5000 }).catch(() => {});   // it waits until nothing lies over the link
+      const arrived = await p.waitForFunction((section) => {
+        const top = document.getElementById(section).getBoundingClientRect().top;
+        return top > -innerHeight / 4 && top < innerHeight / 2;
+      }, id, { timeout: 5000 }).then(() => true, () => false);
+      if (!arrived) missed.push(id);
+    }
+    check(`${size}: all ${count} links go to their section`, count > 0 && missed.length === 0, missed.join(", "));
+    await p.click(size === "computer" ? '.lp-top a:has-text("Log in")' : ".lp-top-in > .lp-menu-btn");
+    if (size === "phone") await p.click('.lp-menu a:has-text("Log in")');
+    check(`${size}: and Log in opens the login page`, await p.waitForURL(/\/login$/, { timeout: 5000 }).then(() => true, () => false), p.url());
+    check(`${size}: the landing page had no console errors`, p.problems.length === 0, p.problems.join("; "));
+    await context.close();
+  }
+}
+
 // ---------- 4. Clean up through the API, newest first ----------
 
 // The demo data in short: how many records of each kind, the cash, and each project's figures.
@@ -774,7 +824,7 @@ async function main() {
   try {
     await together(
       ...["builder", "accountant", "supervisor"].flatMap((role) => [tour(browser, ids, "computer", role), tour(browser, ids, "phone", role)]),
-      signUpFlow(browser, stamp), flows(browser, stamp, made), drawings(browser, ids));
+      signUpFlow(browser, stamp), flows(browser, stamp, made), drawings(browser, ids), landingLinks(browser));
   } finally {
     await browser.close();
     await cleanUp(made);

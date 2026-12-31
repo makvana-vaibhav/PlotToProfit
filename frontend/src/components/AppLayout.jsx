@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { clearSession, getUser } from "../lib/session.js";
+import { useGlide } from "../lib/useGlide.js";
 import Logo from "./Logo.jsx";
 
 // Is this URL on the link's page or below it? "/builder/projects/5" is inside "/builder/projects".
@@ -13,6 +14,8 @@ const isActive = (path, link) => isInside(path, link.to, link.end) || link.also?
 // The frame around every page, for every role. "menu" comes from lib/menus.js.
 //
 // - Computers: a menu down the left side, in groups, with the user and "Log out" at the bottom.
+//   The page is a white sheet beside it; the open page's name sits on a white tab that is joined to
+//   the sheet, and the tab slides to the next page.
 // - Phones and tablets: a top bar with the logo and the avatar, and the menu as tab buttons
 //   at the bottom of the screen, where the thumb can reach them.
 //
@@ -23,6 +26,15 @@ export default function AppLayout({ menu }) {
   const user = getUser();
   // Under the name: a supervisor's project, or the role of the others
   const subtitle = user.role === "Supervisor" ? user.projectName : user.role;
+
+  // Puts the white tab behind the open page's link, and keeps that link in view in a low window.
+  // The profile has no link in the menu, so then there is no tab.
+  const nav = useGlide((tab, link) => {
+    const inMenu = link?.classList.contains("nav-link");
+    tab.style.opacity = inMenu ? 1 : 0;
+    if (inMenu) tab.style.transform = `translateY(${link.offsetTop}px)`;
+  });
+  const openTab = menu.tabs.findIndex((tab) => isActive(pathname, tab));
 
   function logout() {
     clearSession();
@@ -35,7 +47,8 @@ export default function AppLayout({ menu }) {
       <a href="#main" className="skip-link">Skip to content</a>
 
       {/* Side menu (computers) */}
-      <nav className="side-nav" aria-label="Main">
+      <nav className="side-nav" aria-label="Main" ref={nav}>
+        <span className="glide nav-tab" aria-hidden="true" />
         <Logo to={menu.home} label="PlotToProfit home" />
         {menu.groups.map((group, i) => (
           <div className="nav-group" key={i}>
@@ -52,7 +65,7 @@ export default function AppLayout({ menu }) {
           </div>
         ))}
         <div className="side-foot">
-          <Link to={menu.profile} className={"user-chip" + (pathname === menu.profile ? " active" : "")} aria-label="My profile">
+          <Link to={menu.profile} className={"user-chip" + (pathname === menu.profile ? " active" : "")} aria-label="My profile" aria-current={pathname === menu.profile ? "page" : undefined}>
             <span className="avatar" aria-hidden="true">{user.fullName[0]}</span>
             <span className="who">{user.fullName}<span>{subtitle}</span></span>
           </Link>
@@ -62,12 +75,12 @@ export default function AppLayout({ menu }) {
         </div>
       </nav>
 
-      <div>
+      <div className="work">
         {/* Top bar (phones and tablets) */}
         <header className="top-bar">
           <Logo to={menu.home} label="PlotToProfit home" />
           <span className="spacer" />
-          <Link to={menu.profile} className="user-chip" aria-label="My profile" style={{ flex: "none" }}>
+          <Link to={menu.profile} className="user-chip" aria-label="My profile">
             <span className="avatar" aria-hidden="true">{user.fullName[0]}</span>
           </Link>
         </header>
@@ -78,7 +91,8 @@ export default function AppLayout({ menu }) {
       </div>
 
       {/* Bottom tabs (phones and tablets) */}
-      <nav className="bottom-tabs" aria-label="Main">
+      <nav className="bottom-tabs" aria-label="Main" style={{ "--of": menu.tabs.length, "--at": openTab }}>
+        {openTab >= 0 && <span className="glide" aria-hidden="true" />}
         {menu.tabs.map((tab) => {
           const active = isActive(pathname, tab);
           return (

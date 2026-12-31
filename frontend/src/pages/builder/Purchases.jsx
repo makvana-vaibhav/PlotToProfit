@@ -9,11 +9,14 @@ import { useLoad } from "../../lib/useLoad.js";
 import { useToast } from "../../components/Toast.jsx";
 import { costFor } from "../../components/CostFor.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
+import MoreRows from "../../components/MoreRows.jsx";
 import Field from "../../components/Field.jsx";
 import FormError from "../../components/FormError.jsx";
 import Modal from "../../components/Modal.jsx";
 import NeedProject from "../../components/NeedProject.jsx";
 import PurchaseForm from "../../components/PurchaseForm.jsx";
+import RankBars from "../../components/RankBars.jsx";
+import StatTile from "../../components/StatTile.jsx";
 import Status from "../../components/Status.jsx";
 
 // Purchases: every material bought, filtered by project, material and dates. Click a row to edit it.
@@ -49,7 +52,7 @@ export default function Purchases() {
       <div className="page-head">
         <div>
           <h1>Purchases</h1>
-          <span className="sub">{plural(purchases.length, "purchase")}, {money(total)}</span>
+          <span className="sub">The material bought for every project</span>
         </div>
         <span className="spacer" />
         {addButton}
@@ -60,6 +63,14 @@ export default function Purchases() {
           <FileClock size={18} aria-hidden="true" />
           <span><b>{plural(waiting.length, "purchase")} waiting for a rate.</b> {waiting.length === 1 ? "It counts" : "They count"} as ₹0 until the bill's rate is filled in.</span>
           <button type="button" className="btn btn-light btn-sm" onClick={() => setFilter("needsRate", filters.needsRate ? "" : "true")}>{filters.needsRate ? "Show all purchases" : "Show them"}</button>
+        </div>
+      )}
+
+      {/* The total of what is listed below, and which materials it went to */}
+      {total > 0 && !filters.needsRate && (
+        <div className="breakdown">
+          <div className="kpis"><StatTile lead label="Bought" value={total} note={plural(purchases.length, "purchase")} /></div>
+          <RankBars rows={purchases} name={(p) => p.materialName} value={(p) => p.amount} />
         </div>
       )}
 
@@ -90,29 +101,29 @@ export default function Purchases() {
         </div>
       ) : (
         <div className="table-wrap">
-          <table>
+          <table className="stack">
             <thead><tr>
               <th>Date</th><th>Material</th><th>For</th><th className="right">Quantity</th><th className="right">Rate (₹)</th>
               <th>Supplier</th><th className="right">Amount (₹)</th>
             </tr></thead>
             <tbody>
               {purchases.length === 0 && <tr><td colSpan="7" className="empty">{filters.needsRate ? "Every purchase has its rate." : "No purchase matches these filters."}</td></tr>}
-              {purchases.map((p) => (
+              <MoreRows rows={purchases} columns={7}>{(p) => (
                 <tr key={p.purchaseId} {...clickableRow(() => setEditing(p))} tabIndex={-1} className={"clickable" + (p.purchaseId === justAdded ? " just-added" : "")}>
                   <td className="nowrap">{showDate(p.purchaseDate)}</td>
-                  <td><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(p); }}><span className="visually-hidden">Edit </span>{p.materialName}</button></td>
+                  <td className="t-main"><button type="button" className="row-link" onClick={(ev) => { ev.stopPropagation(); setEditing(p); }}><span className="visually-hidden">Edit </span>{p.materialName}</button></td>
                   <td>{costFor(p)}<div className="muted small">{p.projectName}</div></td>
-                  <td className="right nowrap">{num(p.quantity)} {p.measureUnit}</td>
+                  <td className="right nowrap t-side">{num(p.quantity)} {p.measureUnit}</td>
                   {p.rate == null ? (
-                    // The rate is still to come: one button over both columns that depend on it
-                    <td className="right"><button type="button" className="btn-rate" onClick={(ev) => { ev.stopPropagation(); setRating(p); }} aria-label={`Add the rate of ${p.materialName}, ${showDate(p.purchaseDate)}`}>Add rate</button></td>
-                  ) : <td className="right">{num(p.rate)}</td>}
-                  <td>{p.supplierName || <span className="muted">—</span>}</td>
-                  <td className="right">{p.amount == null ? <span className="muted">—</span> : num(p.amount)}</td>
+                    // The rate is still to come: a button in its place
+                    <td className="right t-amount no-sign"><button type="button" className="btn-rate" onClick={(ev) => { ev.stopPropagation(); setRating(p); }} aria-label={`Add the rate of ${p.materialName}, ${showDate(p.purchaseDate)}`}>Add rate</button></td>
+                  ) : <td className="right t-hide">{num(p.rate)}</td>}
+                  <td className={p.supplierName ? "" : "t-hide"}>{p.supplierName || <span className="muted">—</span>}</td>
+                  <td className={"right " + (p.amount == null ? "t-hide" : "t-amount")}>{p.amount == null ? <span className="muted">—</span> : num(p.amount)}</td>
                 </tr>
-              ))}
+              )}</MoreRows>
               {purchases.length > 0 && (
-                <tr className="total"><td colSpan="6">Total, {plural(purchases.length, "purchase")}</td><td className="right">{num(total)}</td></tr>
+                <tr className="total"><td colSpan="6">Total, {plural(purchases.length, "purchase")}</td><td className="right t-amount">{num(total)}</td></tr>
               )}
             </tbody>
           </table>
