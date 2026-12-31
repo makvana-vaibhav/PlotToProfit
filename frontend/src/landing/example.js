@@ -22,11 +22,11 @@ const bigThreeBhk = flat("3BHK", 1500, 5400000);
 
 export const BLOCKS = [
   {
-    buildingId: 1, projectId: 1, buildingName: "Block A", buildingType: "Apartment Block", floorCount: 7, floorsBuilt: 7, status: "Completed",
+    buildingId: 1, projectId: 1, buildingName: "Block A", buildingType: "Residential Block", floorCount: 7, floorsBuilt: 7, status: "Completed",
     floors: [[5, shop], [4, twoBhk], [4, twoBhk], [3, threeBhk], [3, threeBhk], [2, fourBhk], [2, fourBhk]],
   },
   {
-    buildingId: 2, projectId: 1, buildingName: "Block B", buildingType: "Apartment Block", floorCount: 7, floorsBuilt: 3, status: "Under Construction",
+    buildingId: 2, projectId: 1, buildingName: "Block B", buildingType: "Residential Block", floorCount: 7, floorsBuilt: 3, status: "Under Construction",
     floors: [null, [2, bigThreeBhk], [2, bigThreeBhk], [2, bigThreeBhk], [2, bigThreeBhk], [2, bigThreeBhk], [2, bigThreeBhk]], // null: parking
   },
 ];

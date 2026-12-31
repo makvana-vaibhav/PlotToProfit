@@ -5,7 +5,7 @@ import { CircleAlert } from "lucide-react";
 // loaded only when a page shows it. While it loads, and if it can't be shown, the page still works.
 //
 //   <ProjectExplorer project={...} buildings={...} units={...} unitPath={(u) => "..."} />
-//   <LayoutPreview buildingType="Apartment Block" floorCount={8} units={[...]} />
+//   <LayoutPreview buildingType="Residential Block" floorCount={8} units={[...]} />
 //   <LandPlan areaSqYd={4000} projects={[...]} projectPath={(p) => "..."} />
 
 function loadWhenShown(loader, height) {

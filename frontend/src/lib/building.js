@@ -9,7 +9,8 @@
 // The bands are in order and cover every floor. A row is one kind of unit on EACH floor of its band,
 // kept as the text that was typed: { count: "2", unitType: "Flat", configuration: "3BHK", areaSqFt: "1400", askingPrice: "" }
 
-export const BUILDING_TYPES = ["Apartment Block", "Commercial Block", "Row Houses"];
+export const BOTH = "Commercial + Residential";   // shops or offices below, flats above: a type of project and of building
+export const BUILDING_TYPES = ["Residential Block", "Commercial Block", BOTH, "Row Houses"];
 export const BUILDING_STATUSES = ["Planned", "Under Construction", "Completed"];
 export const UNIT_TYPES = ["Flat", "Shop", "Office", "Row House"];
 
@@ -47,15 +48,32 @@ export function changeKind(row, unitType) {
   };
 }
 
+// ---------- Commercial and residential ----------
+
+// Shops and offices are commercial; flats and row houses are residential.
+export const partOf = (unit) => (unit.unitType === "Shop" || unit.unitType === "Office" ? "Commercial" : "Residential");
+
+// The units in their two parts: [{ name: "Commercial", units }, { name: "Residential", units }].
+// Empty when they are all of one part, because then there is nothing to compare.
+export function splitParts(units) {
+  const parts = ["Commercial", "Residential"].map((name) => ({ name, units: units.filter((u) => partOf(u) === name) }));
+  return parts.every((p) => p.units.length > 0) ? parts : [];
+}
+
 // ---------- Quick starts ----------
 
 // The usual ways a building is laid out. make(floorCount) gives the bands.
 const everyFloor = (rows) => (floors) => [{ from: 0, to: floors - 1, rows }];
-const groundAndAbove = (ground, above) => (floors) =>
-  floors === 1 ? [{ from: 0, to: 0, rows: ground }] : [{ from: 0, to: 0, rows: ground }, { from: 1, to: floors - 1, rows: above }];
+// One floor for each of `below`, from the ground up, and `above` on all the others. In a low building the
+// floors just under `above` are left out, so there is always one floor of it (unless there is only a ground floor).
+const stacked = (below, above) => (floors) => {
+  const low = below.slice(0, Math.max(1, floors - 1)).map((rows, i) => ({ from: i, to: i, rows }));
+  return joinSame(floors > low.length ? [...low, { from: low.length, to: floors - 1, rows: above }] : low);
+};
+const groundAndAbove = (ground, above) => stacked([ground], above);
 
 export const QUICK_STARTS = {
-  "Apartment Block": [
+  "Residential Block": [
     { name: "Same on every floor", text: "Flats from the ground up", make: everyFloor([newRow("Flat", 4)]) },
     { name: "Shops on the ground floor, flats above", text: "Shops facing the road", make: groundAndAbove([newRow("Shop", 4)], [newRow("Flat", 4)]) },
     { name: "Parking on the ground floor, flats above", text: "Nothing to sell on the ground", make: groundAndAbove([], [newRow("Flat", 4)]) }
@@ -64,6 +82,11 @@ export const QUICK_STARTS = {
     { name: "Shops on every floor", text: "A shopping complex", make: everyFloor([newRow("Shop", 6)]) },
     { name: "Shops on the ground floor, offices above", text: "Shops facing the road", make: groundAndAbove([newRow("Shop", 6)], [newRow("Office", 4)]) },
     { name: "Offices on every floor", text: "An office building", make: everyFloor([newRow("Office", 4)]) }
+  ],
+  [BOTH]: [
+    { name: "Shops on the ground floor, flats above", text: "Shops facing the road", make: groundAndAbove([newRow("Shop", 6)], [newRow("Flat", 4)]) },
+    { name: "Shops, then offices, then flats", text: "One floor of offices in between", make: stacked([[newRow("Shop", 6)], [newRow("Office", 4)]], [newRow("Flat", 4)]) },
+    { name: "Two floors of shops, flats above", text: "A small market with homes on top", make: stacked([[newRow("Shop", 6)], [newRow("Shop", 6)]], [newRow("Flat", 4)]) }
   ]
 };
 
@@ -92,9 +115,12 @@ export function splitFloors(bands, from, to) {
 
 // Puts these rows on floors from..to. Neighbouring floors that end up the same become one band again.
 export function copyToFloors(bands, rows, from, to) {
-  const changed = splitFloors(bands, from, to).map((b) => (b.from >= from && b.to <= to ? { ...b, rows } : b));
+  return joinSame(splitFloors(bands, from, to).map((b) => (b.from >= from && b.to <= to ? { ...b, rows } : b)));
+}
+
+function joinSame(bands) {
   const joined = [];
-  for (const band of changed) {
+  for (const band of bands) {
     const below = joined[joined.length - 1];
     if (below && JSON.stringify(below.rows) === JSON.stringify(band.rows)) below.to = band.to;
     else joined.push({ ...band });

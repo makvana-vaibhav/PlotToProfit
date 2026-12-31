@@ -10,6 +10,7 @@ import { useLoad } from "../../lib/useLoad.js";
 import CashStatement, { CASH_LINES } from "../../components/CashStatement.jsx";
 import { COST_GROUPS } from "../../components/CostSplit.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
+import PartSplit from "../../components/PartSplit.jsx";
 import RankBars from "../../components/RankBars.jsx";
 import Status from "../../components/Status.jsx";
 import Tabs from "../../components/Tabs.jsx";
@@ -20,7 +21,7 @@ import Tabs from "../../components/Tabs.jsx";
 //   filters  - which filters it uses: "project" (needProject = one project must be picked), "dates"
 //   columns  - label, value(row), and type: "money" (₹ in the heading, added up in the total row),
 //              "count" (added up), "date", or plain text. A column with keep: true is never added up.
-//   chart    - (optional) the main figure of each row drawn as bars above the table
+//   chart    - (optional) shown above the table: the main figure of each row as bars, or a short summary
 const REPORTS = [
   {
     key: "project-cost", name: "Project cost", builderOnly: true, path: "/reports/project-cost", filters: ["project"],
@@ -43,6 +44,7 @@ const REPORTS = [
   {
     key: "unit-cost", name: "Unit cost & profit", builderOnly: true, path: "/reports/unit-cost", filters: ["project"], needProject: true,
     text: "Every unit: its own costs, its share of its building and of the project, its total cost, sale price and profit.",
+    chart: (rows, profitHeading) => <PartSplit units={rows} profitLabel={profitHeading} />,
     columns: [
       { label: "Unit", value: (r) => r.unitNumber },
       { label: "Building", value: (r) => r.buildingName },
@@ -217,7 +219,7 @@ export default function Reports() {
         <div className="card narrow"><CashStatement cash={data.cash} /></div>
       ) : (
         <>
-        {rows.length > 1 && report.chart && <div className="report-chart">{report.chart(rows)}</div>}
+        {rows.length > 1 && report.chart && <div className="report-chart">{report.chart(rows, profitHeading)}</div>}
         <div className={"table-wrap report-table " + report.key}>
           <table>
             <thead><tr>{report.columns.map((c) => <th key={c.label} className={isNumber(c) ? "right" : ""}>{heading(c)}</th>)}</tr></thead>

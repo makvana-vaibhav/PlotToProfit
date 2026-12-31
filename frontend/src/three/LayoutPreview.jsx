@@ -9,7 +9,7 @@ import "./three.css";
 // A small model of the building that is being typed in the layout form. It follows the form while you type:
 // a new unit grows into its place, a removed one sinks away, the others move over.
 //
-//   <LayoutPreview buildingType="Apartment Block" floorCount={5} units={units} />
+//   <LayoutPreview buildingType="Residential Block" floorCount={5} units={units} />
 //
 // The units don't need an id yet: [{ unitNumber, unitType, configuration, floorNumber, areaSqFt }].
 export default function LayoutPreview({ buildingType, floorCount, units = [] }) {

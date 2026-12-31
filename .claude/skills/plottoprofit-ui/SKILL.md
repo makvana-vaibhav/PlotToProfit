@@ -106,6 +106,10 @@ Write the markup once and let CSS rearrange it. Nothing may make the page wider 
 - Charts, plain HTML/SVG: `.bar` with coloured parts, `CostSplit`, `MoneyPicture`, `MonthChart`, `RankBars`, `AreaBar`, `CashStatement`,
   `.floors` (steps done of steps). One scale per chart, amounts written out, 2px between parts, no legend for one series.
 - Either/or: `Choice` with `aria-pressed` buttons (cobalt in forms; `view` = white plate, switches what the page shows).
+- Commercial and residential: shops and offices are the commercial part, flats and row houses the residential part (`partOf`, `splitParts`
+  in `lib/building.js`). `PartSplit` compares the two in a table and draws nothing when a project has only one. The four kinds of project
+  and of building are `<Choice className="four">`, two by two. In drawings a shop is a wide front under an awning, an office a band of
+  glass, a home an ordinary window; in 3D a ledge goes round the building where the flats begin.
 - Lists that can grow to hundreds (bills, sales, attendance): `<MoreRows rows columns>` shows 50 rows and a button for the next 50. Totals still count all.
 - Tables: `.table-wrap` > `table.stack`; numbers `.right`. On a phone a row becomes a list item: `.t-main` (the name) and
   `.t-amount` (gets the ₹; `.no-sign` without) on the first line, the rest small under it, `.t-side` at the right, `.t-hide` left out,

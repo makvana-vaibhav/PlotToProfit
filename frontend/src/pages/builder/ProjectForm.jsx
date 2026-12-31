@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { LandPlot, Trash2 } from "lucide-react";
 import { del, get, post, put } from "../../lib/api.js";
+import { BOTH } from "../../lib/building.js";
 import { money, percent, round2, sqyd } from "../../lib/format.js";
 import { useLoad } from "../../lib/useLoad.js";
 import { useToast } from "../../components/Toast.jsx";
@@ -12,7 +13,7 @@ import Field from "../../components/Field.jsx";
 import FormError from "../../components/FormError.jsx";
 import Status from "../../components/Status.jsx";
 
-export const PROJECT_TYPES = ["Row Houses", "Apartments", "Commercial Building"];
+export const PROJECT_TYPES = ["Row Houses", "Residential Complex", "Commercial Building", BOTH];
 export const PROJECT_STATUSES = ["Planning", "Under Construction", "Completed"];
 
 // Add or edit a project (project = null to add). It picks a land and how much of it to use;
@@ -104,7 +105,7 @@ function Form({ lands, startLandId, project, onSaved, onDeleted, onCancel }) {
         <input name="projectName" value={form.projectName} onChange={set("projectName")} maxLength={150} required autoComplete="off" placeholder="e.g. Shivam Heights…" />
       </Field>
       <Field label="What are you building?" group>
-        <Choice>
+        <Choice className="four">
           {PROJECT_TYPES.map((t) => (
             <button key={t} type="button" aria-pressed={form.projectType === t} onClick={() => pick("projectType", t)}>{t}</button>
           ))}

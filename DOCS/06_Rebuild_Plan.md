@@ -51,7 +51,9 @@ Changed from version 1: a supervisor no longer enters rates, expenses or advance
 - **Land cost of the project** = (price + other charges) × area used ÷ land area.
 
 ### M3. Buildings and units
-- A project has one or more buildings: `Apartment Block`, `Commercial Block` or `Row Houses`.
+- A project is `Row Houses`, a `Residential Complex`, a `Commercial Building` or `Commercial + Residential`.
+- It has one or more buildings: `Residential Block`, `Commercial Block`, `Commercial + Residential` (shops or offices below, flats above) or `Row Houses`.
+- When a project has both shops or offices and flats or houses, its overview and the unit cost report compare the two parts: area, cost, sales value, price per sq ft and profit.
 - `FloorCount` counts the ground floor: G+4 is 5, and its floors are 0 to 4. For row houses it is the storeys of each house, and the units have no floor.
 - `FloorsBuilt` and `Status` (Planned, Under Construction, Completed) show progress. In 3D, what isn't built yet is drawn as a blueprint outline.
 - **Layout builder:** every floor has its own rows of *how many × kind × configuration × area × asking price*, for example "2 × Flat, 3BHK, 1,400 sq ft". A floor can be copied to others. The numbers and a 3D preview show while typing. Saving makes the building and its units together, or nothing.
@@ -61,7 +63,7 @@ Changed from version 1: a supervisor no longer enters rates, expenses or advance
 - A checklist is filled in when a project or land is added, and can be changed. It uses the names common in Gujarat:
   - **Land:** NA permission.
   - **Every project:** Development permission (plan approval), RERA registration, Electricity connection, Water and drainage connection, BU permission.
-  - **Apartments and commercial buildings also:** Fire NOC, Lift licence, Environment clearance.
+  - **Every type except row houses also:** Fire NOC, Lift licence, Environment clearance.
 - Status: Not Applied, Applied, Approved or Rejected, with authority, dates, number, valid till, notes and papers.
 - The fee is an ordinary expense in the category `Approvals`, so it is never counted twice.
 

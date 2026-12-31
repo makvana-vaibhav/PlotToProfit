@@ -10,7 +10,7 @@ CREATE OR ALTER PROCEDURE dbo.spBuildingsManage
     @BuildingId INT = NULL,
     @ProjectId INT = NULL,
     @BuildingName NVARCHAR(50) = NULL,
-    @BuildingType NVARCHAR(20) = NULL,
+    @BuildingType NVARCHAR(30) = NULL,
     @FloorCount INT = NULL,
     @FloorsBuilt INT = 0,
     @Status NVARCHAR(20) = 'Planned',
@@ -61,7 +61,7 @@ BEGIN
             BEGIN TRANSACTION;
 
             -- Locked until the end, so no flat is added on a floor that is being taken away (see spUnitsAddList).
-            DECLARE @OldType NVARCHAR(20), @OldProjectId INT;
+            DECLARE @OldType NVARCHAR(30), @OldProjectId INT;
             SELECT @OldType = BuildingType, @OldProjectId = ProjectId
             FROM dbo.Buildings WITH (UPDLOCK, HOLDLOCK) WHERE BuildingId = @BuildingId;
             DECLARE @HasUnits BIT = CASE WHEN EXISTS (SELECT 1 FROM dbo.Units WHERE BuildingId = @BuildingId) THEN 1 ELSE 0 END;

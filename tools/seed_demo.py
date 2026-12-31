@@ -120,21 +120,21 @@ PROJECTS = [
          sold=20, booked=3, last_sale=42, keep=["RH-24"], buildings=[
              dict(name="Row A", kind="Row Houses", floors=2, lag=0, units=houses(1, 12, 1650, 4620, "3BHK", 2150, "4BHK")),
              dict(name="Row B", kind="Row Houses", floors=2, lag=0.08, units=houses(13, 24, 1650, 4620, "3BHK", 2150, "4BHK"))]),
-    dict(name="Vrundavan Heights", kind="Apartments", land="Kalawad Road land", used=2500, location="Off Kalawad Road, Rajkot", city="Rajkot",
+    dict(name="Vrundavan Heights", kind="Residential Complex", land="Kalawad Road land", used=2500, location="Off Kalawad Road, Rajkot", city="Rajkot",
          status="Under Construction", started=398, days=480, more=1.12, rera=386, plan=412,
          sold=6, booked=21, last_sale=8, keep=["B-701", "B-702"], buildings=[
-             dict(name="Block A", kind="Apartment Block", floors=8, lag=0, units=floors("A-", {(1, 7): [(4, "Flat", "2BHK", 1180, 4050)]})),
-             dict(name="Block B", kind="Apartment Block", floors=8, lag=0.3, units=floors("B-", {(1, 7): [(2, "Flat", "3BHK", 1720, 4150)]}))]),
-    dict(name="Aangan Residency", kind="Apartments", land="Shela land", used=2000, location="Shela, Ahmedabad", city="Ahmedabad",
+             dict(name="Block A", kind="Residential Block", floors=8, lag=0, units=floors("A-", {(1, 7): [(4, "Flat", "2BHK", 1180, 4050)]})),
+             dict(name="Block B", kind="Residential Block", floors=8, lag=0.3, units=floors("B-", {(1, 7): [(2, "Flat", "3BHK", 1720, 4150)]}))]),
+    dict(name="Aangan Residency", kind="Commercial + Residential", land="Shela land", used=2000, location="Shela, Ahmedabad", city="Ahmedabad",
          status="Under Construction", started=290, days=640, more=1.4, rera=272, plan=300,
          sold=3, booked=17, last_sale=5, keep=["A-901"], buildings=[
-             dict(name="Block A", kind="Apartment Block", floors=10, lag=0, units=floors("A-", {
+             dict(name="Block A", kind="Commercial + Residential", floors=10, lag=0, units=floors("A-", {
                  0: [(1, "Shop", "Corner shop", 620, 8600), (5, "Shop", None, 420, 8200)],
                  (1, 4): [(2, "Flat", "2BHK", 1260, 4950), (2, "Flat", "3BHK", 1780, 4950)],
                  (5, 7): [(3, "Flat", "3BHK", 1850, 5000)],
                  8: [(1, "Flat", "4BHK", 2650, 5100), (1, "Flat", "3BHK", 1850, 5000)],
                  9: [(1, "Flat", "Penthouse", 4200, 5500)]})),
-             dict(name="Block B", kind="Apartment Block", floors=8, lag=0.2, units=floors("B-", {
+             dict(name="Block B", kind="Commercial + Residential", floors=8, lag=0.2, units=floors("B-", {
                  0: [(4, "Shop", None, 480, 8000)],
                  (1, 2): [(4, "Flat", "1BHK", 740, 4850)],
                  (3, 5): [(3, "Flat", "2BHK", 1240, 4950)],
@@ -153,11 +153,11 @@ PROJECTS = [
          sold=0, booked=4, last_sale=6, keep=[], buildings=[
              dict(name="Row A", kind="Row Houses", floors=3, lag=0, units=houses(1, 8, 2250, 4750, "4BHK", 2600, "4BHK")),
              dict(name="Row B", kind="Row Houses", floors=3, lag=0.12, units=houses(9, 16, 2250, 4750, "4BHK", 2600, "4BHK"))]),
-    dict(name="Sagar Pearl", kind="Apartments", land="Pal Gam land", used=1700, location="Pal Gam, Surat", city="Surat",
+    dict(name="Sagar Pearl", kind="Residential Complex", land="Pal Gam land", used=1700, location="Pal Gam, Surat", city="Surat",
          status="Planning", started=-45, days=720, more=1.2, rera=None, plan=None,
          sold=0, booked=0, last_sale=0, keep=[], buildings=[
-             dict(name="Block A", kind="Apartment Block", floors=9, lag=0, units=floors("A-", {(1, 8): [(3, "Flat", "3BHK", 1650, 4900)]})),
-             dict(name="Block B", kind="Apartment Block", floors=9, lag=0.1, units=floors("B-", {(1, 8): [(2, "Flat", "4BHK", 2450, 5100)]}))]),
+             dict(name="Block A", kind="Residential Block", floors=9, lag=0, units=floors("A-", {(1, 8): [(3, "Flat", "3BHK", 1650, 4900)]})),
+             dict(name="Block B", kind="Residential Block", floors=9, lag=0.1, units=floors("B-", {(1, 8): [(2, "Flat", "4BHK", 2450, 5100)]}))]),
 ]
 SUPERVISED = "Aangan Residency"   # the supervisor's project
 

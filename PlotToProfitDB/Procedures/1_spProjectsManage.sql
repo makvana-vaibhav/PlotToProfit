@@ -7,7 +7,7 @@ CREATE OR ALTER PROCEDURE dbo.spProjectsManage
     @BuilderId INT,
     @ProjectId INT = NULL,
     @ProjectName NVARCHAR(150) = NULL,
-    @ProjectType NVARCHAR(20) = NULL,
+    @ProjectType NVARCHAR(30) = NULL,
     @Location NVARCHAR(300) = NULL,
     @LandId INT = NULL,
     @LandAreaUsedSqYd DECIMAL(12,2) = NULL,

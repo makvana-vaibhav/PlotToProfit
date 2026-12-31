@@ -41,6 +41,6 @@ BEGIN
             (8, 'BU permission', 0)
         ) v (SortNo, ApprovalName, OnlyBlocks)
         WHERE v.OnlyBlocks = 0
-           OR EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectId = @ProjectId AND ProjectType IN ('Apartments', 'Commercial Building'))
+           OR EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectId = @ProjectId AND ProjectType <> 'Row Houses')
         ORDER BY v.SortNo;
 END

@@ -18,7 +18,7 @@ The plan for version 2, with every table and column, is `../DOCS/06_Rebuild_Plan
 | `Functions/` | `fnProjectLandCost`: a project's share of its land. `fnUnitCosts`: what each unit cost, the one place the cost formula is written. `fnFloorProblem` and `fnCostTagProblem`: two checks that several procedures need |
 | `Procedures/` | 48 stored procedures, numbered |
 | `Upgrades/` | Changes for a database that already has data. Not needed for a new one |
-| `SampleData/` | `1_InsertMasterData.sql`: the starting materials and the first Builder login. `2_DemoProject.sql` (a land and 20 row houses) and `3_DemoApartments.sql` (two blocks of flats and shops on the same land, funds, an accountant): demo data, **local only** |
+| `SampleData/` | `1_InsertMasterData.sql`: the starting materials and the first Builder login. `2_DemoProject.sql` (a land and 20 row houses) and `3_DemoResidential.sql` (two blocks of flats and shops on the same land, funds, an accountant): demo data, **local only** |
 | `deploy.sh` | Runs one folder (or one file) against a database using `sqlcmd` |
 | `setup-local.sh` | Builds the local Docker database in one go |
 | `docker-compose.yml` | Local SQL Server for development |
@@ -108,7 +108,7 @@ sqlcmd -S <server> -U <user> -P '<password>' -C -I -i CreateDatabase.sql
 ./deploy.sh SampleData/1_InsertMasterData.sql -S <server> -d PlotToProfitDB -U <user> -P '<password>'
 ```
 
-**On the server, never run `SampleData/2_DemoProject.sql` or `3_DemoApartments.sql`**: they add demo projects, and logins
+**On the server, never run `SampleData/2_DemoProject.sql` or `3_DemoResidential.sql`**: they add demo projects, and logins
 whose passwords are written above.
 Change the Builder password after the first login.
 
@@ -130,6 +130,8 @@ Each script runs once and refuses to run again, so skip the ones you already ran
 - `4_LandAndBuildings.sql` moves version 1 to version 2 with nothing lost: every project gets a land of its own, every wing
   becomes a building, and every unit costs exactly what it did. The top of the file says what to check afterwards (for example
   how many floors of each building are built, which version 1 didn't know).
+- `5_ProjectTypes.sql` adds the type Commercial + Residential, and renames Apartments to Residential Complex and Apartment Block to
+  Residential Block, also in the projects already saved. No cost changes. Start the new API and the new website together afterwards.
 
 Back up the database and stop the API first, then:
 
@@ -138,11 +140,12 @@ Back up the database and stop the API first, then:
 ./deploy.sh Upgrades/2_EmailCodes.sql      -S <server> -d PlotToProfitDB -U <user> -P '<password>'
 ./deploy.sh Upgrades/3_NoQuotations_CommercialBuilding.sql -S <server> -d PlotToProfitDB -U <user> -P '<password>'
 ./deploy.sh Upgrades/4_LandAndBuildings.sql -S <server> -d PlotToProfitDB -U <user> -P '<password>'
+./deploy.sh Upgrades/5_ProjectTypes.sql     -S <server> -d PlotToProfitDB -U <user> -P '<password>'
 ./deploy.sh Functions                      -S <server> -d PlotToProfitDB -U <user> -P '<password>'
 ./deploy.sh Procedures                     -S <server> -d PlotToProfitDB -U <user> -P '<password>'
 ```
 
-Functions and Procedures are both needed after script 4, in that order. Start the new API. After script 1 everyone has to log in again.
+Functions and Procedures are both needed after scripts 4 and 5, in that order. Start the new API. After script 1 everyone has to log in again.
 
 ## Stored procedure types
 

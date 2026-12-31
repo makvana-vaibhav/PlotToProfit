@@ -34,7 +34,8 @@ This is a **college project**, separate from BuildTrack (`../BuildTrack`). Build
 - **Each builder's data is private.** Builders sign up themselves; accountants and supervisors are added by their builder. `Lands`, `Projects`, `Materials`, `Workers`, `Funds` and those logins have a `BuilderId`, and everything else belongs to a builder through them.
   - Every procedure takes a required `@BuilderId` (no default) and checks it. The repositories send it from the login token (`CurrentBuilder`). A new procedure must do the same, and get a check in `run_second_builder` in `tests/api_test.py`.
 - **Balances, unit cost and profit are always worked out,** never stored.
-- **Project types** are Row Houses, Apartments and Commercial Building (Mixed was replaced). A unit is a Row House, Flat, Shop or Office.
+- **Project types** are Row Houses, Residential Complex, Commercial Building and Commercial + Residential. **Building types** are Residential Block, Commercial Block, Commercial + Residential and Row Houses. (Residential Complex and Residential Block were called Apartments and Apartment Block until 31 December 2026.) A unit is a Row House, Flat, Shop or Office.
+  - Commercial + Residential = shops or offices below, flats above. Shops and offices are the commercial part, flats and row houses the residential part (`partOf` in `lib/building.js`). Any project that has both gets a table that compares them. Both parts share costs by size, like everything else.
 - **No quotations.** The estimate-before-a-project feature was removed on request; don't add it back.
 
 ## Technology

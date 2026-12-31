@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Box, ChevronLeft, Copy, Eraser, SplitSquareVertical } from "lucide-react";
 import { get, post } from "../../lib/api.js";
 import {
-  bandName, BUILDING_TYPES, clashingNumbers, copyToFloors, fitFloors, floorUnits, MAX_FLOORS, newRow, nextBuildingName,
-  nextHouseNumber, prefixFor, prefixOf, QUICK_STARTS, rowHouseUnits, setBandRows, splitFloors, summarise
+  bandName, BOTH, BUILDING_TYPES, clashingNumbers, copyToFloors, fitFloors, floorUnits, MAX_FLOORS, newRow, nextBuildingName,
+  nextHouseNumber, partOf, prefixFor, prefixOf, QUICK_STARTS, rowHouseUnits, setBandRows, splitFloors, splitParts, summarise
 } from "../../lib/building.js";
 import { floorName, inWords, plural, sqft, unitKind } from "../../lib/format.js";
 import { useLeaveWarning } from "../../lib/useLeaveWarning.js";
@@ -37,8 +37,8 @@ export default function LayoutBuilder() {
   return <LayoutForm key={buildingId || "new"} {...data} building={building || null} />;
 }
 
-const TYPE_OF_PROJECT = { Apartments: "Apartment Block", "Commercial Building": "Commercial Block", "Row Houses": "Row Houses" };
-const USUAL_FLOORS = { "Apartment Block": "5", "Commercial Block": "4", "Row Houses": "2" };
+const TYPE_OF_PROJECT = { "Residential Complex": "Residential Block", "Commercial Building": "Commercial Block", [BOTH]: BOTH, "Row Houses": "Row Houses" };
+const USUAL_FLOORS = { "Residential Block": "5", "Commercial Block": "4", [BOTH]: "7", "Row Houses": "2" };
 const KINDS = ["Flat", "Shop", "Office"];
 
 function LayoutForm({ project, buildings, units: allUnits, building }) {
@@ -143,7 +143,7 @@ function LayoutForm({ project, buildings, units: allUnits, building }) {
             <section className="card m-form">
               <h3>The building</h3>
               <Field label="What is it?" group>
-                <Choice>
+                <Choice className="four">
                   {BUILDING_TYPES.map((t) => <button key={t} type="button" aria-pressed={type === t} onClick={() => pickType(t)}>{t}</button>)}
                 </Choice>
               </Field>
@@ -210,7 +210,7 @@ function LayoutForm({ project, buildings, units: allUnits, building }) {
               : <button type="button" className="preview-closed" onClick={() => setShowDrawing(true)}><Box size={20} aria-hidden="true" />See the building in 3D</button>}
           </section>
           <section className="card">
-            <Summary units={units} clashes={clashes} problem={problem} isNew={!building} failed={!!error} />
+            <Summary units={units} type={type} clashes={clashes} problem={problem} isNew={!building} failed={!!error} />
             <FormError>{error}</FormError>
             <button className="btn btn-block" disabled={busy} style={{ marginTop: 14 }}>
               {busy ? "Saving…" : building ? (units.length ? `Add ${plural(units.length, "unit")}` : "Add units") : units.length ? `Save with ${plural(units.length, "unit")}` : "Save building"}
@@ -222,7 +222,7 @@ function LayoutForm({ project, buildings, units: allUnits, building }) {
   );
 }
 
-// A quick start as a small drawing of four floors: flats and offices are outlines, shops are filled,
+// A quick start as a small drawing of four floors: flats are outlines, offices are light and shops are filled,
 // and a floor with nothing to sell (parking) only has pillars.
 function Sketch({ bands }) {
   const floors = bands.flatMap((b) => Array.from({ length: b.to - b.from + 1 }, () => b.rows[0])).reverse();
@@ -301,8 +301,11 @@ function FloorRange({ label, action, min, max, from: startFrom, to: startTo, onD
 
 // What will be saved, added up while typing. What is still missing shows here too.
 // failed: the same message is already shown in red, after pressing the button.
-function Summary({ units, clashes, problem, isNew, failed }) {
+function Summary({ units, type, clashes, problem, isNew, failed }) {
   const total = summarise(units);
+  const parts = splitParts(units);
+  // A Commercial + Residential building with only one of the two is fine to save, but probably not what was meant
+  const missing = isNew && type === BOTH && parts.length === 0 && (partOf(units[0] || {}) === "Commercial" ? "flats" : "shops or offices");
   const shown = total.kinds.slice(0, 6);
   return (
     <div aria-live="polite">
@@ -314,10 +317,12 @@ function Summary({ units, clashes, problem, isNew, failed }) {
             <div className="sum-list">
               {shown.map((k) => <div key={k.key}><span><b>{k.count}</b> × {unitKind(k)}</span><span className="muted num">{sqft(k.areaSqFt)}</span></div>)}
               {total.kinds.length > shown.length && <div><span className="muted">and {total.kinds.length - shown.length} more kinds</span></div>}
+              {parts.map((p) => <div key={p.name}><span>{p.name} <span className="muted small">{plural(p.units.length, "unit")}</span></span><span className="num">{sqft(summarise(p.units).areaSqFt)}</span></div>)}
               <div><span>Area to sell</span><b>{sqft(total.areaSqFt)}</b></div>
               {total.askingTotal > 0 && <div><span>Asking for all</span><b>₹{inWords(total.askingTotal) || total.askingTotal}</b></div>}
               <div><span>Numbers</span><b>{total.count === 1 ? units[0].unitNumber : `${units[0].unitNumber} to ${units.at(-1).unitNumber}`}</b></div>
             </div>
+            {missing && <p className="muted small" style={{ margin: "12px 0 0" }}>No {missing} in it yet. Add them to a floor, or pick another kind of building.</p>}
             {clashes.length > 0 && (
               <FormError>{clashes.slice(0, 3).join(", ")}{clashes.length > 3 ? ` and ${clashes.length - 3} more are` : clashes.length === 1 ? " is" : " are"} already used in this project. Change what the numbers start with.</FormError>
             )}

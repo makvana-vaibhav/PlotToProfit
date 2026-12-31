@@ -13,7 +13,7 @@
 
 ## ABSTRACT
 
-PlotToProfit is a Builder Project Management System designed for small and mid-size builders who buy land, build row houses, apartments and shops, and sell them to buyers. Today most builders keep the accounts of a project on paper or in Excel: what the land cost, how much cement and how many bricks were bought, what each worker was paid and is still owed, and what each house was sold for. Because the records are scattered, the builder cannot easily tell what each house or shop actually cost and how much profit it made.
+PlotToProfit is a Builder Project Management System designed for small and mid-size builders who buy land, build row houses, flats and shops, and sell them to buyers. Today most builders keep the accounts of a project on paper or in Excel: what the land cost, how much cement and how many bricks were bought, what each worker was paid and is still owed, and what each house was sold for. Because the records are scattered, the builder cannot easily tell what each house or shop actually cost and how much profit it made.
 
 The proposed system replaces this paperwork with one digital platform that follows a project from start to finish. It records the project and its land, the row houses, flats and shops to be sold, material purchases, other expenses such as finishing work, transport and approvals, daily worker attendance with advances and wage payments, and the sale of every unit to a buyer along with the money received. From these records it automatically calculates the balance owed to each worker, the balance due from each buyer, the total cost of the project, and the cost and profit of every unit.
 
@@ -28,7 +28,7 @@ The system is developed as a web application using ASP.NET Core and SQL Server. 
 ### 1. Builder (Owner) Functionalities
 
 - **User Management:** Create supervisor accounts for a project, activate/deactivate users and reset passwords.
-- **Project Management:** Add a project with its type (row houses, apartments or mixed), location, start date and status, together with the land details: land owner, area, purchase price and date.
+- **Project Management:** Add a project with its type (row houses, residential complex, commercial building, or commercial and residential), location, start date and status, together with the land details: land owner, area, purchase price and date.
 - **Unit Management:** Add the row houses, flats and shops of a project with unit number, wing, floor and size (shown in both square feet and square yards), and see which are available, booked or sold.
 - **Material Management:** Maintain the list of materials (cement, bricks, sand, tiles, POP, bathroom fittings and so on) with their measuring unit.
 - **Worker Management:** Add workers with skill and daily wage.
@@ -55,7 +55,7 @@ The system is developed as a web application using ASP.NET Core and SQL Server. 
 |---|---|---|---|
 | 1 | ProjectId | INT | PK, Identity |
 | 2 | ProjectName | NVARCHAR(150) | NOT NULL, UNIQUE |
-| 3 | ProjectType | NVARCHAR(20) | CHECK (Row Houses / Apartments / Commercial Building) |
+| 3 | ProjectType | NVARCHAR(30) | CHECK (Row Houses / Residential Complex / Commercial Building / Commercial + Residential) |
 | 4 | Location | NVARCHAR(300) | NULL |
 | 5 | LandOwnerName | NVARCHAR(150) | NULL |
 | 6 | LandAreaSqYd | DECIMAL(12,2) | NULL |

@@ -1,7 +1,7 @@
 -- Demo project for LOCAL testing only. Never run this on the server.
 -- It is the example from the database dictionary, so every screen has something to show:
 --   * the Kalawad Road land: 4,000 sq yd for 2,00,00,000 with its other charges. This project uses
---     2,400 sq yd, so its share is 1,20,00,000. 3_DemoApartments.sql uses some of the rest.
+--     2,400 sq yd, so its share is 1,20,00,000. 3_DemoResidential.sql uses some of the rest.
 --   * Shivam Row Houses: 20 row houses of 1,000 sq ft each
 --   * common costs of exactly 2,00,00,000 (land share, land charges, materials, wages, other work),
 --     so each house's share is 10,00,000

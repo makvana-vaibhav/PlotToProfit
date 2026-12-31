@@ -15,7 +15,7 @@
 //     no "Something went wrong", nothing wider than the screen, and every button and link that shows can
 //     really be pressed: it is on top at its own middle, with nothing lying over it.
 //     Also that an accountant never reads the word "profit" and a supervisor never sees a ₹.
-//  2. Runs flows F1 to F5 through the screens, with a land, project, worker, supervisor and accountant
+//  2. Runs flows F1 to F6 through the screens, with a land, project, worker, supervisor and accountant
 //     of its own, and checks the numbers: what a flat and a row house cost, the profit, the wage
 //     balance, the cash in hand, the CSV file, and the demo project's own RH-07.
 //     And F0: a new builder signs up from the landing page with an emailed code, opens every screen with
@@ -355,10 +355,10 @@ async function flows(browser, stamp, made) {
 
   await b.click('main a:has-text("Start a project here")');
   await b.waitForSelector('.modal [name="projectName"]');
-  check("a project can be a Commercial Building, and no longer Mixed",
-    await b.locator('.modal button:has-text("Commercial Building")').count() === 1 && await b.locator('.modal button:has-text("Mixed")').count() === 0);
+  const kinds = (await b.locator(".modal .choice.four button").allInnerTexts()).join(", ");
+  check("a project can be one of four kinds", kinds === "Row Houses, Residential Complex, Commercial Building, Commercial + Residential", kinds);
   await b.fill('.modal [name="projectName"]', projectName);
-  await b.click('.modal button:text-is("Apartments")');
+  await b.click('.modal button:text-is("Residential Complex")');
   await b.fill('.modal [name="landAreaUsedSqYd"]', "2500");
   check("more land than is free is refused while typing", await reads(b.locator(".modal .land-share"), "Only 2,000 sq yd is free"));
   await b.click('.modal button:has-text("Half of what is free")');
@@ -657,7 +657,52 @@ async function flows(browser, stamp, made) {
   check("the dashboard shows the new project", await shows(b, projectName));
   await open(b, "/builder/lands");
   check("the land has 1,000 sq yd left for another project", await reads(b.locator("main a, main tr", { hasText: landName }).first(), "1,000 sq yd"));
-  check("F3 to F5 had no console errors or failed API calls", b.problems.length === 0, b.problems.join("; "));
+
+  // Shops, an office floor and flats in one building, on half of the land that is left
+  console.log("\n-- F6 A Commercial + Residential building (builder)");
+  await b.locator("main a", { hasText: landName }).first().click();
+  await b.waitForURL(/\/builder\/lands\/\d+$/);
+  await b.click('main a:has-text("Start a project here")');
+  await b.waitForSelector('.modal [name="projectName"]');
+  await b.fill('.modal [name="projectName"]', `Smoke Both ${stamp}`);
+  await b.click('.modal button:text-is("Commercial + Residential")');
+  await b.click('.modal button:has-text("Half of what is free")');
+  await b.click('.modal button:has-text("Add project")');
+  await b.waitForURL(/\/builder\/projects\/\d+$/);
+  await settle(b);
+  const both = b.url().match(/projects\/(\d+)/)[1];
+  await b.click('main a:has-text("Add building")');
+  await b.waitForURL(/\/buildings\/new$/);
+  await settle(b);
+  const layout = b.locator(".layout-side .card").last();
+  check("its first building is Commercial + Residential too", await b.locator('main .choice.four button[aria-pressed="true"]').innerText() === "Commercial + Residential");
+  await b.fill("#floorCount", "2");
+  await b.click('.quick-starts button:has-text("Shops, then offices, then flats")');
+  check("with 2 floors there are shops and flats, and no floor of offices", await reads(layout, "10 units", "Commercial 6 units", "Residential 4 units"), await layout.innerText());
+  await b.fill("#floorCount", "4");
+  b.once("dialog", (d) => d.accept());
+  await b.click('.quick-starts button:has-text("Two floors of shops, flats above")');
+  b.once("dialog", (d) => d.accept());
+  await b.click('.quick-starts button:has-text("Shops, then offices, then flats")');
+  const bands = (await b.locator(".floor-band h4").allInnerTexts()).join(", ");
+  check("with 4 there is one of shops, one of offices and two of flats", bands === "Ground floor, Floor 1, Floors 2 to 3", bands);
+  // 6 shops of 300 + 4 offices of 500 = 3,800 sq ft, and 8 flats of 1,000
+  check("the area is counted for each part", await reads(layout, "18 units", "Commercial 10 units", "3,800 sq ft", "Residential 8 units", "8,000 sq ft", "11,800 sq ft"), await layout.innerText());
+  await b.click(".layout-side .btn-block");
+  check("save it with its 18 units", await toast(b, "Block A saved with 18 units"));
+  await b.waitForURL(/tab=buildings$/);
+
+  await open(b, `/builder/projects/${both}`);
+  // Half of 1,000 sq yd carries ₹10,00,000 of the land: 3,800 of the 11,800 sq ft is ₹3,22,034
+  const split = (name) => b.locator(".part-split tbody tr", { hasText: name });
+  check("the overview has the cost of each part", await reads(split("Commercial"), "10 units", "3,22,034") && await reads(split("Residential"), "8 units", "6,77,966")
+    && await reads(split("Total"), "18 units", "10,00,000"), await b.locator(".part-split").innerText());
+  await open(b, `/builder/projects/${both}?tab=units`);
+  await b.click('main .choice button:text-is("Commercial")');
+  check("the units can be cut down to the shops and offices", await reads(b.locator("main tbody tr.total"), "10 units", "3,800 sq ft"));
+  await open(b, `/builder/reports?report=unit-cost&projectId=${both}`);
+  check("and the unit cost report starts with the two parts", await reads(split("Commercial"), "3,22,034") && await reads(split("Residential"), "6,77,966"));
+  check("F3 to F6 had no console errors or failed API calls", b.problems.length === 0, b.problems.join("; "));
   await office.close();
 }
 

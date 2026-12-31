@@ -5,6 +5,7 @@ const UNIT_W = 20, FLOOR_H = 15, GAP = 24, ROOF = 14, SOIL = 9;
 
 // Buildings from the front, drawn from their floors and units like an architect's elevation:
 // one window per unit, an outline when it is available, marigold when booked and cobalt when sold.
+// A shop is a wide shop front under its awning, an office a band of glass, a home an ordinary window.
 // Floors that are built have solid lines, floors still to come are dashed.
 // It is only a picture: the numbers are always written next to it.
 //
@@ -54,10 +55,7 @@ function Building({ building, mine, houses, floors, x, width, ground, index, her
         return (
           <g key={floor} className={"floor " + (floor < floorsBuilt ? "built" : "planned")} style={{ "--i": floor }}>
             <rect className="frame" x={x} y={y} width={width} height={FLOOR_H} />
-            {onFloor.map((u, i) => (
-              <rect key={u.unitId} className={"cell " + u.status + (u.unitId === here ? " here" : "")}
-                x={x + i * w + 3} y={y + 3.5} width={Math.max(w - 6, 2)} height={FLOOR_H - 7} rx="0.8" />
-            ))}
+            {onFloor.map((u, i) => <Unit key={u.unitId} unit={u} here={u.unitId === here} x={x + i * w} y={y} w={w} />)}
             {houses && onFloor.slice(1).map((u, i) => <line key={u.unitId} className="frame" x1={x + (i + 1) * w} x2={x + (i + 1) * w} y1={y} y2={y + FLOOR_H} />)}
           </g>
         );
@@ -66,6 +64,20 @@ function Building({ building, mine, houses, floors, x, width, ground, index, her
         {stairs.map((left) => <path key={left} className="frame" d={`M${left} ${roof}v-${houses ? 7 : 9}h${houses ? 7 : 18}v${houses ? 7 : 9}`} />)}
       </g>
     </g>
+  );
+}
+
+// Where the opening of each kind of unit is inside its part of the floor: from the sides, the top and the bottom
+const OPENING = { Shop: [2, 5.5, 0], Office: [1.5, 4, 4] };
+const HOME = [3, 3.5, 3.5];
+
+function Unit({ unit, here, x, y, w }) {
+  const [side, top, bottom] = OPENING[unit.unitType] || HOME;
+  return (
+    <>
+      <rect className={"cell " + unit.status + (here ? " here" : "")} x={x + side} y={y + top} width={Math.max(w - 2 * side, 2)} height={FLOOR_H - top - bottom} rx="0.8" />
+      {unit.unitType === "Shop" && <path className="awning" d={`M${x + 2.6} ${y + 2.5}h${Math.max(w - 5.2, 1)}l1.6 3h-${Math.max(w - 2, 4.2)}z`} />}
+    </>
   );
 }
 

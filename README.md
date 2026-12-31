@@ -11,7 +11,7 @@ This is a college project.
 ## What it does
 
 - **Land:** what was bought, from whom and for how much, with a checklist of its papers, and how much of it is still free to build on.
-- **Projects:** row houses, apartments or a commercial building, on all of a land or part of it. The next project can use the rest later.
+- **Projects:** row houses, a residential complex, a commercial building, or commercial and residential in one, on all of a land or part of it. The next project can use the rest later.
 - **Buildings, floor by floor:** 2 flats on one floor and 4 on the next, 2BHK in one block and 3BHK in another, shops on the ground floor. A live 3D preview grows as you type.
 - **3D, blueprint and floor plans** of every project, with each unit shown as available, booked or sold. They are drawn from the unit list, for illustration.
 - **Government approvals:** what is needed, applied for, approved or running out, with the papers.

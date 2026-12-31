@@ -11,8 +11,9 @@ public class BuildingRequest : IValidatableObject
     [Required, MaxLength(50)]
     public string BuildingName { get; set; } = string.Empty;
 
-    [AllowedValues("Apartment Block", "Commercial Block", "Row Houses", ErrorMessage = "Building type must be Apartment Block, Commercial Block or Row Houses.")]
-    public string BuildingType { get; set; } = "Apartment Block";
+    [AllowedValues("Residential Block", "Commercial Block", "Commercial + Residential", "Row Houses",
+        ErrorMessage = "Building type must be Residential Block, Commercial Block, Commercial + Residential or Row Houses.")]
+    public string BuildingType { get; set; } = "Residential Block";
 
     // Counts the ground floor: G+4 is 5. For row houses, the storeys of each house.
     [Range(1, 200, ErrorMessage = "Enter the number of floors, from 1 to 200 (count the ground floor too).")]

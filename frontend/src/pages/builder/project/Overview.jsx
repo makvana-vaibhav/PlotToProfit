@@ -4,6 +4,7 @@ import { inWords, money, plural, sqft, sqyd, tidy } from "../../../lib/format.js
 import { inArea, isBuilder } from "../../../lib/session.js";
 import BlueprintCard from "../../../components/BlueprintCard.jsx";
 import CostSplit from "../../../components/CostSplit.jsx";
+import PartSplit from "../../../components/PartSplit.jsx";
 import StatTile from "../../../components/StatTile.jsx";
 import NextSteps from "./NextSteps.jsx";
 
@@ -34,6 +35,8 @@ export default function Overview({ data }) {
       </div>
 
       {buildings.length > 0 && <BlueprintCard name={project.projectName} to="?tab=3d" buildings={buildings} units={units} />}
+
+      <PartSplit units={units} profitLabel={builder && profitName([project])} />
 
       <div className="two-col">
         <div className="card">

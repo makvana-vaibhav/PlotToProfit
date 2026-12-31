@@ -9,7 +9,8 @@ public class ProjectRequest
     [Required, MaxLength(150)]
     public string ProjectName { get; set; } = string.Empty;
 
-    [AllowedValues("Row Houses", "Apartments", "Commercial Building", ErrorMessage = "Project type must be Row Houses, Apartments or Commercial Building.")]
+    [AllowedValues("Row Houses", "Residential Complex", "Commercial Building", "Commercial + Residential",
+        ErrorMessage = "Project type must be Row Houses, Residential Complex, Commercial Building or Commercial + Residential.")]
     public string ProjectType { get; set; } = "Row Houses";
 
     [MaxLength(300)]

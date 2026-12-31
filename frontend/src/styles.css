@@ -310,6 +310,8 @@ tr.ticked td { background: var(--accent-soft); }
 /* Choices with longer words go onto more lines instead of getting squeezed */
 .choice.wrap { flex-wrap: wrap; }
 .choice.wrap button { flex: 1 1 130px; }
+/* The four kinds of project and building, with "Commercial + Residential" among them: two by two */
+.choice.four { display: grid; grid-template-columns: 1fr 1fr; }
 .live-result .choice { background: var(--sheet); }
 
 /* A live result inside a form, e.g. "Adds RH-01 to RH-20" or "Amount ₹76,000" */
@@ -763,6 +765,8 @@ a.unit:active { transform: scale(0.96); }
 .elevation .planned .cell { stroke-dasharray: 3 3; stroke-opacity: 0.4; }
 .elevation .cell.Booked { fill: var(--marigold); stroke: none; }
 .elevation .cell.Sold { fill: var(--print-sold); stroke: none; }
+.elevation .awning { fill: var(--print-ink); fill-opacity: 0.55; }
+.elevation .planned .awning { fill: none; stroke: var(--print-ink); stroke-width: 1; stroke-dasharray: 3 3; stroke-opacity: 0.4; }
 .elevation .frame { fill: none; stroke: var(--print-ink); stroke-width: 1.4; }
 .elevation .planned .frame { stroke-width: 1; stroke-dasharray: 3 3; stroke-opacity: 0.6; }
 .elevation .ground { stroke: var(--print-ink); stroke-width: 2; }
@@ -792,6 +796,7 @@ a.unit:active { transform: scale(0.96); }
 /* On the white sheet the same drawing is in ink: the key plan of a unit */
 .elevation.on-sheet .cell, .elevation.on-sheet .frame { stroke: #9aa6bd; stroke-opacity: 1; }
 .elevation.on-sheet .ground { stroke: var(--ink); }
+.elevation.on-sheet .awning { fill: #9aa6bd; stroke: none; }
 .elevation.on-sheet .cell:not(.here) { opacity: 0.32; }
 .elevation.on-sheet .cell.here { stroke: var(--ink); stroke-width: 2.5; fill: var(--sheet); }
 .elevation.on-sheet .cell.here.Booked { fill: var(--marigold); }
@@ -887,6 +892,7 @@ a.unit:active { transform: scale(0.96); }
 .rank li b { text-align: right; font-weight: 600; }
 .rank.one { grid-template-columns: 1fr; }
 .report-chart { margin-bottom: 40px; }
+.report-chart:empty { display: none; } /* a summary with nothing to say */
 .cost-bars > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 16px; min-height: 38px; }
 .cost-bars > .money-key { margin: 10px 0 0 206px; }
 /* The small bar under an amount in a table row */
@@ -1096,6 +1102,7 @@ input[type="file"]::file-selector-button { height: 30px; margin-right: 10px; pad
 .sketch > span { display: flex; justify-content: space-between; gap: 3px; height: 11px; }
 .sketch i { flex: 1; border: 1.5px solid #8b9ab5; border-radius: 1.5px; }
 .sketch .Shop i { border-color: var(--ink); background: var(--ink); }
+.sketch .Office i { background: #cdd6e6; }
 .sketch .open i { flex: none; width: 1.5px; border: 0; background: #8b9ab5; }
 .quick-starts [aria-pressed="true"] .sketch i { border-color: var(--accent); }
 .quick-starts [aria-pressed="true"] .sketch .Shop i, .quick-starts [aria-pressed="true"] .sketch .open i { background: var(--accent); }

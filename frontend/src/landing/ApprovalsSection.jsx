@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { showDate, addDays, plural } from "../lib/format.js";
 
-// Some of the app's list for an apartment project in Gujarat (DOCS/06_Rebuild_Plan.md, M4), with made-up dates.
+// Some of the app's list for a residential project in Gujarat (DOCS/06_Rebuild_Plan.md, M4), with made-up dates.
 // back: when the office sent it back; again: when it was handed in once more. till: how long it is valid.
 const APPROVALS = [
   { name: "NA permission", applied: "2025-12-08", approved: "2026-02-26" },

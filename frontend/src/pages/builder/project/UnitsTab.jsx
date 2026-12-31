@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Building2, Pencil, Plus } from "lucide-react";
-import { groupByFloor } from "../../../lib/building.js";
+import { groupByFloor, partOf, splitParts } from "../../../lib/building.js";
 import { profitName } from "../../../lib/costs.js";
 import { useFilters } from "../../../lib/filters.js";
 import { floorName, num, plural, sqft, tidy, unitKind } from "../../../lib/format.js";
@@ -20,7 +20,7 @@ import EditUnitsForm from "./EditUnitsForm.jsx";
 export default function UnitsTab({ project, buildings, units, reload }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const [{ building }, setFilter] = useFilters({ building: "" }); // one building, or "" for all
+  const [{ building, part }, setFilter] = useFilters({ building: "", part: "" }); // one building, Commercial or Residential, or "" for all
   const [chosen, setChosen] = useState([]);                       // unit ids ticked
   const [changing, setChanging] = useState(false);
   const builder = isBuilder();
@@ -35,8 +35,9 @@ export default function UnitsTab({ project, buildings, units, reload }) {
   }
 
   const openUnit = (u) => inArea("/units/" + u.unitId);
-  const shownBuildings = buildings.filter((b) => b.unitCount > 0 && (!building || String(b.buildingId) === building));
-  const shown = units.filter((u) => shownBuildings.some((b) => b.buildingId === u.buildingId));
+  const parts = splitParts(units);
+  const shown = units.filter((u) => (!building || String(u.buildingId) === building) && (!parts.length || !part || partOf(u) === part));
+  const shownBuildings = buildings.filter((b) => shown.some((u) => u.buildingId === b.buildingId));
   const isHouses = (u) => buildings.find((b) => b.buildingId === u.buildingId).buildingType === "Row Houses";
   const ticked = shown.filter((u) => chosen.includes(u.unitId));
   const sum = (pick) => shown.reduce((t, u) => t + (pick(u) || 0), 0);
@@ -51,23 +52,32 @@ export default function UnitsTab({ project, buildings, units, reload }) {
 
   return (
     <>
-      {buildings.length > 1 && (
+      {(buildings.length > 1 || parts.length > 0) && (
         <div className="toolbar">
-          <Choice view label="Building">
-            <button type="button" aria-pressed={!building} onClick={() => setFilter("building", "")}>All</button>
-            {buildings.map((b) => (
-              <button key={b.buildingId} type="button" aria-pressed={building === String(b.buildingId)} onClick={() => setFilter("building", String(b.buildingId))}>{b.buildingName}</button>
-            ))}
-          </Choice>
+          {buildings.length > 1 && (
+            <Choice view label="Building">
+              <button type="button" aria-pressed={!building} onClick={() => setFilter("building", "")}>All</button>
+              {buildings.map((b) => (
+                <button key={b.buildingId} type="button" aria-pressed={building === String(b.buildingId)} onClick={() => setFilter("building", String(b.buildingId))}>{b.buildingName}</button>
+              ))}
+            </Choice>
+          )}
+          {parts.length > 0 && (
+            <Choice view label="Commercial or residential">
+              <button type="button" aria-pressed={!part} onClick={() => setFilter("part", "")}>All units</button>
+              {parts.map((p) => <button key={p.name} type="button" aria-pressed={part === p.name} onClick={() => setFilter("part", p.name)}>{p.name}</button>)}
+            </Choice>
+          )}
         </div>
       )}
+      {shown.length === 0 && <p className="muted">No {part.toLowerCase()} units in this building.</p>}
 
       <div className="card">
         <div className="wall-blocks">
           {shownBuildings.map((b) => (
             <div key={b.buildingId} className="wall-block">
               {buildings.length > 1 && <h4>{b.buildingName}</h4>}
-              <UnitGrid units={units.filter((u) => u.buildingId === b.buildingId)} linkTo={openUnit} legend={shownBuildings.length === 1} />
+              <UnitGrid units={shown.filter((u) => u.buildingId === b.buildingId)} linkTo={openUnit} legend={shownBuildings.length === 1} />
             </div>
           ))}
         </div>
@@ -96,7 +106,7 @@ export default function UnitsTab({ project, buildings, units, reload }) {
             {builder && <th className="right">{profitName([project])} (₹)</th>}
           </tr></thead>
           <tbody>
-            {shownBuildings.map((b) => groupByFloor(units.filter((u) => u.buildingId === b.buildingId)).map((group) => {
+            {shownBuildings.map((b) => groupByFloor(shown.filter((u) => u.buildingId === b.buildingId)).map((group) => {
               // A row house has no floor. A flat without one comes from before version 2: say so, so it gets one
               const floor = group.floor != null ? floorName(group.floor) : b.buildingType !== "Row Houses" && "floor not set";
               const name = [b.buildingName, floor].filter(Boolean).join(", ");

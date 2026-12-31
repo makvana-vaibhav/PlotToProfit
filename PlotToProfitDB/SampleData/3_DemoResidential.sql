@@ -12,7 +12,7 @@
 SET NOCOUNT ON;
 
 IF EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectName = 'Shivam Heights')
-    THROW 50000, 'The demo apartments are already loaded.', 1;
+    THROW 50000, 'The demo flats are already loaded.', 1;
 IF NOT EXISTS (SELECT 1 FROM dbo.Lands WHERE LandName = 'Kalawad Road land')
     THROW 50000, 'Run 2_DemoProject.sql first.', 1;
 
@@ -27,7 +27,7 @@ VALUES (@B, 'Kavita Mehta', '7777777777', '$2a$11$g2ttuIi/LJVwQP585mgq8ePjPO3GV4
 
 -- The project: 1,000 of the 4,000 sq yd, so 50,00,000 of the 2,00,00,000
 INSERT INTO dbo.Projects (BuilderId, LandId, LandAreaUsedSqYd, ProjectName, ProjectType, Location, StartDate, Status)
-VALUES (@B, @L, 1000, 'Shivam Heights', 'Apartments', 'Kalawad Road, Rajkot', '2026-08-10', 'Under Construction');
+VALUES (@B, @L, 1000, 'Shivam Heights', 'Commercial + Residential', 'Kalawad Road, Rajkot', '2026-08-10', 'Under Construction');
 DECLARE @P INT = CAST(SCOPE_IDENTITY() AS INT);
 
 -- Approvals, in every state
@@ -51,7 +51,7 @@ INSERT INTO dbo.Documents (ProjectId, Title) VALUES (@P, 'Site plan'), (@P, 'Blo
 
 -- Block A: G+5 is 6 floors, 0 to 5
 INSERT INTO dbo.Buildings (ProjectId, BuildingName, BuildingType, FloorCount, FloorsBuilt, Status)
-VALUES (@P, 'Block A', 'Apartment Block', 6, 3, 'Under Construction');
+VALUES (@P, 'Block A', 'Commercial + Residential', 6, 3, 'Under Construction');
 DECLARE @A INT = CAST(SCOPE_IDENTITY() AS INT);
 
 -- One line for each group of units that are alike: floor, first and last place on it, kind, size, price.
@@ -75,7 +75,7 @@ ORDER BY g.FloorNumber, p.Place;
 
 -- Block B: G+4 is 5 floors. The ground floor is parking, so it has no units.
 INSERT INTO dbo.Buildings (ProjectId, BuildingName, BuildingType, FloorCount, FloorsBuilt, Status)
-VALUES (@P, 'Block B', 'Apartment Block', 5, 0, 'Planned');
+VALUES (@P, 'Block B', 'Residential Block', 5, 0, 'Planned');
 DECLARE @BB INT = CAST(SCOPE_IDENTITY() AS INT);
 INSERT INTO dbo.Units (ProjectId, BuildingId, UnitNumber, UnitType, Configuration, FloorNumber, AreaSqFt, AskingPrice)
 SELECT @P, @BB, 'B-' + CAST(f.FloorNumber AS NVARCHAR(3)) + '0' + CAST(p.Place AS NVARCHAR(1)), 'Flat', '3BHK', f.FloorNumber, 1400, 4900000
@@ -169,4 +169,4 @@ BEGIN
 END
 
 COMMIT TRANSACTION;
-PRINT 'Demo apartments loaded: A-302 cost 6,52,700. 600 sq yd of the land is still left.';
+PRINT 'Demo flats loaded: A-302 cost 6,52,700. 600 sq yd of the land is still left.';

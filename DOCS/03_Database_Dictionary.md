@@ -111,7 +111,7 @@ Built on one land, using all of it or a part. The rest can be used by another pr
 | LandId | INT | No | FK → Lands |
 | LandAreaUsedSqYd | DECIMAL(12,2) | No | More than 0. The projects on a land can't use more than its area |
 | ProjectName | NVARCHAR(150) | No | Unique for one builder |
-| ProjectType | NVARCHAR(20) | No | `Row Houses`, `Apartments` or `Commercial Building` |
+| ProjectType | NVARCHAR(30) | No | `Row Houses`, `Residential Complex`, `Commercial Building` or `Commercial + Residential` |
 | Location | NVARCHAR(300) | Yes | |
 | StartDate | DATE | Yes | |
 | Status | NVARCHAR(20) | No | `Planning`, `Under Construction` or `Completed` |
@@ -123,7 +123,7 @@ Built on one land, using all of it or a part. The rest can be used by another pr
 | BuildingId | INT | No | PK |
 | ProjectId | INT | No | FK → Projects |
 | BuildingName | NVARCHAR(50) | No | Unique within a project. For example "Block A" |
-| BuildingType | NVARCHAR(20) | No | `Apartment Block`, `Commercial Block` or `Row Houses` |
+| BuildingType | NVARCHAR(30) | No | `Residential Block`, `Commercial Block`, `Commercial + Residential` (shops or offices below, flats above) or `Row Houses` |
 | FloorCount | INT | No | 1 to 200, counting the ground floor: G+4 is 5. For row houses, the storeys of each house |
 | FloorsBuilt | INT | No | 0 to FloorCount. What isn't built yet is an outline in the 3D view |
 | Status | NVARCHAR(20) | No | `Planned`, `Under Construction` or `Completed` |

@@ -10,7 +10,7 @@ CREATE OR ALTER FUNCTION dbo.fnFloorProblem
 RETURNS NVARCHAR(200)
 AS
 BEGIN
-    DECLARE @Name NVARCHAR(50), @Type NVARCHAR(20), @FloorCount INT;
+    DECLARE @Name NVARCHAR(50), @Type NVARCHAR(30), @FloorCount INT;
     SELECT @Name = BuildingName, @Type = BuildingType, @FloorCount = FloorCount
     FROM dbo.Buildings WHERE BuildingId = @BuildingId;
 

@@ -9,7 +9,7 @@ CREATE TABLE dbo.Projects (
     LandId INT NOT NULL REFERENCES dbo.Lands(LandId),
     LandAreaUsedSqYd DECIMAL(12,2) NOT NULL CHECK (LandAreaUsedSqYd > 0),
     ProjectName NVARCHAR(150) NOT NULL,
-    ProjectType NVARCHAR(20) NOT NULL CHECK (ProjectType IN ('Row Houses', 'Apartments', 'Commercial Building')),
+    ProjectType NVARCHAR(30) NOT NULL CHECK (ProjectType IN ('Row Houses', 'Residential Complex', 'Commercial Building', 'Commercial + Residential')),
     Location NVARCHAR(300) NULL,
     StartDate DATE NULL,
     Status NVARCHAR(20) NOT NULL DEFAULT ('Planning')

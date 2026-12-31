@@ -444,7 +444,7 @@ def run_land(stamp, made):
            test=message("Enter the land area in square yards."))
     expect("a purchase date in the future is refused", "POST", "/api/lands", 400, {**land, "landName": "x", "purchaseDate": day(1)}, B,
            test=message("The date can't be in the future."))
-    one = {"projectName": f"API Test Land A {stamp}", "projectType": "Apartments", "landId": M, "landAreaUsedSqYd": 600.5, "status": "Planning"}
+    one = {"projectName": f"API Test Land A {stamp}", "projectType": "Residential Complex", "landId": M, "landAreaUsedSqYd": 600.5, "status": "Planning"}
     two = {**one, "projectName": f"API Test Land B {stamp}"}
     P1 = expect("use 600.50 of 1,000 sq yd", "POST", "/api/projects", 200, one, B)["id"]
     made["projects"].append(P1)
@@ -508,10 +508,10 @@ def run_unit_cost(stamp, made):
     M = made["land3"] = expect("land 2,000 sq yd, ₹60,00,000", "POST", "/api/lands", 200,
                                {"landName": f"API Test Cost Land {stamp}", "areaSqYd": 2000, "price": 5500000, "otherCharges": 500000}, B)["id"]
     P = expect("project on half of it", "POST", "/api/projects", 200,
-               {"projectName": f"API Test Cost {stamp}", "projectType": "Apartments", "landId": M, "landAreaUsedSqYd": 1000,
+               {"projectName": f"API Test Cost {stamp}", "projectType": "Residential Complex", "landId": M, "landAreaUsedSqYd": 1000,
                 "status": "Under Construction"}, B)["id"]
     made["projects"].append(P)
-    block = {"projectId": P, "buildingType": "Apartment Block", "floorCount": 3}
+    block = {"projectId": P, "buildingType": "Residential Block", "floorCount": 3}
     X = expect("Block A, 1,000 + 5,000 sq ft", "POST", "/api/buildings", 200,
                {**block, "buildingName": "Block A", "units": [flat("A-101", 1, 1000, "2BHK"), flat("A-102", 1, 5000, "Penthouse")]}, B)["id"]
     Y = expect("Block B, 4,000 sq ft", "POST", "/api/buildings", 200,
@@ -556,10 +556,42 @@ def run_unit_cost(stamp, made):
            test=message("Unit A-101 has costs or a sale, so this building can't be deleted."))
 
 
+def run_both_kinds(stamp, made):
+    """Commercial + Residential: one building with shops, offices and flats"""
+    B, BOTH = made["B"], "Commercial + Residential"
+    body = {"projectName": f"API Test Both {stamp}", "projectType": BOTH, "landId": made["land"], "landAreaUsedSqYd": 100}
+    expect("the message names the new project type", "POST", "/api/projects", 400, {**body, "projectType": "Residential"}, B,
+           test=lambda d: "Commercial Building or Commercial + Residential" in d["message"])
+    for old in ("Apartments", "Mixed"):
+        expect(f"the old type name {old} is refused", "POST", "/api/projects", 400, {**body, "projectType": old}, B)
+    P = expect("add a Commercial + Residential project", "POST", "/api/projects", 200, body, B)["id"]
+    made["projects"].append(P)
+    expect("it keeps the whole name", "GET", f"/api/projects/{P}", 200, token=B, test=values(projectType=BOTH, approvalsTotal=8))
+    expect("its checklist has the Fire NOC, lift and environment approvals of a block", "GET", f"/api/approvals?projectId={P}", 200, token=B,
+           test=lambda d: {"Fire NOC", "Lift licence", "Environment clearance"} <= {a["approvalName"] for a in d})
+
+    block = {"projectId": P, "buildingName": "Block A", "buildingType": BOTH, "floorCount": 4, "floorsBuilt": 1, "status": "Under Construction"}
+    layout = ([flat(f"A-00{i}", 0, 400, None, "Shop", 4000000) for i in (1, 2)] + [flat("A-101", 1, 1200, None, "Office", 7200000)]
+              + [flat(f"A-{f}01", f, 1000, "2BHK", price=4500000) for f in (2, 3)])
+    X = expect("one building with shops, an office and flats", "POST", "/api/buildings", 200, {**block, "units": layout}, B,
+               test=message("Block A added with 5 units."))["id"]
+    expect("it keeps its type and all 4,000 sq ft", "GET", f"/api/buildings/{X}", 200, token=B, test=values(buildingType=BOTH, unitCount=5, totalAreaSqFt=4000))
+    expect("a shop needs a floor here too", "POST", "/api/units", 400, {"buildingId": X, **flat("A-003", None, 400, kind="Shop")}, B)
+    # 100 sq yd of the land and 1,00,000 for the whole project: every sq ft carries the same, whatever it is used for
+    expect("a cost of the whole project", "POST", "/api/expenses", 200,
+           {"projectId": P, "category": "Other", "amount": 100000, "expenseDate": day(), "description": "API test"}, B)
+    expect("shops, the office and flats share it by size", "GET", f"/api/reports/unit-cost?projectId={P}", 200, token=B,
+           test=lambda d: {u["unitNumber"]: (u["unitType"], u["otherCost"]) for u in d}
+                          == {"A-001": ("Shop", 10000), "A-002": ("Shop", 10000), "A-101": ("Office", 30000), "A-201": ("Flat", 25000), "A-301": ("Flat", 25000)})
+    change = lambda name, kind, status: expect(name, "PUT", f"/api/buildings/{X}", status, {**block, "buildingType": kind}, B)
+    change("it can become a Residential Block with its units in it", "Residential Block", 200)
+    change("and go back", BOTH, 200)
+    change("but not row houses", "Row Houses", 400)
+
+
 def run_buildings(stamp, made):
     print("\n-- Buildings and their layout")
     B = made["B"]
-    expect("a Mixed project is no longer allowed", "POST", "/api/projects", 400, {**made["project_body"], "projectName": "x", "projectType": "Mixed"}, B)
     expect("quotations are gone", "GET", "/api/quotations", 404, token=B)
     expect("adding by number range is gone (use /units/many)", "POST", "/api/units/bulk", 405, {}, B)
     P = expect("add a Commercial Building project", "POST", "/api/projects", 200,
@@ -567,9 +599,10 @@ def run_buildings(stamp, made):
     made["projects"].append(P)
     count = lambda n: (lambda d: len(d) == n)
     units_url = f"/api/units?projectId={P}"
+    run_both_kinds(stamp, made)
 
     # Every floor different: 2 shops on the ground, 2 x 3BHK on floors 1 and 2, one of each on 3, 4 x 1BHK on 4
-    block = {"projectId": P, "buildingName": "Block A", "buildingType": "Apartment Block", "floorCount": 5, "floorsBuilt": 2, "status": "Under Construction"}
+    block = {"projectId": P, "buildingName": "Block A", "buildingType": "Residential Block", "floorCount": 5, "floorsBuilt": 2, "status": "Under Construction"}
     layout = ([flat(f"A-00{i}", 0, 400, "Corner shop" if i == 1 else None, "Shop", 4000000) for i in (1, 2)]
               + [flat(f"A-{f}0{i}", f, 1400, "3BHK", price=7000000) for f in (1, 2) for i in (1, 2)]
               + [flat("A-301", 3, 1000, "2BHK", price=5000000), flat("A-302", 3, 1400, "3BHK")]
@@ -593,7 +626,7 @@ def run_buildings(stamp, made):
                                   == sorted((u["unitNumber"], u["unitType"], u["configuration"] or "", u["floorNumber"], u["areaSqFt"], u["askingPrice"] or 0) for u in layout))
     expect("the building counts them: 11,200 sq ft", "GET", f"/api/buildings/{X}", 200, token=B,
            test=values(unitCount=12, availableCount=12, bookedCount=0, soldCount=0, totalAreaSqFt=11200, floorCount=5, floorsBuilt=2,
-                       buildingType="Apartment Block", status="Under Construction", projectId=P))
+                       buildingType="Residential Block", status="Under Construction", projectId=P))
     save("a second Block A is refused", new(units=[]), 400, message("A building with this name already exists in the project."))
     save("a number used in another building: nothing is saved", new(buildingName="Block Z", units=[flat("Z-101", 1, 600), flat("A-101", 1, 600)]), 400,
          message("Unit A-101 already exists in this project. The building was not saved."))

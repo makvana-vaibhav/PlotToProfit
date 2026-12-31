@@ -6,7 +6,7 @@
 
 ## 1. Purpose
 
-**The problem.** A builder buys a piece of land, decides what to build on it (row houses, an apartment building, shops), builds it, and sells the units. Today the money side of this is kept on paper or in Excel:
+**The problem.** A builder buys a piece of land, decides what to build on it (row houses, a residential building, shops), builds it, and sells the units. Today the money side of this is kept on paper or in Excel:
 - what the land cost;
 - what went into each house: cement, bricks, labour, finishing;
 - what each worker was paid and is still owed;
@@ -48,7 +48,7 @@ Buyers do not log in to the first version.
 |---|---|
 | **Project** | One development on a piece of land, or on part of it, for example "Shivam Row Houses, Rajkot". |
 | **Land** | A plot that was bought, with its seller, area, cost and papers. It can hold several projects, now or later. |
-| **Building / block** | A group inside a project: an apartment building, wing A, or a row of houses. |
+| **Building / block** | A group inside a project: a residential block, wing A, or a row of houses. |
 | **Unit** | One thing that is sold: a row house, a flat or a shop. |
 | **Configuration** | What a unit is inside: 1BHK, 2BHK, 3BHK, showroom. |
 | **Expense** | Any money spent on the project: land, materials, labour, finishing work, other. |
@@ -61,7 +61,7 @@ Buyers do not log in to the first version.
 | P-1 | Create a project with name, address or location, start date and status (planning, under construction, completed). | Must | V (00:00), N |
 | P-2 | Record the land: seller or owner name, survey or plot number, total area, purchase price and purchase date. | Must | V (00:15) "whose land, how much it was bought for" |
 | P-3 | Record other land costs separately: stamp duty, registration, brokerage, legal fees, NA conversion. They add to the land cost. | Should | S |
-| P-4 | Store the project type: row houses, apartments, or a commercial building (shops and offices). Mixed was replaced by commercial building at the developer's request. | Must | V (00:19, 00:50), N |
+| P-4 | Store the project type: row houses, a residential complex (flats), a commercial building (shops and offices), or commercial + residential (shops or offices below, flats above). The last one was added at the developer's request on 31 December 2026. | Must | V (00:19, 00:50), N |
 | P-5 | Keep the land papers in a checklist: sale deed, 7/12 extract, title clearance and others, each with its file and a tick once checked. | Must | D |
 | P-6 | Land is its own step, before any project. A project uses all of a land or part of it, and the rest can be built on later. The app shows how much is left. | Must | D |
 | P-7 | Government approvals for each land and project: what is needed, applied for, approved or running out, with numbers, dates and papers. | Must | D |
@@ -200,4 +200,4 @@ The 17 tables are in [03_Database_Dictionary.md](03_Database_Dictionary.md).
 7. **Buyers:** do they pay in instalments tied to construction stages? Are there home loans?
 8. **Data entry:** who will enter data on site, and do they use a smartphone?
 9. **Current records:** can we get a sample of his current paper or Excel sheets, so the screens match how he already works?
-10. **Mixed projects:** can one project have row houses and an apartment building together? *(Decided: no Mixed type. But a project can have several buildings, each of its own kind.)*
+10. **Mixed projects:** can one project have row houses and a residential building together? *(Decided: yes. A project can have several buildings, each of its own kind, and one building can be Commercial + Residential.)*

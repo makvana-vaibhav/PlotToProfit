@@ -21,6 +21,7 @@ import { roomsOf } from "./plan.js";
 
 export const SLAB = 0.9;          // thickness of a floor slab
 const EDGE = 1.3;                 // the slabs and the frame stick out this far past the walls
+const LEDGE = 3.4;                // and the ledge between shops and flats this far
 const WALL_CUT = 4.2;             // height of the walls when a floor is cut open
 export const ROOF_HEIGHT = 19;     // up to the top of the water tank
 
@@ -55,7 +56,7 @@ export function buildingParts(plan) {
   return parts;
 }
 
-// ---------- Apartment and commercial blocks ----------
+// ---------- Residential and commercial blocks ----------
 
 function plinth(add, plan) {
   const from = plan.slabFrom;
@@ -75,7 +76,13 @@ function blockFloor(add, plan, floor) {
     add({ ...slab, key: key("slab"), h: SLAB, when: "open" });
   }
 
-  for (const item of floor.items) unitParts(add, item, L, h, ghost, plan.building.buildingType === "Commercial Block");
+  // Where the flats begin above the shops and offices, a ledge goes round the building
+  if (!ghost && L > 0 && !floor.commercial && floor.items.length && plan.floors[L - 1].commercial) {
+    const out = LEDGE - EDGE;
+    add({ ...slab, key: key("ledge"), x: slab.x - out, y: -0.35, z: slab.z - out, w: slab.w + 2 * out, h: 0.7, d: slab.d + 2 * out });
+  }
+
+  for (const item of floor.items) unitParts(add, item, L, h, ghost);
 
   if (floor.core) coreParts(add, plan, floor, ghost);
 
@@ -102,7 +109,7 @@ function blockFloor(add, plan, floor) {
 }
 
 // The box of one unit with everything on its outside walls, and its rooms for when the floor is cut open
-function unitParts(add, item, level, h, ghost, commercial) {
+function unitParts(add, item, level, h, ghost) {
   const status = item.unit.status || "Available";
   const id = `${level}|${item.key}`;
   const pull = item.facing === "front" ? 1 : -1;
@@ -134,8 +141,8 @@ function unitParts(add, item, level, h, ghost, commercial) {
       if (door) add({ ...base, key: `${id}|door`, ...onWall(item, "front", door.x, door.x + door.size, 0.14), y: SLAB + 0.1, h: 8.4, colour: "glass", stuff: "glass", panes: 2, when: "solid" });
       add({ ...base, key: `${id}|sign`, ...onWall(item, "front", 0.6, item.w - 0.6, 0.7), y: SLAB + 9.3, h: 1.9, colour: "card", when: "solid" });
       add({ ...base, key: `${id}|awning`, ...onWall(item, "front", 0.6, item.w - 0.6, 4.8), y: SLAB + 8.1, h: 0.22, colour: "card", panes: Math.max(4, Math.round(item.w / 1.7)), tilt: item.facing === "front" ? 0.26 : -0.26, when: "solid" });
-    } else if (commercial) {
-      // Slim upright fins in front of the office windows
+    } else if (item.kind === "shop" || item.kind === "office") {
+      // Slim upright fins in front of the windows of offices, and of shops upstairs
       const count = Math.max(2, Math.round(item.w / 5));
       for (let i = 1; i < count; i++) add({ ...base, key: `${id}|fin ${i}`, ...onWall(item, "front", (item.w * i) / count - 0.14, (item.w * i) / count + 0.14, 1.1), y: SLAB, h: top, colour: "card", when: "solid" });
     }
@@ -294,7 +301,7 @@ function terraceFloor(add, plan, floor) {
   for (const item of floor.items) {
     const id = `${L}|${item.key}`;
     add({ key: `${id}|slab`, level: L, x: item.x - (item.first ? 0.6 : 0), y: 0, z: item.z - 0.5, w: item.w + (item.first ? 0.6 : 0) + (item.last ? 0.6 : 0), h: SLAB, d: item.d + (L ? 1.9 : 1), colour: "card", ghost: !solid, ink: solid ? 1 : 0.6 });
-    unitParts(add, item, L, h, ghost, false);
+    unitParts(add, item, L, h, ghost);
     const base = { level: L, unit: item.key, pull: 1 };
     // The wall between two houses, and at both ends of the row, comes forward like a frame
     if (!ghost) add({ ...base, key: `${id}|party wall`, x: item.x - (item.first ? 0.6 : 0.4), y: SLAB, z: item.z - 0.5, w: item.first ? 0.7 : 0.8, h: h - SLAB, d: item.d + 1.9, colour: "card", when: "solid" });

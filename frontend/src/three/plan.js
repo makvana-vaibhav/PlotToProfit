@@ -36,6 +36,7 @@ export function floorName(index) {
   return index === 0 ? "Ground floor" : `Floor ${index}`;
 }
 
+const isCommercial = (item) => item.kind === "shop" || item.kind === "office";
 export const isTerrace = (building) => building?.buildingType === "Row Houses";
 
 // What a unit is, read from its type, configuration and size:
@@ -119,12 +120,13 @@ export function singleFloorPlan(building, units, floor) {
 }
 
 function finishPlan(building, laid, lifts, built) {
-  const commercial = building.buildingType === "Commercial Block";
   const underWay = building.status === "Under Construction";
   const floors = laid.floors.map((f, index) => {
     const shops = f.items.some((i) => i.kind === "shop");
+    // Floors of shops and offices are higher than floors of flats
+    const commercial = f.items.length ? f.items.every(isCommercial) : building.buildingType === "Commercial Block";
     return {
-      ...f, index, lifts,
+      ...f, index, lifts, commercial,
       height: index === 0 && shops ? 13 : commercial ? 12 : 10.5,
       built: index < built,
       inProgress: underWay && index === built,

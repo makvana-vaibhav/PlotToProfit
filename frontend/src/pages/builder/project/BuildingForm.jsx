@@ -74,7 +74,7 @@ export default function BuildingForm({ building, onSaved, onCancel }) {
           <input name="buildingName" value={form.buildingName} onChange={(e) => change({ buildingName: e.target.value })} maxLength={50} required autoComplete="off" />
         </Field>
         <Field label="Type" group hint={building.unitCount > 0 ? "A building with units can't change between row houses and a block" : undefined}>
-          <Choice>
+          <Choice className="four">
             {BUILDING_TYPES.map((t) => <button key={t} type="button" aria-pressed={form.buildingType === t} disabled={fixedType(t)} onClick={() => change({ buildingType: t })}>{t}</button>)}
           </Choice>
         </Field>
