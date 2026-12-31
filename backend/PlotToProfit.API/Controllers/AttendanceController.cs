@@ -6,7 +6,8 @@ using PlotToProfit.API.Repositories;
 
 namespace PlotToProfit.API.Controllers;
 
-[Authorize(Roles = "Builder,Supervisor")]
+// The supervisor marks attendance, and the builder corrects it. The accountant only reads it.
+[Authorize(Roles = "Builder,Accountant,Supervisor")]
 [Route("api/attendance")]
 public class AttendanceController(IWorkerRepository workers) : ApiControllerBase
 {
@@ -18,12 +19,13 @@ public class AttendanceController(IWorkerRepository workers) : ApiControllerBase
         if (OutsideMyProject(projectId)) return NotAllowed();
         var project = ProjectFor(projectId);
         if (project is null) return Refuse("Select a project.");
-        return Ok(await workers.GetAttendanceSheetAsync(project.Value, date ?? AppClock.Today));
+        return Ok(await workers.GetAttendanceSheetAsync(project.Value, date ?? AppClock.Today, SeesMoney));
     }
 
     // Saves the whole sheet in one call. Each row is "add or update the day", so pressing Save
     // again is safe. A supervisor marks only today, at their own project; the builder can
     // correct any past day.
+    [Authorize(Roles = "Builder,Supervisor")]
     [HttpPost("sheet")]
     public async Task<IActionResult> SaveSheet(AttendanceSheetRequest request)
     {
@@ -41,7 +43,7 @@ public class AttendanceController(IWorkerRepository workers) : ApiControllerBase
         // Keep the rows that could be saved, and say which could not (e.g. marked at another project).
         if (failed.Count > 0)
             return Refuse($"Saved {request.Rows.Count - failed.Count} of {request.Rows.Count}. {failed[0]}");
-        return Ok(new { success = 1, message = "Attendance saved." });
+        return Ok(new { success = 1, message = "Attendance saved.", id = (int?)null });
     }
 
     // Saved days, e.g. one worker's history or one project's week.
@@ -51,7 +53,7 @@ public class AttendanceController(IWorkerRepository workers) : ApiControllerBase
         [FromQuery(Name = "from")] DateOnly? fromDate, [FromQuery(Name = "to")] DateOnly? toDate)
     {
         if (OutsideMyProject(projectId)) return NotAllowed();
-        return Ok(await workers.GetAttendanceAsync(workerId, ProjectFor(projectId), fromDate, toDate));
+        return Ok(await workers.GetAttendanceAsync(workerId, ProjectFor(projectId), fromDate, toDate, SeesMoney));
     }
 
     [Authorize(Roles = "Builder")]

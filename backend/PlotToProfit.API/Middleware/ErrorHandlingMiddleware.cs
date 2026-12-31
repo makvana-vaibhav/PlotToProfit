@@ -49,7 +49,9 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
         {
             // Thrown by Kestrel while reading the request body, before the action runs.
             context.Response.StatusCode = badRequestEx.StatusCode;
-            message = "The request could not be processed. Please check your input and try again.";
+            message = badRequestEx.StatusCode == StatusCodes.Status413PayloadTooLarge
+                ? FileTypes.TooLarge
+                : "The request could not be processed. Please check your input and try again.";
         }
 
         await context.Response.WriteAsync(JsonSerializer.Serialize(new { success = 0, message }));

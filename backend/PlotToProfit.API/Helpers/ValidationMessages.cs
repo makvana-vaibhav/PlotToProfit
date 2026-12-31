@@ -51,6 +51,7 @@ public static partial class ValidationMessages
                 : $"{Label(m.Groups[1].Value)} is required.";
 
         if (message.Contains("e-mail address")) return "Enter a valid email address.";
+        if (message.Contains("Request body too large")) return FileTypes.TooLarge;
         return message;   // our own messages, e.g. "Select a project."
     }
 

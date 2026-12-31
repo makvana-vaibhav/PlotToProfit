@@ -2,8 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 namespace PlotToProfit.API.Models.Requests;
 
-// A supervisor login. Builders make their own login (SignUpRequest).
-public class UserRequest
+// A login for an accountant or a supervisor. Builders make their own login (SignUpRequest).
+public class UserRequest : IValidatableObject
 {
     [Required, MaxLength(100)]
     public string FullName { get; set; } = string.Empty;
@@ -15,8 +15,17 @@ public class UserRequest
     [MinLength(6)]
     public string? Password { get; set; }
 
-    [Range(1, int.MaxValue, ErrorMessage = "Choose the project this supervisor works on.")]
-    public int ProjectId { get; set; }
+    [AllowedValues("Accountant", "Supervisor", ErrorMessage = "Role must be Accountant or Supervisor.")]
+    public string Role { get; set; } = "Supervisor";
+
+    // Only for a supervisor. An accountant works on all of the builder's projects.
+    public int? ProjectId { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        if (Role == "Supervisor" && ProjectId is null or <= 0)
+            yield return new ValidationResult("Choose the project this supervisor works on.", [nameof(ProjectId)]);
+    }
 }

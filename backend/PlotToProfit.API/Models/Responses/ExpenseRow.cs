@@ -1,11 +1,13 @@
 namespace PlotToProfit.API.Models.Responses;
 
-// UnitId is empty when the expense was for the whole project.
+// UnitId and BuildingId work as in PurchaseRow.
 public class ExpenseRow
 {
     public int ExpenseId { get; set; }
     public int ProjectId { get; set; }
     public string ProjectName { get; set; } = string.Empty;
+    public int? BuildingId { get; set; }
+    public string? BuildingName { get; set; }
     public int? UnitId { get; set; }
     public string? UnitNumber { get; set; }
     public DateOnly ExpenseDate { get; set; }

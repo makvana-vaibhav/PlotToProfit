@@ -3,7 +3,7 @@ using PlotToProfit.API.Models.Responses;
 
 namespace PlotToProfit.API.Repositories;
 
-// Logins: builders and their supervisors.
+// Logins: builders, and the accountants and supervisors who work for them.
 public interface IUserRepository
 {
     Task<LoginRow?> LoginAsync(string phoneNumber);

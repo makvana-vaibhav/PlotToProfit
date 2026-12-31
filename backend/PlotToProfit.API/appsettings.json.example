@@ -24,6 +24,10 @@
     "FromName": "PlotToProfit"
   },
 
+  "Uploads": {
+    "Folder": "/data/uploads"
+  },
+
   "Logging": {
     "LogLevel": {
       "Default": "Information",

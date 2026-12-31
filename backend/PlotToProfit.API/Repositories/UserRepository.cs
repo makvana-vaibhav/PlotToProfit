@@ -35,11 +35,11 @@ public class UserRepository(PlotToProfitDbContext context, ICurrentBuilder build
     public Task<List<UserRow>> GetUsersAsync(int? userId = null, string? role = null, int? projectId = null) =>
         QueryAsync<UserRow>($"EXEC dbo.spUsersGet @BuilderId = {BuilderId}, @UserId = {userId}, @Role = {role}, @ProjectId = {projectId}");
 
-    // Users added through the API are always supervisors (see UsersController).
+    // Users added through the API are accountants or supervisors (see UserRequest).
     public Task<ManageResult?> ManageUserAsync(string action, int? userId, UserRequest? r = null, string? passwordHash = null) =>
         QueryFirstAsync<ManageResult>($"""
             EXEC dbo.spUsersManage @BuilderId = {BuilderId}, @Action = {action}, @UserId = {userId}, @FullName = {r?.FullName},
-                 @PhoneNumber = {r?.PhoneNumber}, @PasswordHash = {passwordHash}, @Role = {"Supervisor"},
+                 @PhoneNumber = {r?.PhoneNumber}, @PasswordHash = {passwordHash}, @Role = {r?.Role},
                  @ProjectId = {r?.ProjectId}, @IsActive = {r?.IsActive}
             """);
 

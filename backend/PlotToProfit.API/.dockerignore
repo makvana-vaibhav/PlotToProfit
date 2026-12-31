@@ -1,5 +1,6 @@
 bin/
 dev-mail/
+uploads/
 obj/
 appsettings.json
 appsettings.*.json

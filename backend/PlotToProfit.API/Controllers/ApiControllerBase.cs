@@ -19,7 +19,12 @@ public abstract class ApiControllerBase : ControllerBase
     protected bool IsBuilder => User.IsInRole("Builder");
     protected bool IsSupervisor => User.IsInRole("Supervisor");
 
-    // The supervisor's project, from the login token. Empty for the builder.
+    // What a list may contain. The procedures leave the hidden columns empty, so the money never
+    // leaves the database for someone who may not see it.
+    protected bool SeesMoney => !IsSupervisor;    // the builder and the accountant
+    protected bool SeesProfit => IsBuilder;       // only the builder
+
+    // The supervisor's project, from the login token. Empty for the builder and the accountant.
     protected int? MyProjectId =>
         int.TryParse(User.FindFirstValue(ClaimNames.ProjectId), out var id) ? id : null;
 
@@ -43,14 +48,15 @@ public abstract class ApiControllerBase : ControllerBase
 
     // ---- Who may touch what ------------------------------------------------------------
     // A builder sees everything of their own and nothing of another builder: the repositories send
-    // the builder's id with every call (see CurrentBuilder). A supervisor works only on the one project in their token,
-    // whatever the request says, and never sees prices, sales or profit.
+    // the builder's id with every call (see CurrentBuilder). An accountant works on all projects of their
+    // builder, and never sees profit. A supervisor works only on the one project in their token, whatever
+    // the request says, and never sees money.
 
     // True when a supervisor asks for a project that is not theirs.
     protected bool OutsideMyProject(int? projectId) =>
         IsSupervisor && projectId is not null && projectId != MyProjectId;
 
-    // The project to use for a list: always the supervisor's own; for the builder, what was asked
+    // The project to use for a list: always the supervisor's own; for the others, what was asked
     // (null = every project).
     protected int? ProjectFor(int? projectId) => IsSupervisor ? MyProjectId : projectId;
 }

@@ -11,9 +11,9 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
 {
     private readonly JwtSettings _settings = options.Value;
 
-    // The token carries the builder whose data the user works with (see CurrentBuilder), and
-    // the supervisor's project, so every controller can keep a supervisor
-    // inside their own project without asking the database first.
+    // The token carries the builder whose data the user works with (see CurrentBuilder), and a
+    // supervisor's project (nobody else has one), so every controller can keep a supervisor inside
+    // their own project without asking the database first.
     public string GenerateToken(int userId, string fullName, string role, int? projectId, int builderId)
     {
         var claims = new List<Claim>

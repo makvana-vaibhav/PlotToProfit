@@ -6,18 +6,18 @@ using PlotToProfit.API.Repositories;
 namespace PlotToProfit.API.Controllers;
 
 // Daily-wage workers with their balance (earned - paid).
-// Workers are not tied to one project, so a supervisor sees all of their builder's workers: they need the list to mark
-// attendance, and the balance before giving an advance. Only the builder adds or changes workers.
-[Authorize(Roles = "Builder,Supervisor")]
+// Workers are not tied to one project, so a supervisor sees all of their builder's workers: they need the list to
+// mark attendance. They don't see wages or balances. Only the builder adds or changes workers.
+[Authorize(Roles = "Builder,Accountant,Supervisor")]
 [Route("api/workers")]
 public class WorkersController(IWorkerRepository workers) : ApiControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll(bool? isActive, string? search) =>
-        Ok(await workers.GetWorkersAsync(isActive: isActive, search: search));
+        Ok(await workers.GetWorkersAsync(isActive: isActive, search: search, showMoney: SeesMoney));
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> Get(int id) => OkOrNotFound((await workers.GetWorkersAsync(id)).FirstOrDefault());
+    public async Task<IActionResult> Get(int id) => OkOrNotFound((await workers.GetWorkersAsync(id, showMoney: SeesMoney)).FirstOrDefault());
 
     [Authorize(Roles = "Builder")]
     [HttpPost]

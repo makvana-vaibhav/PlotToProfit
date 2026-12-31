@@ -3,7 +3,7 @@ using PlotToProfit.API.Helpers;
 
 namespace PlotToProfit.API.Models.Requests;
 
-// A project and its land, saved from one form.
+// A project, and how much of which land it uses. The procedure refuses more than what is left.
 public class ProjectRequest
 {
     [Required, MaxLength(150)]
@@ -15,17 +15,11 @@ public class ProjectRequest
     [MaxLength(300)]
     public string? Location { get; set; }
 
-    [MaxLength(150)]
-    public string? LandOwnerName { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "Select a land.")]
+    public int LandId { get; set; }
 
-    [Range(0.01, Limits.Amount, ErrorMessage = "Enter the land area in square yards.")]
-    public decimal? LandAreaSqYd { get; set; }
-
-    [Range(0, Limits.Amount, ErrorMessage = "Enter a land price between ₹0 and ₹99,99,99,999.")]
-    public decimal LandPrice { get; set; }
-
-    [NotInFuture]
-    public DateOnly? LandPurchaseDate { get; set; }
+    [Range(0.01, Limits.LandArea, ErrorMessage = "Enter how much of the land it uses, in square yards.")]
+    public decimal LandAreaUsedSqYd { get; set; }
 
     // Can be in the future: the date construction is planned to start.
     public DateOnly? StartDate { get; set; }

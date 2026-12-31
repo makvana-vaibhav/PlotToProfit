@@ -8,7 +8,8 @@ public class ExpenseRequest
     [Range(1, int.MaxValue, ErrorMessage = "Select a project.")]
     public int ProjectId { get; set; }
 
-    // Only when it was for one unit; empty = for the whole project.
+    // Only when it was for one building or for one unit; both empty = for the whole project.
+    public int? BuildingId { get; set; }
     public int? UnitId { get; set; }
 
     [Required, NotInFuture]

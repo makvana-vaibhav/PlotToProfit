@@ -5,8 +5,8 @@ using PlotToProfit.API.Repositories;
 
 namespace PlotToProfit.API.Controllers;
 
-// The list of materials. A supervisor needs it to enter purchases; only the builder changes it.
-[Authorize(Roles = "Builder,Supervisor")]
+// The list of materials. Everyone needs it to enter purchases; only the builder changes it.
+[Authorize(Roles = "Builder,Accountant,Supervisor")]
 [Route("api/materials")]
 public class MaterialsController(ICostRepository costs) : ApiControllerBase
 {

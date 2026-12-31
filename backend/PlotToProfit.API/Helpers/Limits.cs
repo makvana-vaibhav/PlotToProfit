@@ -8,4 +8,5 @@ public static class Limits
     public const double Wage = 9_999_999;          // DECIMAL(10,2): daily wage, worker payments
     public const double Quantity = 9_999_999;      // DECIMAL(10,2): purchase quantity and rate
     public const double Area = 9_999_999;          // DECIMAL(10,2): unit area in sq ft
+    public const double LandArea = 99_999_999;     // DECIMAL(12,2): land area in sq yd
 }

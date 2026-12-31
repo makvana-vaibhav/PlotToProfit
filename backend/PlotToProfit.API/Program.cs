@@ -70,14 +70,19 @@ builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Emai
 builder.Services.AddScoped<IEmailSender, EmailSender>();
 builder.Services.AddScoped<IEmailCodes, EmailCodes>();
 
+builder.Services.Configure<UploadSettings>(builder.Configuration.GetSection("Uploads"));
+builder.Services.AddSingleton<IFileStore, FileStore>();
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentBuilder, CurrentBuilder>();
 
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<ILandRepository, LandRepository>();
 builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
 builder.Services.AddScoped<ICostRepository, CostRepository>();
 builder.Services.AddScoped<IWorkerRepository, WorkerRepository>();
 builder.Services.AddScoped<ISaleRepository, SaleRepository>();
+builder.Services.AddScoped<IFundRepository, FundRepository>();
 builder.Services.AddScoped<IReportRepository, ReportRepository>();
 
 var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()
@@ -100,8 +105,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
 
         // A login token is valid for an hour. On every request, check that the account is still
-        // active, with the same role, project and builder, so a deactivated or moved supervisor
-        // is out at once.
+        // active, with the same role, project and builder, so a deactivated accountant or
+        // a moved supervisor is out at once. An accountant has no project, in the token or in the database.
         options.Events = new JwtBearerEvents
         {
             OnTokenValidated = async context =>

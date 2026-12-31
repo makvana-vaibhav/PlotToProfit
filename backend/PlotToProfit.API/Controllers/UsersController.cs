@@ -5,7 +5,7 @@ using PlotToProfit.API.Repositories;
 
 namespace PlotToProfit.API.Controllers;
 
-// Supervisor logins, managed by the builder. The builder's own account can't be changed here
+// The logins of accountants and supervisors, managed by the builder. The builder's own account can't be changed here
 // (the procedure refuses), so nobody can lock the builder out.
 [Authorize(Roles = "Builder")]
 [Route("api/users")]
@@ -34,7 +34,7 @@ public class UsersController(IUserRepository users) : ApiControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id) => FromResult(await users.ManageUserAsync("DELETE", id));
 
-    // Reset a supervisor's password when they forget it.
+    // Give someone a new password when they forget theirs.
     [HttpPut("{id:int}/password")]
     public async Task<IActionResult> ResetPassword(int id, ResetPasswordRequest request) =>
         FromResult(await users.SetPasswordAsync(id, BCrypt.Net.BCrypt.HashPassword(request.NewPassword)));

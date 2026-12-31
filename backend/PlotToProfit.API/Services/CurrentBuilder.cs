@@ -2,8 +2,8 @@ using System.Security.Claims;
 
 namespace PlotToProfit.API.Services;
 
-// Whose data this request works with: the builder who is logged in, or the builder a supervisor
-// works for. The repositories send it to every procedure as @BuilderId, so one builder can never
+// Whose data this request works with: the builder who is logged in, or the builder an accountant or
+// supervisor works for. The repositories send it to every procedure as @BuilderId, so one builder can never
 // see or change another builder's data.
 public interface ICurrentBuilder
 {

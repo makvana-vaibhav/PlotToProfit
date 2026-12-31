@@ -3,18 +3,19 @@ using PlotToProfit.API.Helpers;
 
 namespace PlotToProfit.API.Models.Requests;
 
-// Units listed one by one, each with its own number, wing and floor: a whole building (A-101 ... D-1502).
+// Units listed one by one for one building, each with its own number, kind, floor and size.
 // All are added, or none.
 public class UnitManyRequest
 {
-    [Range(1, int.MaxValue, ErrorMessage = "Select a project.")]
-    public int ProjectId { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "Select a building.")]
+    public int BuildingId { get; set; }
 
     [Required, MinLength(1, ErrorMessage = "Add at least one unit."), MaxLength(500, ErrorMessage = "You can add up to 500 units at a time.")]
     public List<NewUnit> Units { get; set; } = [];
 }
 
-// One unit of a UnitManyRequest. The same rules as UnitRequest.
+// One unit. UnitRequest adds the building; in a list the building is the same for all.
+// Whether the floor exists in that building is checked by the procedure (dbo.fnFloorProblem).
 public class NewUnit
 {
     [Required, MaxLength(20)]
@@ -23,17 +24,23 @@ public class NewUnit
     [AllowedValues("Row House", "Flat", "Shop", "Office", ErrorMessage = "Unit type must be Row House, Flat, Shop or Office.")]
     public string UnitType { get; set; } = "Flat";
 
-    [MaxLength(20)]
-    public string? Wing { get; set; }
+    // 2BHK, 3BHK, Corner shop...
+    [MaxLength(30)]
+    public string? Configuration { get; set; }
 
-    [Range(0, 200, ErrorMessage = "Floor must be between 0 (ground) and 200.")]
+    // 0 is the ground floor. Empty for row houses.
+    [Range(0, 199, ErrorMessage = "Floor must be between 0 (ground) and 199.")]
     public int? FloorNumber { get; set; }
 
+    // Decides the unit's share of the building's and the project's costs, so it must be more than 0.
     [Range(1, Limits.Area, ErrorMessage = "Enter the unit's area in sq ft.")]
     public decimal AreaSqFt { get; set; }
+
+    [Range(0, Limits.Amount, ErrorMessage = "Enter an asking price between ₹0 and ₹99,99,99,999.")]
+    public decimal? AskingPrice { get; set; }
 }
 
-// Change many units of one project at once, e.g. the area of 40 flats. Only what is filled in changes.
+// Change many units of one project at once, e.g. the price of 40 flats. Only what is filled in changes.
 public class UnitEditManyRequest : IValidatableObject
 {
     [Range(1, int.MaxValue, ErrorMessage = "Select a project.")]
@@ -45,18 +52,21 @@ public class UnitEditManyRequest : IValidatableObject
     [AllowedValues(null, "Row House", "Flat", "Shop", "Office", ErrorMessage = "Unit type must be Row House, Flat, Shop or Office.")]
     public string? UnitType { get; set; }
 
-    [MaxLength(20)]
-    public string? Wing { get; set; }
+    [MaxLength(30)]
+    public string? Configuration { get; set; }
 
-    [Range(0, 200, ErrorMessage = "Floor must be between 0 (ground) and 200.")]
+    [Range(0, 199, ErrorMessage = "Floor must be between 0 (ground) and 199.")]
     public int? FloorNumber { get; set; }
 
     [Range(1, Limits.Area, ErrorMessage = "Enter the unit's area in sq ft.")]
     public decimal? AreaSqFt { get; set; }
 
+    [Range(0, Limits.Amount, ErrorMessage = "Enter an asking price between ₹0 and ₹99,99,99,999.")]
+    public decimal? AskingPrice { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
-        if (UnitType is null && string.IsNullOrWhiteSpace(Wing) && FloorNumber is null && AreaSqFt is null)
-            yield return new ValidationResult("Fill in what to change: the type, wing, floor or area.");
+        if (UnitType is null && string.IsNullOrWhiteSpace(Configuration) && FloorNumber is null && AreaSqFt is null && AskingPrice is null)
+            yield return new ValidationResult("Fill in what to change: the type, configuration, floor, area or asking price.");
     }
 }

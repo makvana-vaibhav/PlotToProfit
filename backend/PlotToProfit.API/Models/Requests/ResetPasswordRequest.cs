@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace PlotToProfit.API.Models.Requests;
 
-// The builder sets a new password for a supervisor who forgot theirs.
+// The builder sets a new password for an accountant or supervisor who forgot theirs.
 public class ResetPasswordRequest
 {
     [Required, MinLength(6)]

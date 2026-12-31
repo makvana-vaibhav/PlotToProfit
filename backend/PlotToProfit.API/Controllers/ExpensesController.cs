@@ -5,36 +5,23 @@ using PlotToProfit.API.Repositories;
 
 namespace PlotToProfit.API.Controllers;
 
-// Every other cost: POP work, transport, stamp duty... Same rules as purchases:
-// a supervisor adds and sees their own project's expenses, only the builder edits or deletes.
-[Authorize(Roles = "Builder,Supervisor")]
+// Every other cost: POP work, transport, a lift... The builder and the accountant enter them; only the
+// builder deletes. A supervisor never sees them.
+[Authorize(Roles = "Builder,Accountant")]
 [Route("api/expenses")]
 public class ExpensesController(ICostRepository costs) : ApiControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> GetAll(int? projectId, int? unitId, string? category,
-        [FromQuery(Name = "from")] DateOnly? fromDate, [FromQuery(Name = "to")] DateOnly? toDate)
-    {
-        if (OutsideMyProject(projectId)) return NotAllowed();
-        return Ok(await costs.GetExpensesAsync(null, ProjectFor(projectId), unitId, category, fromDate, toDate));
-    }
+    public async Task<IActionResult> GetAll(int? projectId, int? buildingId, int? unitId, string? category,
+        [FromQuery(Name = "from")] DateOnly? fromDate, [FromQuery(Name = "to")] DateOnly? toDate) =>
+        Ok(await costs.GetExpensesAsync(null, projectId, buildingId, unitId, category, fromDate, toDate));
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> Get(int id)
-    {
-        var expense = (await costs.GetExpensesAsync(expenseId: id)).FirstOrDefault();
-        if (expense is not null && OutsideMyProject(expense.ProjectId)) return NotAllowed();
-        return OkOrNotFound(expense);
-    }
+    public async Task<IActionResult> Get(int id) => OkOrNotFound((await costs.GetExpensesAsync(expenseId: id)).FirstOrDefault());
 
     [HttpPost]
-    public async Task<IActionResult> Create(ExpenseRequest request)
-    {
-        if (OutsideMyProject(request.ProjectId)) return NotAllowed();
-        return FromResult(await costs.ManageExpenseAsync("INSERT", null, request));
-    }
+    public async Task<IActionResult> Create(ExpenseRequest request) => FromResult(await costs.ManageExpenseAsync("INSERT", null, request));
 
-    [Authorize(Roles = "Builder")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, ExpenseRequest request) =>
         FromResult(await costs.ManageExpenseAsync("UPDATE", id, request));

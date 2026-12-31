@@ -8,8 +8,8 @@ namespace PlotToProfit.API.Repositories;
 public class WorkerRepository(PlotToProfitDbContext context, ICurrentBuilder builder)
     : RepositoryBase(context, builder), IWorkerRepository
 {
-    public Task<List<WorkerRow>> GetWorkersAsync(int? workerId = null, bool? isActive = null, string? search = null) =>
-        QueryAsync<WorkerRow>($"EXEC dbo.spWorkersGet @BuilderId = {BuilderId}, @WorkerId = {workerId}, @IsActive = {isActive}, @Search = {search}");
+    public Task<List<WorkerRow>> GetWorkersAsync(int? workerId = null, bool? isActive = null, string? search = null, bool showMoney = true) =>
+        QueryAsync<WorkerRow>($"EXEC dbo.spWorkersGet @BuilderId = {BuilderId}, @WorkerId = {workerId}, @IsActive = {isActive}, @Search = {search}, @ShowMoney = {showMoney}");
 
     public Task<ManageResult?> ManageWorkerAsync(string action, int? workerId, WorkerRequest? r = null) =>
         QueryFirstAsync<ManageResult>($"""
@@ -19,14 +19,14 @@ public class WorkerRepository(PlotToProfitDbContext context, ICurrentBuilder bui
             """);
 
     // Project + date: every active worker with their status for that day.
-    public Task<List<AttendanceSheetRow>> GetAttendanceSheetAsync(int projectId, DateOnly date) =>
-        QueryAsync<AttendanceSheetRow>($"EXEC dbo.spAttendanceGet @BuilderId = {BuilderId}, @SheetDate = {date}, @ProjectId = {projectId}");
+    public Task<List<AttendanceSheetRow>> GetAttendanceSheetAsync(int projectId, DateOnly date, bool showMoney) =>
+        QueryAsync<AttendanceSheetRow>($"EXEC dbo.spAttendanceGet @BuilderId = {BuilderId}, @SheetDate = {date}, @ProjectId = {projectId}, @ShowMoney = {showMoney}");
 
     // No sheet date: saved days for a worker and/or project in a date range.
-    public Task<List<AttendanceRow>> GetAttendanceAsync(int? workerId, int? projectId, DateOnly? fromDate, DateOnly? toDate) =>
+    public Task<List<AttendanceRow>> GetAttendanceAsync(int? workerId, int? projectId, DateOnly? fromDate, DateOnly? toDate, bool showMoney) =>
         QueryAsync<AttendanceRow>($"""
             EXEC dbo.spAttendanceGet @BuilderId = {BuilderId}, @ProjectId = {projectId}, @WorkerId = {workerId},
-                 @FromDate = {fromDate}, @ToDate = {toDate}
+                 @FromDate = {fromDate}, @ToDate = {toDate}, @ShowMoney = {showMoney}
             """);
 
     public Task<ManageResult?> SaveAttendanceAsync(int workerId, int projectId, DateOnly date, string status) =>

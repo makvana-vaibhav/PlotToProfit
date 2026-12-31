@@ -28,4 +28,7 @@ public class ReportRepository(PlotToProfitDbContext context, ICurrentBuilder bui
 
     public Task<List<BuyerDuesRow>> GetBuyerDuesAsync(int? projectId, bool onlyDue) =>
         QueryAsync<BuyerDuesRow>($"EXEC dbo.spReportBuyerDues @BuilderId = {BuilderId}, @ProjectId = {projectId}, @OnlyDue = {onlyDue}");
+
+    public Task<CashRow?> GetCashAsync() =>
+        QueryFirstAsync<CashRow>($"EXEC dbo.spReportCash @BuilderId = {BuilderId}");
 }

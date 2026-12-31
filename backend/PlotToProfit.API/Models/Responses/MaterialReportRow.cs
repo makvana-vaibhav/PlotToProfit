@@ -9,7 +9,7 @@ public class MaterialReportRow
     public int PurchaseCount { get; set; }
     public decimal TotalQuantity { get; set; }
     public decimal TotalAmount { get; set; }
-    public decimal AverageRate { get; set; }
+    public decimal? AverageRate { get; set; }   // empty when no purchase has a rate yet
     public DateOnly FirstPurchase { get; set; }
     public DateOnly LastPurchase { get; set; }
 }

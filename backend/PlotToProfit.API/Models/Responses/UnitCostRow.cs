@@ -4,9 +4,11 @@ namespace PlotToProfit.API.Models.Responses;
 public class UnitCostRow
 {
     public int UnitId { get; set; }
+    public int BuildingId { get; set; }
+    public string BuildingName { get; set; } = string.Empty;
     public string UnitNumber { get; set; } = string.Empty;
     public string UnitType { get; set; } = string.Empty;
-    public string? Wing { get; set; }
+    public string? Configuration { get; set; }
     public int? FloorNumber { get; set; }
     public decimal AreaSqFt { get; set; }
     public string Status { get; set; } = string.Empty;
@@ -15,6 +17,7 @@ public class UnitCostRow
     public decimal LabourCost { get; set; }
     public decimal OtherCost { get; set; }
     public decimal OwnCost { get; set; }
+    public decimal BuildingShare { get; set; }
     public decimal CommonShare { get; set; }
     public decimal TotalCost { get; set; }
     public decimal CostPerSqFt { get; set; }

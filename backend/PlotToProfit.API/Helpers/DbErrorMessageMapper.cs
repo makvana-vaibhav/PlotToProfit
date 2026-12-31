@@ -1,6 +1,6 @@
 namespace PlotToProfit.API.Helpers;
 
-// Turns a SQL Server error into a sentence the builder or supervisor can act on.
+// Turns a SQL Server error into a sentence the person using the app can act on.
 // Our own procedure messages ("Only an available unit can be sold.") pass through unchanged.
 public static class DbErrorMessageMapper
 {
@@ -35,7 +35,9 @@ public static class DbErrorMessageMapper
         {
             if (Has(message, "UQ_Users_Email")) return "This email is already used by another account.";
             if (Has(message, "dbo.Users'")) return "This mobile number is already used by another user.";
+            if (Has(message, "dbo.Lands'")) return "A land with this name already exists.";
             if (Has(message, "dbo.Projects'")) return "A project with this name already exists.";
+            if (Has(message, "dbo.Buildings'")) return "A building with this name already exists in the project.";
             if (Has(message, "dbo.Units'")) return "This unit number already exists in the project.";
             if (Has(message, "dbo.Materials'")) return "A material with this name already exists.";
             if (Has(message, "dbo.Sales'")) return "This unit has already been sold.";
@@ -50,7 +52,11 @@ public static class DbErrorMessageMapper
             if (Has(message, "column 'WorkerId'"))
                 return "This worker has attendance or payments, so they can't be deleted. Mark them inactive instead.";
             if (Has(message, "column 'ProjectId'"))
-                return "This project has units, costs or a supervisor, so it can't be deleted.";
+                return "This project has units, costs or users, so it can't be deleted.";
+            if (Has(message, "column 'LandId'"))
+                return "This land has projects on it, so it can't be deleted.";
+            if (Has(message, "column 'BuildingId'"))
+                return "This building has units or costs, so it can't be deleted.";
             if (Has(message, "column 'UnitId'"))
                 return "This unit has costs or a sale, so it can't be deleted.";
             if (Has(message, "column 'MaterialId'"))
@@ -63,6 +69,17 @@ public static class DbErrorMessageMapper
 
         if (Has(message, "CK_Users_SupervisorProject"))
             return "Choose the project this supervisor works on.";
+
+        if (Has(message, "CK_Buildings_FloorsBuilt"))
+            return "Floors built can't be more than the number of floors.";
+
+        // "MaterialPurchases" or "Expenses"
+        if (Has(message, "_OneTag"))
+            return "A cost is for one building or one unit, not both.";
+
+        // "Approvals" or "Documents"
+        if (Has(message, "_OneOwner"))
+            return "Say which land, project or approval this is for.";
 
         if (Has(message, "Timeout") || Has(message, "connection"))
             return "Service is temporarily busy. Please try again in a few moments.";

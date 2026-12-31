@@ -5,23 +5,24 @@ using PlotToProfit.API.Repositories;
 
 namespace PlotToProfit.API.Controllers;
 
-// Units of a project, with what each one cost, its sale and its profit (for the builder).
-[Authorize(Roles = "Builder,Supervisor")]
+// Units, with what each one cost, its sale and its profit.
+// An accountant sees everything but the profit. A supervisor sees the units of their own project: number,
+// kind, size, floor and status, and no money.
+[Authorize(Roles = "Builder,Accountant,Supervisor")]
 [Route("api/units")]
 public class UnitsController(IProjectRepository projects) : ApiControllerBase
 {
-    // A supervisor sees the units of their own project: number, type, size and status, no prices.
     [HttpGet]
-    public async Task<IActionResult> GetAll(int? projectId, string? status)
+    public async Task<IActionResult> GetAll(int? projectId, int? buildingId, string? status)
     {
         if (OutsideMyProject(projectId)) return NotAllowed();
-        return Ok(await projects.GetUnitsAsync(projectId: ProjectFor(projectId), status: status, showMoney: IsBuilder));
+        return Ok(await projects.GetUnitsAsync(null, ProjectFor(projectId), buildingId, status, SeesMoney, SeesProfit));
     }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id)
     {
-        var unit = (await projects.GetUnitsAsync(unitId: id, showMoney: IsBuilder)).FirstOrDefault();
+        var unit = (await projects.GetUnitsAsync(id, showMoney: SeesMoney, showProfit: SeesProfit)).FirstOrDefault();
         if (unit is not null && OutsideMyProject(unit.ProjectId)) return NotAllowed();
         return OkOrNotFound(unit);
     }
@@ -31,13 +32,7 @@ public class UnitsController(IProjectRepository projects) : ApiControllerBase
     public async Task<IActionResult> Create(UnitRequest request) =>
         FromResult(await projects.ManageUnitAsync("INSERT", null, request));
 
-    // "RH-01 to RH-20" in one go. If any of those numbers exists, none are added.
-    [Authorize(Roles = "Builder")]
-    [HttpPost("bulk")]
-    public async Task<IActionResult> CreateMany(UnitBulkRequest request) =>
-        FromResult(await projects.AddUnitsAsync(request));
-
-    // Units listed one by one, such as a whole building: A-101 ... D-1502. All are added, or none.
+    // Units listed one by one, added to one building. All are added, or none.
     [Authorize(Roles = "Builder")]
     [HttpPost("many")]
     public async Task<IActionResult> CreateList(UnitManyRequest request) =>

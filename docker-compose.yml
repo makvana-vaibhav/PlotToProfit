@@ -22,8 +22,12 @@ services:
       Email__Username: ${EMAIL_USERNAME}
       Email__Password: ${EMAIL_PASSWORD}
       Email__FromAddress: ${EMAIL_FROM:-}
+      # Uploaded papers go to the volume below, so they stay when the container is replaced
+      Uploads__Folder: /data/uploads
       Swagger__Username: ${SWAGGER_USERNAME}
       Swagger__Password: ${SWAGGER_PASSWORD}
+    volumes:
+      - plottoprofit-uploads:/data/uploads
     networks:
       - plottoprofit-net
       - sqlserver-net
@@ -41,6 +45,10 @@ services:
       - api
     networks:
       - plottoprofit-net
+
+# The uploaded papers. Back this up together with the database: one is no use without the other.
+volumes:
+  plottoprofit-uploads:
 
 networks:
   plottoprofit-net:
